@@ -1,0 +1,615 @@
+<?php
+require_once 'error_handler.php';
+require_once __DIR__ . '/../app/config/service_hours.php';
+$service_hours = service_hours_status();
+$show_service_closed_popup = !$service_hours['is_open'];
+
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+$scheme = $isHttps ? 'https' : 'http';
+$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+$basePath = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+if ($basePath === '.' || $basePath === '/') {
+    $basePath = '';
+}
+
+$siteBaseUrl = $scheme . '://' . $host . $basePath;
+$canonicalUrl = $siteBaseUrl . '/';
+$ogImageUrl = $siteBaseUrl . '/assets/prima.webp';
+$seoTitle = 'SI PRIMA - Layanan Administrasi Kependudukan Kabupaten Gorontalo';
+$seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabupaten Gorontalo untuk pengajuan KK, akta kelahiran, akta kematian, pindah alamat, dan pindah masuk secara cepat dan terintegrasi.';
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?></title>
+    <meta name="description" content="<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:site_name" content="SI PRIMA">
+    <meta property="og:image" content="<?= htmlspecialchars($ogImageUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($ogImageUrl, ENT_QUOTES, 'UTF-8') ?>">
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "name": "SI PRIMA",
+            "url": "<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>",
+            "description": "<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>",
+            "inLanguage": "id-ID"
+        }
+    </script>
+    <link rel="stylesheet" href="assets/css/index.css">
+    <link rel="icon" type="image/png" href="assets/prima.png">
+    <style>
+        .seo-heading {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .service-popup-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px;
+        }
+
+        .service-popup-card {
+            width: 100%;
+            max-width: 460px;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+            text-align: center;
+        }
+
+        .service-popup-card h3 {
+            margin: 0 0 8px 0;
+            color: #b91c1c;
+            font-size: 20px;
+        }
+
+        .service-popup-card p {
+            margin: 8px 0;
+            color: #1f2937;
+            line-height: 1.5;
+        }
+
+        .service-popup-close {
+            margin-top: 14px;
+            background: #1d4ed8;
+            color: #ffffff;
+            border: 0;
+            border-radius: 8px;
+            padding: 10px 16px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<header class="main-header">
+    <div class="header-container">
+        <div class="logo">
+            <div class="logo-text">
+                <span class="logo-icon">SI PRIMA</span>
+                <span class="logo-subtitle">Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<section class="hero-landing">
+    <div class="hero-content">
+        <div class="hero-badge">
+            <img src="assets/prima.webp" alt="Logo SI PRIMA" class="hero-logo">
+        </div>
+        <h1 class="seo-heading">SI PRIMA Kabupaten Gorontalo - Layanan Administrasi Kependudukan Online</h1>
+        <p class="hero-description">Layanan administrasi kependudukan yang cepat, mudah, dan terintegrasi untuk kemudahan masyarakat Kabupaten Gorontalo</p>
+        
+        <!-- Gambar inovasi dipindahkan ke sini -->
+        <div class="innovations-container">
+            <h2>Inovasi SI PRIMA</h2>
+            <div class="innovations-grid">
+                <a href="login_add.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/add.png" alt="ADD - Adminduk Dari Desa" class="innovation-image">
+                        </div>
+                        <h3>ADD</h3>
+                        <p>Adminduk Dari Desa</p>
+                    </div>
+                </a>
+                <a href="login.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/line.png" alt="LINE - Layanan Identitas Online" class="innovation-image">
+                        </div>
+                        <h3>LINE</h3>
+                        <p>Layanan Identitas Online</p>
+                    </div>
+                </a>
+                <a href="login_ahlak.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/ahlak.png" alt="AHLAK - Anak Lahir Ada Akta Kelahiran" class="innovation-image">
+                        </div>
+                        <h3>AHLAK</h3>
+                        <p>Anak Lahir Ada Akta Kelahiran</p>
+                    </div>
+                </a>
+                <a href="login_kua.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/PASUTRI.png" alt="PASUTRI - Pelayanan Administrasi Terintegrasi" class="innovation-image">
+                        </div>
+                        <h3>PASUTRI</h3>
+                        <p>Pelayanan Administrasi Terintegrasi</p>
+                    </div>
+                </a>
+                <a href="login.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/logo sip pkk.png" alt="SIP PKK - Sistem Informasi Pelaporan Peristiwa Kependudukan Kolaboratif" class="innovation-image">
+                        </div>
+                        <h3>SIP PKK</h3>
+                        <p>Sistem Informasi Pelaporan Peristiwa Kependudukan Kolaboratif</p>
+                    </div>
+                </a>
+                <a href="login_rs.php">
+                    <div class="innovation-item">
+                        <div class="innovation-icon">
+                            <img src="assets/st sehati.png" alt="ST SEHATI - Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi" class="innovation-image">
+                        </div>
+                        <h3>ST SEHATI</h3>
+                        <p>Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+        
+        <!-- Tombol Aksi -->
+        <div class="hero-buttons">
+            <a href="login.php" class="btn-primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                </svg>
+                Masuk Sekarang
+            </a>
+            <a href="register.php" class="btn-secondary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+                Daftar Akun
+            </a>
+        </div>
+        
+
+    </div>
+</section>
+
+
+
+<section class="visual-flow">
+    <div class="container">
+        <h2>Alur Pemakaian Aplikasi SI PRIMA</h2>
+        <p class="section-subtitle">Visualisasi langkah-langkah mudah menggunakan layanan kami</p>
+        
+        <!-- Diagram Alur Utama -->
+        <div class="flow-diagram">
+            <div class="flow-diagram-container">
+                <!-- Baris 1: Gambar Inovasi -->
+                <div class="innovation-row">
+                    <a href="login_add.php">
+                    <div class="innovation-flow-item" data-innovation="ADD">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/add.png" alt="ADD" class="flow-innovation-image">
+                        </div>
+                        <h4>ADD</h4>
+                        <p>Petugas Desa</p><br>
+                    </div>
+                    </a>
+                    
+                    <a href="login.php">
+                    <div class="innovation-flow-item" data-innovation="LINE">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/line.png" alt="LINE" class="flow-innovation-image">
+                        </div>
+                        <h4>LINE</h4>
+                        <p>Masyarakat Umum</p>
+                    </div>
+                    </a>
+                    
+                    <a href="login_ahlak.php">
+                    <div class="innovation-flow-item" data-innovation="AHLAK">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/ahlak.png" alt="AHLAK" class="flow-innovation-image">
+                        </div>
+                        <h4>AHLAK</h4>
+                        <p>Petugas Faskes</p><br>
+                    </div>
+                    </a>
+                    
+                    <a href="login_kua.php">
+                    <div class="innovation-flow-item" data-innovation="PASUTRI">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/PASUTRI.png" alt="PASUTRI" class="flow-innovation-image">
+                        </div>
+                        <h4>PASUTRI</h4>
+                        <p>Petugas KUA</p><br>
+                    </div>
+                    </a>
+
+                    <a href="login.php">
+                    <div class="innovation-flow-item" data-innovation="SIP PKK">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/logo sip pkk.png" alt="SIP PKK" class="flow-innovation-image">
+                        </div>
+                        <h4>SIP PKK</h4>
+                        <p>Petugas Dasawisma</p>
+                    </div>
+                    </a>
+
+                    <a href="login_rs.php">
+                    <div class="innovation-flow-item" data-innovation="ST SEHATI">
+                        <div class="innovation-flow-icon">
+                            <img src="assets/st sehati.png" alt="ST SEHATI" class="flow-innovation-image">
+                        </div>
+                        <h4>ST SEHATI</h4>
+                        <p>Petugas Rumah Sakit</p>
+                    </div>
+                    </a>
+                </div>
+                
+                <!-- Garis panah ke bawah -->
+                <div class="flow-arrow">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                        <path d="M12 5v14m0 0l-7-7m7 7l7-7"/>
+                    </svg>
+                </div>
+                
+                <!-- Baris 2: Registrasi/Login -->
+                <div class="flow-step-row">
+                    <div class="flow-step-card">
+                        <div class="step-number-circle">1</div>
+                        <div class="step-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="8.5" cy="7" r="4"></circle>
+                                <line x1="20" y1="8" x2="20" y2="14"></line>
+                                <line x1="23" y1="11" x2="17" y2="11"></line>
+                            </svg>
+                        </div>
+                        <h3>Registrasi & Login</h3>
+                        <div class="step-details">
+                            <p><strong>Petugas Desa:</strong> Klik ADD kemudian registrasi jika belum memiliki akun, Wajib pakai email kantor desa</p>
+                            <p><strong>Masyarakat:</strong> Klik masuk sekarang / daftar akun, di harapkan emailnya valid dan tidak penuh</p>
+                            <p><strong>KUA/Faskes:</strong> Pakai Akun untuk login dari Dukcapil Kab. Gorontalo</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Garis panah ke bawah -->
+                <div class="flow-arrow">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                        <path d="M12 5v14m0 0l-7-7m7 7l7-7"/>
+                    </svg>
+                </div>
+                
+                <!-- Baris 3: Update Profil -->
+                <div class="flow-step-row">
+                    <div class="flow-step-card">
+                        <div class="step-number-circle">2</div>
+                        <div class="step-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                            </svg>
+                        </div>
+                        <h3>Update Profil</h3>
+                        <div class="step-details">
+                            <p><strong>KUA/Faskes:</strong> Wajib ganti email & no HP</p>
+                            <p>Gunakan email faskes/KUA Kecamatan</p>
+                            <p>Simpan perubahan data</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Garis panah ke bawah -->
+                <div class="flow-arrow">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                        <path d="M12 5v14m0 0l-7-7m7 7l7-7"/>
+                    </svg>
+                </div>
+                
+                <!-- Baris 4: Ajukan Permohonan -->
+                <div class="flow-step-row">
+                    <div class="flow-step-card">
+                        <div class="step-number-circle">3</div>
+                        <div class="step-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="16" y1="13" x2="8" y2="13"></line>
+                                <line x1="16" y1="17" x2="8" y2="17"></line>
+                            </svg>
+                        </div>
+                        <h3>Ajukan Permohonan</h3>
+                        <div class="step-details">
+                            <p>Pilih layanan yang dibutuhkan</p>
+                            <p>Isi form dengan lengkap</p>
+                            <p>Upload dokumen pendukung</p>
+                            <p>Klik "Ajukan Permohonan"</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Garis panah ke bawah -->
+                <div class="flow-arrow">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                        <path d="M12 5v14m0 0l-7-7m7 7l7-7"/>
+                    </svg>
+                </div>
+                
+                <!-- Baris 5: Pantau Status -->
+                <div class="flow-step-row">
+                    <div class="flow-step-card">
+                        <div class="step-number-circle">4</div>
+                        <div class="step-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <path d="M9 12l2 2 4-4"></path>
+                            </svg>
+                        </div>
+                        <h3>Pantau Status</h3>
+                        <div class="step-details">
+                            <p>Pantau di menu Status Permohonan</p>
+                            <p>Tahap: Pengajuan  Proses → Selesai</p>
+                            
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Garis panah ke bawah -->
+                <div class="flow-arrow">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                        <path d="M12 5v14m0 0l-7-7m7 7l7-7"/>
+                    </svg>
+                </div>
+                
+                <!-- Baris 6: Terima Hasil -->
+                <div class="flow-step-row">
+                    <div class="flow-step-card">
+                        <div class="step-number-circle">5</div>
+                        <div class="step-icon">
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                            </svg>
+                        </div>
+                        <h3>Terima Hasil</h3>
+                        <div class="step-details">
+                            <p>Dokumen dikirim ke email</p>
+                            <p>Klik pada barcode untuk Cetak Mandiri/Download hasil permohonan</p>
+                            <p>KTP / KIA jemput di kantor Dukcapil</p>
+                            <p>Layanan selesai</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Keterangan Warna -->
+        <div class="flow-legend">
+            <h3>Keterangan Alur:</h3>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-color legend-1"></div>
+                    <span>Pilih Inovasi Sesuai Peran</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-2"></div>
+                    <span>Proses Registrasi & Login</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-3"></div>
+                    <span>Update Profil Wajib (KUA/Faskes)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-4"></div>
+                    <span>Pengajuan Permohonan</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-5"></div>
+                    <span>Pemantauan Status</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-6"></div>
+                    <span>Penerimaan Hasil</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Tombol Aksi 
+        <div class="flow-actions">
+            <a href="register.php" class="flow-action-btn primary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+                Daftar Akun Sekarang
+            </a>
+            <a href="login.php" class="flow-action-btn secondary">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                </svg>
+                Login ke Aplikasi
+            </a>
+        </div>
+        -->
+
+    </div>
+</section>
+
+<section class="features">
+    <div class="container">
+        <h2>Layanan Kami</h2>
+        <p class="section-subtitle">Berbagai layanan administrasi kependudukan yang dapat Anda akses</p>
+        
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                </div>
+                <h3>Kartu Keluarga</h3>
+                <p>Pengajuan KK baru, perubahan data, atau cetak ulang dengan mudah dan cepat</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="12" y1="18" x2="12" y2="12"></line>
+                        <line x1="9" y1="15" x2="15" y2="15"></line>
+                    </svg>
+                </div>
+                <h3>Akta Kelahiran</h3>
+                <p>Pembuatan akta kelahiran untuk anak baru lahir dengan proses yang mudah</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                </div>
+                <h3>Akta Kematian</h3>
+                <p>Pembuatan akta kematian untuk pelaporan penduduk yang telah meninggal</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                </div>
+                <h3>Pindah Alamat</h3>
+                <p>Pengajuan pindah alamat dengan proses yang mudah dan cepat</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                </div>
+                <h3>Pindah Masuk</h3>
+                <p>Pengajuan pindah dari luar Kabupaten Gorontalo masuk ke Kabupaten Gorontalo</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="main-footer">
+    <div class="container">
+        <div class="footer-content">
+            <div class="footer-brand">
+                <h3>SI PRIMA</h3>
+                <p>Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</p>
+            </div>
+            <div class="footer-links">
+                <h4>Layanan</h4>
+                <ul>
+                    <li><a href="login.php">Kartu Keluarga</a></li>
+                    <li><a href="login.php">Pindah Alamat</a></li>
+                    <li><a href="login.php">Akta Kelahiran</a></li>
+                    <li><a href="login.php">Akta Kematian</a></li>
+                </ul>
+            </div>
+            <div class="footer-links">
+                <h4>Informasi</h4>
+                <ul>
+                    <li><a href="https://dukcapil.gorontalokab.go.id/about/">Tentang Kami</a></li>
+                    <li><a href="https://dukcapil.gorontalokab.go.id/contact/">Kontak</a></li>
+                    <li><a href="https://dukcapil.gorontalokab.go.id/faq/">FAQ</a></li>
+                    <li><a href="https://api.whatsapp.com/send?phone=6281243425557&text=Sampaikan%20aduan%20anda,%20NAMA:%20%20,%20NIK:%20%20,%20PERMASALAHAN:">Bantuan</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2023 SI PRIMA - Dinas Kependudukan & Pencatatan Sipil Kabupaten Gorontalo. All rights reserved.</p>
+        </div>
+    </div>
+</footer>
+<?php if ($show_service_closed_popup): ?>
+    <div id="serviceClosedPopup" class="service-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="serviceClosedTitle">
+        <div class="service-popup-card">
+            <h3 id="serviceClosedTitle">Pemberitahuan Layanan Online</h3>
+            <p><?= htmlspecialchars(service_hours_closed_message()) ?></p>
+            <p>Waktu saat ini (WITA): <strong><?= htmlspecialchars($service_hours['current_time']) ?></strong></p>
+            <button type="button" class="service-popup-close" id="servicePopupCloseBtn">Tutup Pesan</button>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const popup = document.getElementById('serviceClosedPopup');
+            const closeBtn = document.getElementById('servicePopupCloseBtn');
+            if (!popup || !closeBtn) return;
+
+            closeBtn.addEventListener('click', function () {
+                popup.style.display = 'none';
+            });
+        });
+    </script>
+<?php endif; ?>
+
+</body>
+</html>

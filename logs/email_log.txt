@@ -1,0 +1,5 @@
+2026-01-12 22:56:42 | SUCCESS | To: rizalrivai161295@gmail.com | Subject: Test Email dari SI PRIMA - 12/01/2026 22:56:38
+2026-01-13 00:29:41 | SUCCESS | To: rizalrivai161295@gmail.com | Subject: Verifikasi Pendaftaran Ditolak - SI PRIMA
+2026-01-13 00:39:09 | SUCCESS | To: aduandukcapilkabgor@gmail.com | Subject: Verifikasi Pendaftaran Diterima - SI PRIMA
+2026-01-23 22:20:50 | SUCCESS | To: wbkwbbmdukcapilkabgorontalo@gmail.com | Subject: Verifikasi Pendaftaran Diterima - SI PRIMA
+2026-01-23 23:07:57 | SUCCESS | To: wbkwbbmdukcapilkabgorontalo@gmail.com | Subject: Verifikasi Pendaftaran Diterima - SI PRIMA

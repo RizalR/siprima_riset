@@ -1,0 +1,25 @@
+<?php
+require_once '../../public/error_handler.php';
+require_once __DIR__ . '/../config/service_hours.php';
+session_start();
+
+$serviceHours = service_hours_status();
+if (!$serviceHours['is_open']) {
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+    $error = (($serviceHours['closed_reason'] ?? null) === 'holiday') ? 'service_closed_holiday' : 'service_hour_ended';
+    header('Location: ../login.php?error=' . $error);
+    exit;
+}
+
+if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'user') {
+    echo "<script>alert('Akses ditolak! Halaman khusus user'); window.location='home.php';</script>";
+    exit;
+}
+
+service_hours_register_auto_logout_reload();
+?>
