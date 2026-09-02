@@ -238,9 +238,10 @@ if ($isServiceClosed && !in_array($loginType, ['kua', 'puskesmas', 'rs'], true))
         || ($user['role'] === 'user' && !in_array($calculatedUserType, ['kua', 'puskesmas', 'rumah_sakit'], true));
 
     if ($isBlockedByServiceHours) {
-        $_SESSION['login_error'] = service_hours_closed_message();
-        $_SESSION['error_title'] = 'Layanan Sedang Tutup';
-        $_SESSION['error_type'] = 'general';
+        $serviceEventNotice = service_hours_event_notice();
+        $_SESSION['login_error'] = $serviceEventNotice['message'] ?? service_hours_closed_message();
+        $_SESSION['error_title'] = $serviceEventNotice['title'] ?? 'Layanan Sedang Tutup';
+        $_SESSION['error_type'] = $serviceEventNotice !== null ? 'service_event' : 'general';
         $_SESSION['login_username'] = $username;
         login_redirect_with_type($loginRedirect);
     }

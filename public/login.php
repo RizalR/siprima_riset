@@ -8,6 +8,8 @@ $error_type = '';
 $error_title = '';
 $username_value = '';
 $suggestion = '';
+$service_hours = service_hours_status();
+$service_event_notice = service_hours_event_notice();
 
 // Tampilkan error dari session jika ada
 if (isset($_SESSION['login_error'])) {
@@ -28,9 +30,15 @@ if (isset($_SESSION['login_username'])) {
 // Tampilkan pesan ramah pengguna berdasarkan query error (mis. redirect dari middleware)
 $query_error = $_GET['error'] ?? '';
 if (empty($error_message) && $query_error === 'service_hour_ended') {
-    $error_type = 'general';
-    $error_title = 'Sesi Berakhir Otomatis';
-    $error_message = 'Anda otomatis logout karena jam layanan telah berakhir. Layanan untuk User dan Petugas Desa tersedia Senin-Jumat pukul 08.00-15.30 WITA. Silakan login kembali pada jam layanan. Layanan KUA/PASUTRI, AHLAK/Puskesmas, dan ST SEHATI tetap buka 24 jam.';
+    if ($service_event_notice !== null && $service_event_notice['state'] === 'active') {
+        $error_type = 'service_event';
+        $error_title = $service_event_notice['title'];
+        $error_message = $service_event_notice['message'];
+    } else {
+        $error_type = 'general';
+        $error_title = 'Sesi Berakhir Otomatis';
+        $error_message = 'Anda otomatis logout karena jam layanan telah berakhir. Layanan untuk User dan Petugas Desa tersedia Senin-Jumat pukul 08.00-15.30 WITA. Silakan login kembali pada jam layanan. Layanan KUA/PASUTRI, AHLAK/Puskesmas, dan ST SEHATI tetap buka 24 jam.';
+    }
 }
 if (empty($error_message) && $query_error === 'service_closed_holiday') {
     $error_type = 'general';
@@ -50,9 +58,13 @@ $system_name = $login_types[$login_type] ?? $login_types['general'];
 $throttle_status = login_throttle_status($username_value);
 $show_captcha = $throttle_status['requires_captcha'];
 $captcha_question = $show_captcha ? login_captcha_prepare() : '';
-$service_hours = service_hours_status();
 $is_always_open_type = in_array($login_type, ['kua', 'puskesmas', 'rs'], true);
-$show_service_notice = !$service_hours['is_open'] && !$is_always_open_type;
+$show_service_event_notice = $service_event_notice !== null
+    && !$is_always_open_type
+    && $error_type !== 'service_event';
+$show_service_notice = !$service_hours['is_open']
+    && !$is_always_open_type
+    && $service_event_notice === null;
 ?>
 
 <!DOCTYPE html>
@@ -230,6 +242,16 @@ $show_service_notice = !$service_hours['is_open'] && !$is_always_open_type;
         .error-notification.error-password-wrong {
             background: #fef2f2;
             border-color: #fecaca;
+        }
+
+        .error-notification.service-event-notification {
+            background: #fffbeb;
+            border-color: #fde68a;
+            animation: none;
+        }
+
+        .service-event-notification .error-title {
+            color: #b45309;
         }
 
         .error-notification-content {
@@ -548,10 +570,10 @@ $show_service_notice = !$service_hours['is_open'] && !$is_always_open_type;
 
         <!-- NOTIFIKASI ERROR -->
         <?php if (!empty($error_message)): ?>
-            <div class="error-notification <?= in_array($error_type, ['nik_not_found', 'credentials_invalid'], true) ? 'error-nik-not-found' : ($error_type === 'password_wrong' ? 'error-password-wrong' : '') ?>" role="alert" aria-live="polite">
+            <div class="error-notification <?= $error_type === 'service_event' ? 'service-event-notification' : (in_array($error_type, ['nik_not_found', 'credentials_invalid'], true) ? 'error-nik-not-found' : ($error_type === 'password_wrong' ? 'error-password-wrong' : '')) ?>" role="alert" aria-live="polite">
                 <div class="error-notification-content">
                     <div class="error-title">
-                        <span>⚠️</span>
+                        <span><?= $error_type === 'service_event' ? '📢' : '⚠️' ?></span>
                         <?= htmlspecialchars($error_title) ?>
                     </div>
                     <p class="error-message"><?= htmlspecialchars($error_message) ?></p>
@@ -569,6 +591,14 @@ $show_service_notice = !$service_hours['is_open'] && !$is_always_open_type;
                 <div class="error-notification-content">
                     <div class="error-title"><span>⏳</span>Terlalu Banyak Percobaan</div>
                     <p class="error-message">Login dikunci sementara. Coba lagi dalam <?= (int)ceil($throttle_status['remaining_lock_seconds'] / 60) ?> menit.</p>
+                </div>
+            </div>
+        <?php endif; ?>
+        <?php if ($show_service_event_notice): ?>
+            <div class="error-notification service-event-notification" role="status" aria-live="polite">
+                <div class="error-notification-content">
+                    <div class="error-title"><span>📢</span><?= htmlspecialchars($service_event_notice['title']) ?></div>
+                    <p class="error-message"><?= htmlspecialchars($service_event_notice['message']) ?></p>
                 </div>
             </div>
         <?php endif; ?>

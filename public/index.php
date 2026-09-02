@@ -1,8 +1,8 @@
 <?php
 require_once 'error_handler.php';
 require_once __DIR__ . '/../app/config/service_hours.php';
-$service_hours = service_hours_status();
-$show_service_closed_popup = !$service_hours['is_open'];
+$service_event_notice = service_hours_event_notice();
+$show_service_event_popup = $service_event_notice !== null;
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
@@ -589,19 +589,18 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
         </div>
     </div>
 </footer>
-<?php if ($show_service_closed_popup): ?>
-    <div id="serviceClosedPopup" class="service-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="serviceClosedTitle">
+<?php if ($show_service_event_popup): ?>
+    <div id="serviceEventPopup" class="service-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="serviceEventTitle">
         <div class="service-popup-card">
-            <h3 id="serviceClosedTitle">Pemberitahuan Layanan Online</h3>
-            <p><?= htmlspecialchars(service_hours_closed_message()) ?></p>
-            <p>Waktu saat ini (WITA): <strong><?= htmlspecialchars($service_hours['current_time']) ?></strong></p>
-            <button type="button" class="service-popup-close" id="servicePopupCloseBtn">Tutup Pesan</button>
+            <h3 id="serviceEventTitle"><?= htmlspecialchars($service_event_notice['title']) ?></h3>
+            <p><?= htmlspecialchars($service_event_notice['message']) ?></p>
+            <button type="button" class="service-popup-close" id="serviceEventCloseBtn"><?= htmlspecialchars($service_event_notice['button_label']) ?></button>
         </div>
     </div>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const popup = document.getElementById('serviceClosedPopup');
-            const closeBtn = document.getElementById('servicePopupCloseBtn');
+            const popup = document.getElementById('serviceEventPopup');
+            const closeBtn = document.getElementById('serviceEventCloseBtn');
             if (!popup || !closeBtn) return;
 
             closeBtn.addEventListener('click', function () {
