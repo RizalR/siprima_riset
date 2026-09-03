@@ -43,7 +43,7 @@ function daftarNotifikasi($koneksi, int $userId, int $limit = 10): array {
         $row['id'] = (int)$row['id'];
         $row['dibaca'] = (bool)$row['dibaca'];
         $targetUrl = (string)($row['target_url'] ?? '');
-        if ($targetUrl !== '' && !preg_match('/^(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk)\.php\?[a-z0-9_=&%.-]+$/i', $targetUrl)) {
+        if ($targetUrl !== '' && !preg_match('/^(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk|whistleblowing)\.php\?[a-z0-9_=&%.-]+$/i', $targetUrl)) {
             $row['target_url'] = null;
         }
         $items[] = $row;

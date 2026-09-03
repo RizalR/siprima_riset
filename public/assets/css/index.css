@@ -318,16 +318,26 @@ body {
   font-size: 1.1rem;
 }
 
+.hero-buttons {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
 .hero-buttons a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  margin: 0.5rem;
   padding: 0.8rem 1.2rem;
+  min-height: 52px;
+  box-sizing: border-box;
   border-radius: 6px;
   text-decoration: none;
   font-weight: 500;
-  transition: transform 0.2s;
+  transition: transform 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 
 .btn-primary {
@@ -338,6 +348,16 @@ body {
 .btn-secondary {
   background: #10b981;
   color: #fff;
+}
+
+.btn-wbs {
+  background: #facc15;
+  color: #422006;
+}
+
+.btn-wbs:hover {
+  background: #eab308;
+  color: #422006;
 }
 
 .btn-logout {
@@ -358,6 +378,24 @@ body {
 
 .hero-buttons a:hover {
   transform: scale(1.05);
+}
+
+.hero-buttons a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #1e3a8a;
+}
+
+@media (max-width: 768px) {
+  .hero-buttons {
+    width: min(100%, 320px);
+    margin-inline: auto;
+    flex-direction: column;
+  }
+
+  .hero-buttons a {
+    width: 100%;
+  }
 }
 
 /* Features */

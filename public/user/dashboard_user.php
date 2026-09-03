@@ -205,6 +205,11 @@ foreach ($tablesToCheck as $tbl) {
                     <p>Download formulir yang diperlukan untuk pengurusan administrasi kependudukan.</p>
                     <a href="formulir_user.php" class="btn-primary">Lihat Formulir</a>
                 </div>
+                <div class="action-card">
+                    <h3>Whistleblowing</h3>
+                    <p>Sampaikan dugaan pelanggaran pelayanan secara rahasia dan pantau tindak lanjut admin.</p>
+                    <a href="whistleblowing.php" class="btn-primary">Buat atau Pantau Aduan</a>
+                </div>
             </div>
 
             <!-- Info Box -->

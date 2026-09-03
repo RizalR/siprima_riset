@@ -1,7 +1,7 @@
 <?php
 
 const SERVICE_HOURS_TIMEZONE = 'Asia/Makassar';
-const SERVICE_HOURS_ENABLED = true;
+const SERVICE_HOURS_ENABLED = false; // Set to true to enable service hours enforcement
 const SERVICE_HOURS_OPEN_SECONDS = 8 * 3600; // 08:00:00
 const SERVICE_HOURS_CLOSE_SECONDS = 15 * 3600 + 30 * 60; // 15:30:00
 

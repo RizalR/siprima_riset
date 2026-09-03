@@ -51,7 +51,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
             "inLanguage": "id-ID"
         }
     </script>
-    <link rel="stylesheet" href="assets/css/index.css">
+    <link rel="stylesheet" href="assets/css/index.css?v=20260903-1">
     <link rel="icon" type="image/png" href="assets/prima.png">
     <style>
         .seo-heading {
@@ -211,6 +211,14 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
                     <line x1="23" y1="11" x2="17" y2="11"></line>
                 </svg>
                 Daftar Akun
+            </a>
+            <a href="informasi_whistleblowing.php" class="btn-wbs">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <line x1="12" y1="8" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                Informasi Whistleblowing
             </a>
         </div>
         

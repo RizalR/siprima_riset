@@ -19,6 +19,7 @@ $_userSidebarPageMap = [
   'edit_pindah_online.php' => 'status',
   'profil.php' => 'profil',
   'formulir_user.php' => 'formulir',
+  'whistleblowing.php' => 'whistleblowing',
 ];
 $_userSidebarActive = (string)($userSidebarActive ?? ($_userSidebarPageMap[$_userSidebarPage] ?? ''));
 $_userSidebarItems = [
@@ -27,6 +28,7 @@ $_userSidebarItems = [
   'status' => ['Status Permohonan', 'status_permohonan.php'],
   'profil' => ['Profil', 'profil.php'],
   'formulir' => ['Formulir Kependudukan', 'formulir_user.php'],
+  'whistleblowing' => ['Whistleblowing', 'whistleblowing.php'],
 ];
 ?>
 <aside class="sidebar user-sidebar" aria-label="Navigasi akun masyarakat">

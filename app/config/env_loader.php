@@ -77,7 +77,8 @@ function loadEnv($path)
             
             // Debug logging (disable di production)
             if (getenv('APP_DEBUG') === 'true') {
-                error_log("[ENV] Loaded: " . $name . " = " . (strpos($name, 'PASSWORD') !== false ? '***HIDDEN***' : $value));
+                $isSensitive = preg_match('/(?:PASS|PASSWORD|TOKEN|SECRET|KEY|CREDENTIAL)/i', $name) === 1;
+                error_log("[ENV] Loaded: " . $name . " = " . ($isSensitive ? '***HIDDEN***' : $value));
             }
         }
     }

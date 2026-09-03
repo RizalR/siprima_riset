@@ -1393,6 +1393,7 @@ function getDokumenUrl($path) {
                 <li><a href="laporan_admin.php">Laporan & Analisis</a></li>
                 <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li>
                 <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
+                <li><a href="whistleblowing.php">Whistleblowing</a></li>
                 <li><a href="formulir.php">Formulir Kependudukan</a></li>
                 <li class="logout-item">
                     <a href="../logout.php">Logout</a>
