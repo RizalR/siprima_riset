@@ -434,7 +434,7 @@ function esc($string) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ajukan Pindah Masuk ke Kabupaten Gorontalo</title>
   <link rel="stylesheet" href="css/pindah_online.css">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
 <body>

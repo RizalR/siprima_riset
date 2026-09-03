@@ -411,7 +411,7 @@ function js_escape($string) {
     <title>Edit Permohonan Kartu Keluarga</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/edit_kk.css">
-    <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+    <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <style>
         /* Modal Preview Styles */
         .preview-modal {

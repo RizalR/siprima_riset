@@ -16,10 +16,17 @@ $mobile_nav_ajukan_pages = [
     'edit_permohonan_akta_kelahiran.php',
     'edit_permohonan_akta_kematian.php',
 ];
+$mobile_nav_more_pages = [
+    'profil.php',
+    'whistleblowing.php',
+];
 
-$mobile_nav_active_page = in_array($mobile_nav_current_page, $mobile_nav_ajukan_pages, true)
-    ? 'ajukan_permohonan.php'
-    : $mobile_nav_current_page;
+$mobile_nav_active_page = $mobile_nav_current_page;
+if (in_array($mobile_nav_current_page, $mobile_nav_ajukan_pages, true)) {
+    $mobile_nav_active_page = 'ajukan_permohonan.php';
+} elseif (in_array($mobile_nav_current_page, $mobile_nav_more_pages, true)) {
+    $mobile_nav_active_page = 'more';
+}
 
 $mobile_nav_item_class = static function (string $page) use ($mobile_nav_active_page): string {
     return 'mobile-bottom-nav__item' . ($mobile_nav_active_page === $page ? ' is-active' : '');
@@ -61,11 +68,108 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
         </svg>
         <span>Formulir</span>
     </a>
-    <a href="profil.php" class="<?= $mobile_nav_item_class('profil.php') ?>"<?= $mobile_nav_current_attribute('profil.php') ?>>
+    <button type="button" class="<?= $mobile_nav_item_class('more') ?>" id="mobileBottomNavMoreButton" aria-controls="mobileBottomNavMoreSheet" aria-expanded="false"<?= $mobile_nav_current_attribute('more') ?>>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="8" r="4"></circle>
-            <path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path>
+            <circle cx="5" cy="12" r="1"></circle>
+            <circle cx="12" cy="12" r="1"></circle>
+            <circle cx="19" cy="12" r="1"></circle>
         </svg>
-        <span>Profil</span>
-    </a>
+        <span>Lainnya</span>
+    </button>
 </nav>
+
+<div class="mobile-bottom-nav-more-backdrop" id="mobileBottomNavMoreBackdrop" hidden></div>
+<section class="mobile-bottom-nav-more-sheet" id="mobileBottomNavMoreSheet" role="dialog" aria-modal="true" aria-labelledby="mobileBottomNavMoreTitle" aria-hidden="true" hidden>
+    <div class="mobile-bottom-nav-more-sheet__handle" aria-hidden="true"></div>
+    <div class="mobile-bottom-nav-more-sheet__header">
+        <div>
+            <strong id="mobileBottomNavMoreTitle">Menu Lainnya</strong>
+            <span>Akun masyarakat SI PRIMA</span>
+        </div>
+        <button type="button" id="mobileBottomNavMoreClose" aria-label="Tutup menu">&times;</button>
+    </div>
+    <nav class="mobile-bottom-nav-more-sheet__menu" aria-label="Menu lainnya">
+        <a href="whistleblowing.php"<?= $mobile_nav_current_page === 'whistleblowing.php' ? ' aria-current="page"' : '' ?>>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8.1 7 10 4.2-1.9 7-5.4 7-10V6z"></path><path d="M12 8v5M12 16h.01"></path></svg>
+            <span><strong>Whistleblowing</strong><small>Pengaduan rahasia</small></span>
+            <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
+        </a>
+        <a href="profil.php"<?= $mobile_nav_current_page === 'profil.php' ? ' aria-current="page"' : '' ?>>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg>
+            <span><strong>Profil Saya</strong><small>Kelola data akun</small></span>
+            <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
+        </a>
+        <button type="button" class="mobile-bottom-nav-more-sheet__logout" id="mobileBottomNavLogoutButton">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"></path></svg>
+            <span><strong>Logout</strong><small>Keluar dari akun</small></span>
+        </button>
+    </nav>
+</section>
+
+<script>
+(function () {
+    const button = document.getElementById('mobileBottomNavMoreButton');
+    const sheet = document.getElementById('mobileBottomNavMoreSheet');
+    const backdrop = document.getElementById('mobileBottomNavMoreBackdrop');
+    const closeButton = document.getElementById('mobileBottomNavMoreClose');
+    const logoutButton = document.getElementById('mobileBottomNavLogoutButton');
+    let hideTimer = null;
+
+    if (!button || !sheet || !backdrop || !closeButton) return;
+
+    const closeSheet = function (restoreFocus = true) {
+        window.clearTimeout(hideTimer);
+        sheet.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        sheet.setAttribute('aria-hidden', 'true');
+        button.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('mobile-bottom-nav-sheet-open');
+        hideTimer = window.setTimeout(function () {
+            sheet.hidden = true;
+            backdrop.hidden = true;
+        }, 250);
+        if (restoreFocus) button.focus();
+    };
+
+    const openSheet = function () {
+        window.clearTimeout(hideTimer);
+        sheet.hidden = false;
+        backdrop.hidden = false;
+        sheet.setAttribute('aria-hidden', 'false');
+        button.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('mobile-bottom-nav-sheet-open');
+        window.requestAnimationFrame(function () {
+            sheet.classList.add('is-open');
+            backdrop.classList.add('is-open');
+            closeButton.focus();
+        });
+    };
+
+    button.addEventListener('click', function () {
+        sheet.classList.contains('is-open') ? closeSheet() : openSheet();
+    });
+    closeButton.addEventListener('click', function () { closeSheet(); });
+    backdrop.addEventListener('click', function () { closeSheet(); });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && sheet.classList.contains('is-open')) closeSheet();
+    });
+
+    logoutButton?.addEventListener('click', function () {
+        closeSheet(false);
+        window.clearTimeout(hideTimer);
+        sheet.hidden = true;
+        backdrop.hidden = true;
+        const logoutModal = document.getElementById('logoutModal');
+        if (logoutModal) {
+            logoutModal.classList.add('show');
+            logoutModal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+            return;
+        }
+        if (window.confirm('Apakah Anda yakin ingin logout?')) {
+            window.location.href = '../logout.php';
+        }
+    });
+})();
+</script>
+<?php unset($mobile_nav_current_page, $mobile_nav_ajukan_pages, $mobile_nav_more_pages, $mobile_nav_active_page, $mobile_nav_item_class, $mobile_nav_current_attribute); ?>

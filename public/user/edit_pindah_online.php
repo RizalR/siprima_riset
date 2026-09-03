@@ -553,7 +553,7 @@ $csrf_token_value = csrf_token();
     <title>Edit Permohonan Pindah Masuk</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/edit_pindah_online.css">
-    <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+    <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
 <body>

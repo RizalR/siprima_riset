@@ -41,7 +41,7 @@ if ($stmt) {
   <link rel="icon" type="image/png" href="../assets/prima.png">
   <link rel="stylesheet" href="css/dashboard_user.css?v=20260902-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/whistleblowing.css?v=20260902-1">
 </head>
 <body>

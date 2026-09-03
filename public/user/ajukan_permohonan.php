@@ -16,7 +16,7 @@ if (isset($_SESSION['success_message'])) {
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/ajukan_permohonan.css">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
 <body>

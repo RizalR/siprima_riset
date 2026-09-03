@@ -666,7 +666,7 @@ foreach ($stats as $typeStats) {
   <!-- Tailwind static CSS (no runtime CDN warning) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
   <link rel="stylesheet" href="css/status_permohonan.css?v=20260822-2">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
 <body class="status-page">

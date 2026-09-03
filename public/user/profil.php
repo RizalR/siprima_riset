@@ -100,7 +100,7 @@ if (isset($_SESSION['success_message'])) {
   <title>Profil Saya - Pelayanan Layanan Identitas Online (LINE)</title>
   <meta name="csrf-token" content="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
   <link rel="stylesheet" href="css/profil.css">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
 <body>

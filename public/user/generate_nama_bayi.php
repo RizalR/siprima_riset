@@ -10,7 +10,7 @@ $isPetugasDesa = ($_SESSION['role'] ?? '') === 'petugas_desa';
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Generator Nama Bayi</title>
   <link rel="stylesheet" href="css/ajukan_permohonan.css">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css">
+  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
   <style>
