@@ -2,6 +2,11 @@
 require_once '../error_handler.php';
 
 include '../../app/middleware/petugas_desa_only.php';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+    && ($_POST['action'] ?? '') === 'update_status_peristiwa'
+    && trim((string)($_POST['status'] ?? '')) === 'diajukan') {
+    service_hours_guard_submission();
+}
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/document_token.php';
 $notifikasi_candidates = [
@@ -1037,7 +1042,6 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
 });
 </script>
 <script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

@@ -1,6 +1,7 @@
 <?php
 require_once '../error_handler.php';
 include '../../app/middleware/user_only.php';
+service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';

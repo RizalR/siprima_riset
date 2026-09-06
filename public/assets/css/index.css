@@ -1324,3 +1324,91 @@ a:hover {
         height: 60px;
     }
 }
+
+/* Portal informasi dinas */
+.portal-info {
+  padding: 28px 20px;
+}
+.portal-info-card {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #ecfeff;
+  border: 1px solid #a5dce5;
+  border-radius: 16px;
+}
+.portal-info-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #cffafe;
+  color: #0e7490;
+}
+.portal-info-copy {
+  flex: 1;
+  min-width: 0;
+}
+.portal-info-copy h2 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: #164e63;
+}
+.portal-info-copy p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #475569;
+}
+.portal-info-action {
+  flex-shrink: 0;
+  text-align: center;
+}
+.portal-info-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: #0e7490;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+}
+.portal-info-link:hover {
+  background: #155e75;
+}
+.portal-info-link:focus-visible {
+  outline: 3px solid #164e63;
+  outline-offset: 4px;
+}
+.portal-info-action small {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: #475569;
+}
+@media (max-width: 640px) {
+  .portal-info-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px;
+  }
+  .portal-info-icon {
+    flex-basis: auto;
+    width: 52px;
+  }
+  .portal-info-action,
+  .portal-info-link {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

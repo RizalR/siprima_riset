@@ -689,6 +689,7 @@ try {
                 <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
                 <li><a href="whistleblowing.php">Whistleblowing</a></li>
                 <li><a href="formulir.php">Formulir Kependudukan</a></li>
+                <li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
                 <li class="logout-item">
                     <button id="logoutBtn" class="sidebar-btn">Logout</button>
                 </li>

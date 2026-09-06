@@ -1,7 +1,8 @@
 <?php
 require_once 'error_handler.php';
-require_once __DIR__ . '/../app/config/service_hours.php';
-$service_event_notice = service_hours_event_notice();
+require_once __DIR__ . '/../app/middleware/service_submission.php';
+$home_service_state = service_hours_client_state();
+$service_event_notice = $home_service_state['notice'];
 $show_service_event_popup = $service_event_notice !== null;
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -51,7 +52,8 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
             "inLanguage": "id-ID"
         }
     </script>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260903-1">
+    <link rel="stylesheet" href="assets/css/index.css?v=20260906-1">
+    <link rel="stylesheet" href="assets/css/service-notice.css?v=20260906-2">
     <link rel="icon" type="image/png" href="assets/prima.png">
     <style>
         .seo-heading {
@@ -66,49 +68,6 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
             border: 0;
         }
 
-        .service-popup-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.45);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            padding: 16px;
-        }
-
-        .service-popup-card {
-            width: 100%;
-            max-width: 460px;
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 22px;
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
-            text-align: center;
-        }
-
-        .service-popup-card h3 {
-            margin: 0 0 8px 0;
-            color: #b91c1c;
-            font-size: 20px;
-        }
-
-        .service-popup-card p {
-            margin: 8px 0;
-            color: #1f2937;
-            line-height: 1.5;
-        }
-
-        .service-popup-close {
-            margin-top: 14px;
-            background: #1d4ed8;
-            color: #ffffff;
-            border: 0;
-            border-radius: 8px;
-            padding: 10px 16px;
-            cursor: pointer;
-            font-weight: 600;
-        }
     </style>
 </head>
 <body>
@@ -228,6 +187,34 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
 
 
 
+<?php if ($home_service_state['message'] !== ''): ?>
+<div class="service-home-notice-wrap">
+    <section id="service-home-notice" class="service-notice" aria-label="Pemberitahuan layanan">
+        <h2 class="service-notice-title"><?= htmlspecialchars($home_service_state['title'], ENT_QUOTES, 'UTF-8') ?></h2>
+        <p><?= htmlspecialchars($home_service_state['summary'], ENT_QUOTES, 'UTF-8') ?></p>
+        <p><?= htmlspecialchars($home_service_state['resume'], ENT_QUOTES, 'UTF-8') ?></p>
+        <details><summary>Lihat detail pengumuman</summary><p><?= htmlspecialchars($home_service_state['detail'], ENT_QUOTES, 'UTF-8') ?></p></details>
+        <?php if ($home_service_state['countdown']): ?><p><?= htmlspecialchars($home_service_state['countdown'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+    </section>
+</div>
+<?php endif; ?>
+<section class="portal-info" aria-labelledby="portal-info-title">
+    <div class="portal-info-card">
+        <div class="portal-info-icon" aria-hidden="true">
+            <img src="assets/favicon-logo-dukcapil.png" alt="" width="40" height="40" style="object-fit: contain;">
+        </div>
+        <div class="portal-info-copy">
+            <h2 id="portal-info-title">Portal Informasi Dukcapil</h2>
+            <p>Akses informasi Dinas Kependudukan dan Pencatatan Sipil Kabupaten Gorontalo melalui portal dinas.</p>
+        </div>
+        <div class="portal-info-action">
+            <a class="portal-info-link" href="https://dukcapil.gorontalokab.go.id/" target="_blank" rel="noopener noreferrer" aria-describedby="portal-info-note">
+                Kunjungi Portal <span aria-hidden="true">&#8599;</span>
+            </a>
+            <!--<small id="portal-info-note">Terbuka di tab baru</small> -->
+        </div>
+    </div>
+</section>
 <section class="visual-flow">
     <div class="container">
         <h2>Alur Pemakaian Aplikasi SI PRIMA</h2>
@@ -585,6 +572,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
             <div class="footer-links">
                 <h4>Informasi</h4>
                 <ul>
+                    <li><a href="https://dukcapil.gorontalokab.go.id/" target="_blank" rel="noopener noreferrer" aria-label="Portal Dukcapil (terbuka di tab baru)">Portal Dukcapil <span aria-hidden="true">&#8599;</span></a></li>
                     <li><a href="https://dukcapil.gorontalokab.go.id/about/">Tentang Kami</a></li>
                     <li><a href="https://dukcapil.gorontalokab.go.id/contact/">Kontak</a></li>
                     <li><a href="https://dukcapil.gorontalokab.go.id/faq/">FAQ</a></li>
@@ -597,25 +585,21 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
         </div>
     </div>
 </footer>
-<?php if ($show_service_event_popup): ?>
-    <div id="serviceEventPopup" class="service-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="serviceEventTitle">
-        <div class="service-popup-card">
-            <h3 id="serviceEventTitle"><?= htmlspecialchars($service_event_notice['title']) ?></h3>
-            <p><?= htmlspecialchars($service_event_notice['message']) ?></p>
-            <button type="button" class="service-popup-close" id="serviceEventCloseBtn"><?= htmlspecialchars($service_event_notice['button_label']) ?></button>
-        </div>
-    </div>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const popup = document.getElementById('serviceEventPopup');
-            const closeBtn = document.getElementById('serviceEventCloseBtn');
-            if (!popup || !closeBtn) return;
-
-            closeBtn.addEventListener('click', function () {
-                popup.style.display = 'none';
-            });
-        });
-    </script>
+<?php if ($show_service_event_popup && $service_event_notice['type'] === 'closure'): ?>
+<dialog id="service-announcement-dialog" class="service-announcement-dialog" aria-labelledby="serviceEventTitle" aria-describedby="serviceEventDescription">
+    <button type="button" class="service-dialog-close" data-notice-close aria-label="Tutup pengumuman">&times;</button>
+    <span class="service-dialog-label">Pengumuman layanan</span>
+    <h2 id="serviceEventTitle"><?= htmlspecialchars($service_event_notice['title'], ENT_QUOTES, 'UTF-8') ?></h2>
+    <p id="serviceEventDescription"><?= htmlspecialchars($service_event_notice['description'], ENT_QUOTES, 'UTF-8') ?></p>
+    <p><strong><?= htmlspecialchars($service_event_notice['summary'], ENT_QUOTES, 'UTF-8') ?></strong></p>
+    <p><?= htmlspecialchars($service_event_notice['resume'], ENT_QUOTES, 'UTF-8') ?></p>
+    <p>Login, melihat status, dan unduh dokumen tetap tersedia.</p>
+    <button type="button" class="service-dialog-confirm" data-notice-close autofocus>Saya Mengerti</button>
+</dialog>
+<?php endif; ?>
+<?php if ($home_service_state['message'] !== ''): ?>
+<script type="application/json" id="service-home-notice-state"><?= json_encode($home_service_state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+<script src="assets/js/service-notice.js?v=20260906-1"></script>
 <?php endif; ?>
 
 </body>

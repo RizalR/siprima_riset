@@ -36,13 +36,13 @@ if (empty($error_message) && $query_error === 'service_hour_ended') {
         $error_message = $service_event_notice['message'];
     } else {
         $error_type = 'general';
-        $error_title = 'Sesi Berakhir Otomatis';
-        $error_message = 'Anda otomatis logout karena jam layanan telah berakhir. Layanan untuk User dan Petugas Desa tersedia Senin-Jumat pukul 08.00-15.30 WITA. Silakan login kembali pada jam layanan. Layanan KUA/PASUTRI, AHLAK/Puskesmas, dan ST SEHATI tetap buka 24 jam.';
+        $error_title = 'Pengajuan sementara tidak tersedia';
+        $error_message = $service_hours['is_open'] ? 'Anda tetap dapat login untuk menggunakan layanan.' : service_hours_closed_message();
     }
 }
 if (empty($error_message) && $query_error === 'service_closed_holiday') {
     $error_type = 'general';
-    $error_title = 'Layanan Tutup Sementara';
+    $error_title = 'Pengajuan sementara tidak tersedia';
     $error_message = service_hours_closed_message();
 }
 
@@ -64,7 +64,7 @@ $show_service_event_notice = $service_event_notice !== null
     && $error_type !== 'service_event';
 $show_service_notice = !$service_hours['is_open']
     && !$is_always_open_type
-    && $service_event_notice === null;
+    && ($service_event_notice === null || $service_event_notice['type'] !== 'closure' || $service_event_notice['state'] !== 'active');
 ?>
 
 <!DOCTYPE html>
@@ -605,7 +605,7 @@ $show_service_notice = !$service_hours['is_open']
         <?php if ($show_service_notice): ?>
             <div class="error-notification">
                 <div class="error-notification-content">
-                    <div class="error-title"><span>🕒</span>Layanan Sedang Tutup</div>
+                    <div class="error-title"><span>🕒</span>Pengajuan sementara tidak tersedia</div>
                     <p class="error-message"><?= htmlspecialchars(service_hours_closed_message()) ?></p>
                 </div>
             </div>

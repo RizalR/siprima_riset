@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
 include '../../app/middleware/petugas_desa_only.php';
+service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
@@ -1155,7 +1156,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
 <script src="/assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>

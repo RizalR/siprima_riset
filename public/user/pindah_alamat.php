@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
 include '../../app/middleware/user_only.php';
+service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 
 // Validasi session

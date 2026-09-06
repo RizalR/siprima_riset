@@ -29,6 +29,7 @@ $throttle_status = login_throttle_status($username_value);
 $show_captcha = $throttle_status['requires_captcha'];
 $captcha_question = $show_captcha ? login_captcha_prepare() : '';
 $service_hours = service_hours_status();
+$service_event_notice = service_hours_event_notice();
 $show_service_notice = !$service_hours['is_open'];
 ?>
 
@@ -93,10 +94,18 @@ $show_service_notice = !$service_hours['is_open'];
                 </div>
             </div>
         <?php endif; ?>
+        <?php if ($service_event_notice !== null): ?>
+            <div class="error-notification" role="status">
+                <div class="error-notification-content">
+                    <div class="error-title"><?= htmlspecialchars($service_event_notice['title'], ENT_QUOTES, 'UTF-8') ?></div>
+                    <p class="error-message"><?= htmlspecialchars($service_event_notice['message'], ENT_QUOTES, 'UTF-8') ?></p>
+                </div>
+            </div>
+        <?php endif; ?>
         <?php if ($show_service_notice): ?>
             <div class="error-notification">
                 <div class="error-notification-content">
-                    <div class="error-title">Layanan Sedang Tutup</div>
+                    <div class="error-title">Pengajuan sementara tidak tersedia</div>
                     <p class="error-message"><?= htmlspecialchars(service_hours_closed_message()) ?></p>
                 </div>
             </div>

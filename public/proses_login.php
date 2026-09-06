@@ -82,8 +82,6 @@ error_log("Session before login: " . print_r($_SESSION, true));
 $username = $_POST['username'] ?? '';
 $password = $_POST['password'] ?? '';
 $captchaAnswer = $_POST['captcha_answer'] ?? '';
-$service_hours = service_hours_status();
-$isServiceClosed = !$service_hours['is_open'];
 
 $throttleStatus = login_throttle_status();
 
@@ -221,32 +219,7 @@ if (!password_verify($password, $user['password'])) {
     login_redirect_with_type($loginRedirect);
 }
 
-// Penutupan layanan untuk seluruh user non-KUA/non-RS dan petugas desa.
-if ($isServiceClosed && !in_array($loginType, ['kua', 'puskesmas', 'rs'], true)) {
-    $calculatedUserType = 'umum';
-    if ($user['role'] === 'user') {
-        if (!empty($user['id_kua']) && empty($user['id_puskes']) && empty($user['id_rs'])) {
-            $calculatedUserType = 'kua';
-        } elseif (!empty($user['id_puskes']) && empty($user['id_kua']) && empty($user['id_rs'])) {
-            $calculatedUserType = 'puskesmas';
-        } elseif (!empty($user['id_rs']) && empty($user['id_kua']) && empty($user['id_puskes'])) {
-            $calculatedUserType = 'rumah_sakit';
-        }
-    }
-
-    $isBlockedByServiceHours = $user['role'] === 'petugas_desa'
-        || ($user['role'] === 'user' && !in_array($calculatedUserType, ['kua', 'puskesmas', 'rumah_sakit'], true));
-
-    if ($isBlockedByServiceHours) {
-        $serviceEventNotice = service_hours_event_notice();
-        $_SESSION['login_error'] = $serviceEventNotice['message'] ?? service_hours_closed_message();
-        $_SESSION['error_title'] = $serviceEventNotice['title'] ?? 'Layanan Sedang Tutup';
-        $_SESSION['error_type'] = $serviceEventNotice !== null ? 'service_event' : 'general';
-        $_SESSION['login_username'] = $username;
-        login_redirect_with_type($loginRedirect);
-    }
-}
-
+// Login tetap tersedia di luar jam pengajuan.
 // Password cocok - LOGIN BERHASIL
 error_log("Password verification SUCCESS for user: " . $user['nama']);
 

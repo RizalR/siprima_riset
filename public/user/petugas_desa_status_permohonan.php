@@ -1677,7 +1677,6 @@ setInterval(refreshStatusOtomatis, 120000);
     }
   });
   </script>
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
 <?php include __DIR__ . '/email_delivery_note_modal.php'; ?>
 <?php include __DIR__ . '/permohonan_feedback_modal.php'; ?>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
