@@ -335,16 +335,16 @@ input[type="password"]:focus {
     content: '🔍';
 }
 
-.error-password-wrong {
+.error-credentials-invalid, .error-password-wrong {
     background: linear-gradient(135deg, #fff5f5, #ffecec);
     border-color: #ed8936;
 }
 
-.error-password-wrong::before {
+.error-credentials-invalid::before, .error-password-wrong::before {
     background: linear-gradient(to bottom, #ed8936, #c05621);
 }
 
-.error-password-wrong::after {
+.error-credentials-invalid::after, .error-password-wrong::after {
     background: #ed8936;
     content: '🔒';
 }

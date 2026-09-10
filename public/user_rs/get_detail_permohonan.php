@@ -2,7 +2,7 @@
 require_once '../error_handler.php';
 include '../../app/middleware/user_rs_only.php';
 include '../../app/config/koneksi.php';
-require_once __DIR__ . '/../user/status_history_helper.php';
+require_once __DIR__ . '/../user/service_tracking.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 
@@ -67,6 +67,7 @@ if ($result->num_rows === 0) {
 $data = $result->fetch_assoc();
 $history_table = $jenis === 'kelahiran' ? 'tb_akta_kelahiran_rs' : 'tb_akta_kematian_rs';
 $data['alasan_history'] = getPermohonanRejectionHistory($koneksi, $history_table, $id, 15);
+    $data['status_history_html'] = serviceTrackingHtml(serviceTrackingHistory($koneksi, $history_table, $id), true, (string)$data['status']);
 try {
     $data['email_delivery'] = email_delivery_status($koneksi, $history_table, $id, $user_id);
 } catch (Throwable $e) {

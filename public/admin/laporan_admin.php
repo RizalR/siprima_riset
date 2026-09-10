@@ -667,6 +667,7 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                                             </button>
                                         </td>
                                         <td class="timeline-info">
+<div>Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, serviceTrackingTableForKind((string)$report['jenis_dokumen']), (int)$report['id'])) ?></div>
                                             <i class="fas fa-clock"></i> Diajukan: <?= date('H:i', strtotime($report['created_at'])) ?><br>
                                             <?php if ($report['updated_at']): ?>
                                                 <i class="fas fa-sync"></i> Update: <?= date('H:i', strtotime($report['updated_at'])) ?>
@@ -923,6 +924,7 @@ async function showDetailPermohonan(id, jenis) {
             html += `<div><strong>${escapeHtml(item.label)}:</strong> ${escapeHtml(item.value)}</div>`;
         });
 
+        html += payload.status_history_html || '';
         if (payload.user_info) {
             html += `
                 <hr style="margin: 10px 0;">

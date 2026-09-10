@@ -1150,7 +1150,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
   </script>
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
+
 <script src="/assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>

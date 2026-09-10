@@ -91,12 +91,12 @@ if (isset($_SESSION['success_message'])) {
             <button class="btn-select">Ajukan Sekarang</button>
           </a>
 
-          <!-- Generator Nama Bayi -->
+          <!-- Inspirasi Nama Bayi -->
           <a href="generate_nama_bayi.php" class="service-card" style="text-decoration: none; color: inherit;">
             <div class="icon">✨</div>
-            <h3>Generator Nama Bayi</h3>
-            <p>Buat inspirasi rangkaian nama bayi minimal dua kata beserta arti dari nama tersebut.</p>
-            <button class="btn-select">Generate Nama</button>
+            <h3>Inspirasi Nama Bayi</h3>
+            <p>Temukan pilihan nama, baca artinya, lalu lanjutkan mengurus akta kelahiran.</p>
+            <button class="btn-select">Cari inspirasi nama</button>
           </a>
 
           <!-- Akta Kematian -->
@@ -191,6 +191,6 @@ if (isset($_SESSION['success_message'])) {
   });
   </script>
 
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
+
 </body>
 </html>

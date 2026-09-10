@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/service_tracking.php';
 require_once '../error_handler.php';
 include '../../app/middleware/petugas_desa_only.php';
 include '../../app/config/koneksi.php';
@@ -504,6 +505,7 @@ $statsQuery->close();
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/petugas_desa_status_permohonan.css?v=20260825-1">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
 </head>
 <body class="petugas-desa-ui">
 
@@ -723,6 +725,7 @@ $statsQuery->close();
                       <div class="petugas-permohonan-card__meta">
                         <div><span>Lokasi</span><strong><?= esc($location_parts ? implode(', ', $location_parts) : '-') ?></strong></div>
                         <div><span>Diajukan</span><strong><?= esc($submitted_time) ?></strong></div>
+<div><span>Status diperbarui</span><strong><?= esc(serviceTrackingUpdatedLabel($koneksi, serviceTrackingTableForKind((string)$row['jenis']), (int)$row['id'])) ?></strong></div>
                         <?php if ($updated_time !== '' && $row['tanggal_update'] != $row['tanggal_diajukan']): ?>
                           <div><span>Terakhir diperbarui</span><strong><?= esc($updated_time) ?></strong></div>
                         <?php endif; ?>
@@ -1034,7 +1037,6 @@ $statsQuery->close();
                     <strong>Alasan Status:</strong><br>
                     ${escapeHtml(data.alasan)}
                   </div>` : ''}
-                ${historyAlasanHtml}
               </div>
             </div>
             
@@ -1049,6 +1051,7 @@ $statsQuery->close();
             </div>
           </div>
           
+          ${data.status_history_html || ''}
           <div class="section-header">Data Pemohon</div>
           <div class="detail-grid">
             <div class="detail-group">
@@ -1380,6 +1383,7 @@ $statsQuery->close();
         }
         
         modalContent.innerHTML = content;
+        if (window.asprimaApplyDraft) window.asprimaApplyDraft(id, jenis);
       })
       .catch(error => {
         console.error('Error fetching detail:', error);
@@ -1680,5 +1684,6 @@ setInterval(refreshStatusOtomatis, 120000);
 <?php include __DIR__ . '/email_delivery_note_modal.php'; ?>
 <?php include __DIR__ . '/permohonan_feedback_modal.php'; ?>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
+<script src="js/asprima_handoff.js?v=20260908" data-account-id="<?= (int)$_SESSION['id_user'] ?>"></script>
 </body>
 </html>

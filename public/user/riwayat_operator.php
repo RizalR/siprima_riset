@@ -512,6 +512,7 @@ error_log("=== END RIWAYAT OPERATOR ===");
                 <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
                 <li class="active">Riwayat</li>
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
+                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
                 <li id="logoutBtn">Logout</li>
             </ul>
         </nav>

@@ -1,177 +1,131 @@
 (function () {
+  'use strict';
   function initWidget(widget) {
     const toggle = widget.querySelector('.sip-ai-toggle');
     const panel = widget.querySelector('.sip-ai-panel');
-    const close = widget.querySelector('.sip-ai-close');
     const form = widget.querySelector('.sip-ai-form');
-    const input = form ? form.querySelector('input[name="message"]') : null;
-    const sendButton = form ? form.querySelector('button[type="submit"]') : null;
+    const input = form.querySelector('input');
     const messages = widget.querySelector('.sip-ai-messages');
-    const suggestions = widget.querySelectorAll('.sip-ai-suggestions button');
-    const endpoint = widget.dataset.endpoint || 'ai_chat_faq.php';
-    const csrfToken = widget.dataset.csrfToken || '';
-    const whatsappHelpLink = {
-      label: 'Konfirmasi via WhatsApp',
-      url: 'https://api.whatsapp.com/send?phone=6281243425557&text=Sampaikan%20aduan%20anda,%20NAMA:%20%20,%20NIK:%20%20,%20PERMASALAHAN:'
-    };
-
-    if (!toggle || !panel || !form || !input || !messages) return;
-
-    function setOpen(open) {
-      panel.hidden = !open;
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) {
-        window.setTimeout(function () {
-          input.focus();
-        }, 50);
-      }
+    const suggestions = widget.querySelector('.sip-ai-suggestions');
+    const contextLabel = widget.querySelector('[data-context-label]');
+    let selection = null, busy = false, pendingQuestion = '', picker = null;
+    const initialQuestions = ['Bagaimana cara mengajukan permohonan?', 'Apa perkembangan permohonan saya?', 'Apa saja syarat permohonan?', 'Bagaimana mendapatkan dokumen hasil?'];
+    function open(value) {
+      panel.hidden = !value; toggle.setAttribute('aria-expanded', String(value));
+      if (value) { if (!window.matchMedia('(max-width: 640px)').matches) input.focus(); } else toggle.focus();
     }
-
-    function appendMessage(text, type, links) {
-      const item = document.createElement('div');
-      item.className = 'sip-ai-message sip-ai-message-' + type;
-      item.textContent = text;
-
-      if (Array.isArray(links) && links.length > 0) {
-        const linkWrap = document.createElement('div');
-        linkWrap.className = 'sip-ai-links';
-
-        links.forEach(function (link) {
-          if (!link || typeof link.url !== 'string' || typeof link.label !== 'string') return;
-          const isWhatsapp = /^https:\/\/api\.whatsapp\.com\//.test(link.url);
-          const isStatusPage = /^(?:status_permohonan|petugas_desa_status_permohonan)\.php$/.test(link.url);
-          if (!isWhatsapp && !isStatusPage) return;
-
-          const anchor = document.createElement('a');
-          anchor.href = link.url;
-          if (isWhatsapp) {
-            anchor.target = '_blank';
-            anchor.rel = 'noopener noreferrer';
-          }
-          anchor.textContent = link.label;
-          linkWrap.appendChild(anchor);
-        });
-
-        if (linkWrap.children.length > 0) {
-          item.appendChild(linkWrap);
-        }
-      }
-
-      messages.appendChild(item);
-      messages.scrollTop = messages.scrollHeight;
+    function setBusy(value) {
+      busy = value; form.querySelector('button').disabled = value; input.disabled = value;
+      widget.querySelectorAll('.sip-ai-suggestions button,[data-change-request],.sip-ai-picker button').forEach(button => { button.disabled = value; });
+      form.setAttribute('aria-busy', String(value));
+    }
+    function append(text, kind = 'bot') {
+      const item = document.createElement('div'); item.className = 'sip-ai-message sip-ai-message-' + kind;
+      item.textContent = text; messages.appendChild(item); messages.scrollTop = messages.scrollHeight;
       return item;
     }
-
-    async function sendMessage(text) {
-      const question = String(text || '').trim();
-      if (!question) return;
-
-      appendMessage(question, 'user');
-      input.value = '';
-      input.disabled = true;
-      if (sendButton) sendButton.disabled = true;
-
-      const loading = appendMessage('Sedang menyiapkan jawaban...', 'bot');
-
+    async function api(payload) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
       try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRF-Token': csrfToken
-          },
-          body: JSON.stringify({ message: question })
-        });
-
-        const data = await response.json().catch(function () {
-          return {};
-        });
-
-        loading.remove();
-        if (!response.ok || !data.success) {
-          appendMessage(data.answer || 'Maaf, bantuan chat belum bisa digunakan. Coba lagi nanti.', 'error');
-          return;
-        }
-
-        const answer = data.answer || 'Maaf, saya belum punya jawaban untuk pertanyaan itu.';
-        let links = Array.isArray(data.links) ? data.links : [];
-        const hasStatusLink = links.some(function (link) {
-          return link && /^(?:status_permohonan|petugas_desa_status_permohonan)\.php$/.test(String(link.url || ''));
-        });
-        if (!hasStatusLink && /status permohonan selesai|menu (?:petugas desa > )?status permohonan/i.test(answer)) {
-          links.push({
-            label: 'Buka Status Permohonan',
-            url: widget.dataset.userRole === 'petugas_desa'
-              ? 'petugas_desa_status_permohonan.php'
-              : 'status_permohonan.php'
+        const response = await fetch(widget.dataset.endpoint, {method: 'POST', credentials: 'same-origin', signal: controller.signal,
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': widget.dataset.csrfToken}, body: JSON.stringify(payload)});
+        let data;
+        try { data = await response.json(); } catch (_) { throw new Error('Bantuan belum tersedia. Muat ulang halaman dan coba kembali.'); }
+        if (!response.ok || !data.success) throw new Error(data.answer || 'Bantuan belum tersedia. Silakan coba kembali.');
+        return data;
+      } finally { clearTimeout(timer); }
+    }
+    function safeLink(value) {
+      try {
+        const url = new URL(value, window.location.href);
+        if (url.origin === window.location.origin && /\/(?:user|user_rs|user_ahlak|user_kua)\/[a-z_]+\.php$/.test(url.pathname)) return url;
+        if (url.protocol === 'https:' && url.hostname === 'api.whatsapp.com' && url.pathname === '/send' && url.searchParams.get('phone') === '6281243425557') return url;
+      } catch (_) {}
+      return null;
+    }
+    function addLinks(item, links) {
+      if (!Array.isArray(links)) return;
+      const wrap = document.createElement('div'); wrap.className = 'sip-ai-links';
+      links.forEach(link => {
+        if (!link || typeof link.url !== 'string' || typeof link.label !== 'string') return;
+        const url = safeLink(link.url); if (!url) return;
+        const anchor = document.createElement('a'); anchor.href = url.href; anchor.textContent = link.label;
+        if (url.origin !== window.location.origin) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
+        if (typeof link.draft === 'string' && url.origin === window.location.origin) {
+          const draft = document.createElement('p'); draft.className = 'sip-ai-draft'; draft.textContent = 'Contoh pesan — boleh diubah sebelum dikirim:\n' + link.draft; item.appendChild(draft);
+          anchor.addEventListener('click', () => {
+            try { sessionStorage.setItem('siprima:asprima:draft', JSON.stringify({text: link.draft.slice(0,1000), key: link.request_key, account: widget.dataset.accountId, path: url.pathname, at: Date.now()})); } catch (_) {}
           });
         }
-        if (links.length === 0 && /tombol WhatsApp|6281243425557|dokumen belum ada/i.test(answer)) {
-          links = [whatsappHelpLink];
-        }
-
-        appendMessage(answer, 'bot', links);
-        ensureWhatsappButton(messages, whatsappHelpLink);
+        wrap.appendChild(anchor);
+      });
+      if (wrap.children.length) item.appendChild(wrap);
+    }
+    function setSuggestions(questions) {
+      suggestions.replaceChildren();
+      questions.forEach(question => {
+        const button = document.createElement('button'); button.type = 'button'; button.dataset.question = question; button.textContent = question; suggestions.appendChild(button);
+      });
+    }
+    async function chooseRequests(page = 0) {
+      if (busy) return;
+      setBusy(true);
+      if (picker) picker.remove();
+      picker = append('Sebentar, saya cari permohonannya…'); picker.classList.add('sip-ai-picker');
+      const currentPicker = picker;
+      try {
+        const data = await api({action:'requests',page});
+        currentPicker.textContent = data.requests.length ? 'Mau cek permohonan yang mana?' : 'Belum ada permohonan pada halaman ini. Gunakan Cara mengajukan untuk memulai.';
+        data.requests.forEach(request => {
+          const button = document.createElement('button'); button.type = 'button';
+          button.className = 'sip-ai-request-card';
+          const service = document.createElement('span'); service.className = 'sip-ai-request-service'; service.textContent = request.label;
+          const name = document.createElement('strong'); name.className = 'sip-ai-request-name'; name.textContent = request.title || 'Nama belum tercatat';
+          button.append(service, name);
+          button.addEventListener('click', () => {
+            if (busy) return;
+            selection = request; contextLabel.textContent = request.label + (request.title ? ' · ' + request.title : '');
+            currentPicker.remove(); picker = null;
+            const question = pendingQuestion || 'Apa perkembangan permohonan saya?'; pendingQuestion = '';
+            send(question, false);
+          });
+          currentPicker.appendChild(button);
+        });
+        if (page > 0) { const button = document.createElement('button'); button.type='button';button.textContent='Sebelumnya';button.addEventListener('click',()=>chooseRequests(page-1));currentPicker.appendChild(button); }
+        if (data.more) { const button = document.createElement('button'); button.type='button';button.textContent='Berikutnya';button.addEventListener('click',()=>chooseRequests(page+1));currentPicker.appendChild(button); }
+      } catch (error) { currentPicker.textContent = error.message || 'Daftar permohonan belum dapat dimuat.'; }
+      finally { setBusy(false); messages.scrollTop = messages.scrollHeight; }
+    }
+    async function send(text, echo = true) {
+      const question = String(text || '').trim(); if (!question || busy) return;
+      if (echo) append(question, 'user');
+      input.value = ''; setBusy(true);
+      const loading = append('Sebentar, ya…'); let needsRequest = false;
+      try {
+        const data = await api({action:'answer', message:question, request_key:selection ? selection.key : ''});
+        loading.remove(); const item = append(data.answer || 'Jawaban belum tersedia.');
+        if (data.source) { const source = document.createElement('small'); source.className='sip-ai-source';source.textContent='Sumber: '+data.source;item.appendChild(source); }
+        addLinks(item, data.links);
+        if (data.request) { selection = data.request; contextLabel.textContent = selection.label + (selection.title ? ' · ' + selection.title : ''); }
+        if (Array.isArray(data.suggestions)) setSuggestions(data.suggestions);
+        needsRequest = Boolean(data.needs_request); if (needsRequest) pendingQuestion = question;
       } catch (error) {
-        loading.remove();
-        appendMessage('Koneksi bantuan chat bermasalah. Periksa jaringan lalu coba lagi.', 'error');
-      } finally {
-        input.disabled = false;
-        if (sendButton) sendButton.disabled = false;
-        input.focus();
-      }
+        loading.remove(); append(error.name==='AbortError' ? 'Bantuan belum merespons. Pertanyaan tetap ada di kotak; coba kembali.' : (error.message || 'Koneksi bermasalah. Coba kembali.'),'error');
+        input.value = question;
+      } finally { setBusy(false); messages.scrollTop=messages.scrollHeight; }
+      if (needsRequest) await chooseRequests();
     }
-
-    function ensureWhatsappButton(container, link) {
-      const lastBotMessage = Array.from(container.querySelectorAll('.sip-ai-message-bot')).pop();
-      if (!lastBotMessage || lastBotMessage.querySelector('.sip-ai-links a')) return;
-      if (!/tombol WhatsApp|6281243425557|dokumen belum ada/i.test(lastBotMessage.textContent || '')) return;
-
-      const linkWrap = document.createElement('div');
-      linkWrap.className = 'sip-ai-links';
-
-      const anchor = document.createElement('a');
-      anchor.href = link.url;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.textContent = link.label;
-
-      linkWrap.appendChild(anchor);
-      lastBotMessage.appendChild(linkWrap);
-      container.scrollTop = container.scrollHeight;
-    }
-
-    toggle.addEventListener('click', function () {
-      setOpen(panel.hidden);
-    });
-
-    if (close) {
-      close.addEventListener('click', function () {
-        setOpen(false);
-      });
-    }
-
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      sendMessage(input.value);
-    });
-
-    suggestions.forEach(function (button) {
-      button.addEventListener('click', function () {
-        setOpen(true);
-        sendMessage(button.dataset.question || button.textContent);
-      });
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !panel.hidden) {
-        setOpen(false);
-      }
-    });
+    toggle.addEventListener('click',()=>open(panel.hidden));
+    widget.querySelector('.sip-ai-close').addEventListener('click',()=>open(false));
+    widget.querySelector('[data-change-request]').addEventListener('click',()=>{ if (!busy) { pendingQuestion=''; chooseRequests(); } });
+    form.addEventListener('submit',event=>{event.preventDefault();send(input.value);});
+    suggestions.addEventListener('click',event=>{const button=event.target.closest('[data-question]');if(button && !busy)send(button.dataset.question);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape' && !panel.hidden)open(false);});
+    // General guidance can always be requested, even after a request was selected.
+    const reset=document.createElement('button');reset.type='button';reset.textContent='Bantuan lainnya';
+    reset.addEventListener('click',()=>{if(busy)return;selection=null;contextLabel.textContent='Bantuan lainnya';pendingQuestion='';if(picker){picker.remove();picker=null;}setSuggestions(initialQuestions);});
+    widget.querySelector('.sip-ai-context').appendChild(reset);
   }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.sip-ai-widget').forEach(initWidget);
-  });
+  document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.sip-ai-widget').forEach(initWidget));
 })();

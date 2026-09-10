@@ -826,6 +826,6 @@ function getJenisPeristiwaLabel($jenis) {
     }
   });
   </script>
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
+
 </body>
 </html>

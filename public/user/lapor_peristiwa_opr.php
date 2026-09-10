@@ -453,6 +453,7 @@ if (empty($allowed_kecamatan_names)) {
                 <li class="active">Laporan Peristiwa</li>
                 <li><a href="riwayat_operator.php">Riwayat</a></li>
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
+                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
                 <li id="logoutBtn">Logout</li>
             </ul>
         </nav>

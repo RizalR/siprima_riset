@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../user/service_tracking.php';
 require_once '../error_handler.php';
 // Gunakan middleware khusus RS
 include '../../app/middleware/user_rs_only.php';
@@ -148,6 +149,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
 </head>
 <body>
 
@@ -319,7 +321,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
                       <td>
                         <div>
                           <small>Pengajuan:</small> <?= esc($row['tanggal_diajukan'] ?? '-') ?><br>
-                          <small>Update:</small>
+                          <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, ($row['jenis'] === 'kelahiran' ? 'tb_akta_kelahiran_rs' : 'tb_akta_kematian_rs'), (int)$row['id'])) ?></small><small>Update:</small>
                           <?= esc((!empty($row['tanggal_update']) && $row['tanggal_update'] !== $row['tanggal_diajukan']) ? $row['tanggal_update'] : '-') ?>
                         </div>
                       </td>
@@ -626,7 +628,6 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
                     <strong>Alasan Status:</strong><br>
                     ${escapeHtml(data.alasan)}
                   </div>` : ''}
-                ${historyAlasanHtml}
               </div>
             </div>
             
@@ -641,6 +642,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
             </div>
           </div>
           
+          ${data.status_history_html || ''}
           <div class="section-header">Data Pemohon</div>
           <div class="detail-grid">
             <div class="detail-group">
@@ -1011,5 +1013,11 @@ setInterval(refreshStatusOtomatis, 120000);
 <?php email_delivery_confirmation_assets(); ?>
 <?php include __DIR__ . '/../user/email_delivery_note_modal.php'; ?>
 <?php include __DIR__ . '/../user/permohonan_feedback_modal.php'; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const query = new URLSearchParams(location.search), id = query.get('detail_id'), jenis = query.get('jenis');
+  if (/^[1-9][0-9]{0,9}$/.test(id || '') && ['kelahiran','kematian'].includes(jenis)) showDetail(Number(id), jenis);
+});
+</script>
 </body>
 </html>

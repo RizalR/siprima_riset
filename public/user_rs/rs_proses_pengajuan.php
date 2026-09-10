@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../user/service_tracking.php';
 require_once '../error_handler.php';
 error_log("=== START RS PROSES PENGAJUAN TERBARU ===");
 
@@ -108,126 +109,7 @@ if (!empty($assigned_rs_data)) {
 // === PROSES UPDATE STATUS ===
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'update_status') {
-        error_log("=== UPDATE STATUS REQUEST ===");
-        $id = (int)($_POST['id'] ?? 0);
-        $status_baru = trim($_POST['status'] ?? '');
-        $alasan = trim($_POST['alasan'] ?? '');
-        $table = trim($_POST['table'] ?? '');
-
-        $valid_tables = ['tb_akta_kelahiran_rs', 'tb_akta_kematian_rs'];
-        
-        if ($id <= 0 || !in_array($table, $valid_tables) || !in_array($status_baru, ['diajukan', 'diproses', 'selesai', 'ditolak'])) {
-            $_SESSION['error_message'] = 'Data tidak valid.';
-            header('Location: rs_proses_pengajuan.php');
-            exit;
-        }
-
-        // Validasi alasan untuk status yang memerlukan catatan
-        $status_wajib_alasan = ['diproses', 'selesai', 'ditolak'];
-        if (in_array($status_baru, $status_wajib_alasan, true) && $alasan === '') {
-            $_SESSION['error_message'] = 'Alasan wajib diisi untuk status Diproses, Selesai, atau Ditolak.';
-            header('Location: rs_proses_pengajuan.php');
-            exit;
-        }
-
-        // Update status - filter berdasarkan RS yang ditugaskan
-        if (!empty($assigned_rs_ids)) {
-            $placeholders = implode(',', array_fill(0, count($assigned_rs_ids), '?'));
-            $query = "UPDATE `$table` SET status = ?, alasan = ? WHERE id = ? AND id_rs IN ($placeholders)";
-            
-            $stmt = $koneksi->prepare($query);
-            if ($stmt) {
-                // Buat array parameter: status, alasan, id, kemudian rs_ids
-                $params = array_merge([$status_baru, $alasan, $id], $assigned_rs_ids);
-                $types = 'ssi' . str_repeat('i', count($assigned_rs_ids));
-                $bind_params = array_merge([$types], $params);
-                foreach ($bind_params as $key => $value) {
-                    if ($key > 0) {
-                        $bind_params[$key] = &$bind_params[$key];
-                    }
-                }
-                call_user_func_array([$stmt, 'bind_param'], $bind_params);
-                $stmt->execute();
-
-                error_log("Update query executed. Affected rows: " . $stmt->affected_rows);
-
-                if ($stmt->affected_rows === 0) {
-                    $_SESSION['error_message'] = 'Tidak ada perubahan atau data sudah diproses.';
-                } else {
-                    logPermohonanStatusHistory(
-                        $koneksi,
-                        $table,
-                        $id,
-                        $status_baru,
-                        $alasan !== '' ? $alasan : null,
-                        (int)($_SESSION['id_user'] ?? 0),
-                        (string)($_SESSION['role'] ?? 'operator_rs'),
-                        'status_update'
-                    );
-
-                    // Ambil user_id pemohon dan detail
-                    $stmt_user = $koneksi->prepare("SELECT id_user, nama_pemohon FROM `$table` WHERE id = ?");
-                    if ($stmt_user) {
-                        $stmt_user->bind_param('i', $id);
-                        $stmt_user->execute();
-                        $user_result = $stmt_user->get_result()->fetch_assoc();
-                        $user_id_pemohon = $user_result['id_user'] ?? null;
-                        $nama_pemohon = $user_result['nama_pemohon'] ?? '';
-                        $stmt_user->close();
-                    } else {
-                        $user_id_pemohon = null;
-                        $nama_pemohon = '';
-                    }
-
-                    if ($user_id_pemohon) {
-                        // Ambil nama RS untuk notifikasi
-                        $nama_rs = $_SESSION['nama_rs'] ?? 'Rumah Sakit';
-
-                        $layanan = match ($table) {
-                            'tb_akta_kelahiran_rs' => 'Akta Kelahiran',
-                            'tb_akta_kematian_rs' => 'Akta Kematian',
-                            default => 'Permohonan',
-                        };
-
-                        if ($status_baru === 'ditolak') {
-                            buatNotifikasi($koneksi, $user_id_pemohon,
-                                "Permohonan $layanan Ditolak",
-                                "Permohonan $layanan Anda ditolak oleh $nama_rs. Alasan: $alasan",
-                                'danger'
-                            );
-                            $_SESSION['success_message'] = 'Status diubah ke Ditolak & notifikasi dikirim.';
-                            } elseif ($status_baru === 'diproses') {
-                                buatNotifikasi($koneksi, $user_id_pemohon,
-                                    "Permohonan $layanan Sedang Diproses",
-                                    "Permohonan $layanan Anda sedang diproses oleh $nama_rs. Alasan: $alasan",
-                                    'info'
-                                );
-                                $_SESSION['success_message'] = 'Status diubah ke Diproses & notifikasi dikirim.';
-                            } elseif ($status_baru === 'selesai') {
-                                buatNotifikasi($koneksi, $user_id_pemohon,
-                                    "Permohonan $layanan Selesai",
-                                    "Permohonan $layanan Anda telah selesai diproses oleh $nama_rs. Silakan ambil dokumen di rumah sakit. Alasan: $alasan",
-                                    'success'
-                                );
-                                $_SESSION['success_message'] = 'Status diubah ke Selesai & notifikasi dikirim.';
-                            } else {
-                                $_SESSION['success_message'] = 'Status berhasil diubah.';
-                            }
-                        } else {
-                            $_SESSION['success_message'] = 'Status diubah (user tidak ditemukan).';
-                        }
-                    }
-                $stmt->close();
-            } else {
-                error_log("Prepare statement failed: " . $koneksi->error);
-            }
-        } else {
-            $_SESSION['error_message'] = 'Anda tidak memiliki akses ke RS manapun.';
-            error_log("No RS assigned to operator");
-        }
-
-        header('Location: rs_proses_pengajuan.php');
-        exit;
+        serviceTrackingUpdate($koneksi, ['tb_akta_kelahiran_rs', 'tb_akta_kematian_rs'], static fn(array $row): bool => in_array((int)($row['id_rs'] ?? 0), array_map('intval', $assigned_rs_ids), true));
     }
 }
 
@@ -647,6 +529,8 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
 </head>
 <body>
 
@@ -716,7 +600,7 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                             Detail <?= $detail_table === 'tb_akta_kelahiran_rs' ? 'Akta Kelahiran' : 'Akta Kematian' ?>
                             <span class="jenis-badge"><?= $detail_table === 'tb_akta_kelahiran_rs' ? 'Kelahiran' : 'Kematian' ?></span>
                         </h1>
-                        <div class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
+                        <div data-service-current-status class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
                             <?= strtoupper($detail_data['status'] ?? 'TIDAK DIKETAHUI') ?>
                         </div>
                     </div>
@@ -857,14 +741,12 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                         <?php endif; ?>
                         
                         <!-- Alasan Penolakan -->
-                        <?php if (!empty($detail_data['alasan'])): ?>
-                        <div class="detail-card">
-                            <h3>Alasan Penolakan</h3>
+                        <div class="detail-card" data-service-current-note style="display:<?= empty($detail_data['alasan']) ? 'none' : 'block' ?>">
+                            <h3>Catatan Status</h3>
                             <div class="detail-row">
-                                <div class="detail-value"><?= nl2br(esc($detail_data['alasan'])) ?></div>
+                                <div class="detail-value" data-service-note-value style="white-space:pre-wrap"><?= esc($detail_data['alasan'] ?? '') ?></div>
                             </div>
                         </div>
-                        <?php endif; ?>
 
                         <?php if (!empty($detail_alasan_history)): ?>
                         <div class="detail-card">
@@ -938,10 +820,13 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                     
                     <!-- Form Update Status -->
                     <div class="status-form-container">
+                        <?php include __DIR__ . '/../user/service_tracking_form.php'; ?>
                         <h3>Ubah Status Pengajuan</h3>
                         <form method="POST" class="status-form">
 <?php echo csrf_input(); ?>
                             <input type="hidden" name="action" value="update_status">
+                            <input type="hidden" name="expected_status" value="<?= esc($detail_data['status'] ?? '') ?>">
+                            <input type="hidden" name="history_version" value="<?= (int)$trackingVersion ?>">
                             <input type="hidden" name="table" value="<?= esc($detail_table) ?>">
                             <input type="hidden" name="id" value="<?= $detail_data['id'] ?>">
                             <select name="status" class="status-select" onchange="toggleAlasan(this)">
@@ -950,7 +835,7 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                                 <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
                                 <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
                             </select>
-                            <textarea name="alasan" placeholder="Tuliskan alasan/catatan status (wajib untuk Diproses, Selesai, atau Ditolak)..." rows="3"><?= esc($detail_data['alasan'] ?? '') ?></textarea>
+                            <textarea name="alasan" rows="3"></textarea>
                             <button type="submit" class="update-btn">Update Status</button>
                         </form>
                     </div>
@@ -1109,6 +994,7 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                                             <span class="status-badge <?= $badge_class ?>">
                                                 <?= ucfirst($row['status']) ?>
                                             </span>
+                                            <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, $table_name, (int)$row['id'])) ?></small>
                                         </td>
                                         <td>
                                             <a href="?detail_id=<?= $row['id'] ?>&table=<?= $table_name ?>&page=<?= $current_page ?>&status=<?= urlencode($_GET['status'] ?? '') ?>&rs=<?= urlencode($_GET['rs'] ?? '') ?>&type=<?= urlencode($_GET['type'] ?? '') ?>" class="btn-detail">Detail</a>
@@ -1340,12 +1226,9 @@ function previewDokumen(url, ext) {
 function toggleAlasan(select) {
     const textarea = select.parentElement.querySelector('textarea[name="alasan"]');
     if (textarea) {
-        const wajibAlasan = ['diproses', 'selesai', 'ditolak'].includes(select.value);
-        textarea.style.display = wajibAlasan ? 'block' : 'none';
+        const wajibAlasan = select.value === 'ditolak';
+        textarea.style.display = 'block';
         textarea.required = wajibAlasan;
-        if (!wajibAlasan) {
-            textarea.value = '';
-        }
     }
 }
 

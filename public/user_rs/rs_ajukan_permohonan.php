@@ -80,6 +80,13 @@ if (isset($_SESSION['success_message'])) {
             <button class="btn-select">Ajukan Akta Kelahiran</button>
           </a>
 
+          <a href="rs_generate_nama_bayi.php" class="service-card" style="text-decoration:none;color:inherit">
+            <div class="icon" aria-hidden="true">✨</div>
+            <h3>Inspirasi Nama Bayi</h3>
+            <p>Belum menemukan nama untuk si kecil? Pilih dari 100 nama laki-laki dan 100 nama perempuan, lengkap dengan arti. Nama pilihan bisa dilanjutkan ke formulir akta kelahiran.</p>
+            <span class="btn-select">Cari Inspirasi Nama</span>
+          </a>
+
           <!-- Akta Kematian -->
           <a href="rs_akta_kematian.php" class="service-card akta-kematian" style="text-decoration: none; color: inherit;">
             <div class="icon">🕊️</div>

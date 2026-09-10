@@ -1420,7 +1420,7 @@ function initializeFormValidation() {
     });
 }
 </script>
-<?php include __DIR__ . '/ai_chat_widget.php'; ?>
+
 <script src="/assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>

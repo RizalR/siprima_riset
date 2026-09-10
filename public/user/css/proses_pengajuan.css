@@ -1224,3 +1224,35 @@
                 font-size: 13px;
             }
         }
+
+/* Riwayat pelayanan dan komentar dalam satu bagian responsif. */
+.operator-service-activity {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+    margin-top: 24px;
+}
+.operator-service-history,
+.operator-service-comments { min-width: 0; overflow-wrap: anywhere; }
+.operator-service-activity .service-timeline-visual { margin: 0; }
+.operator-service-activity .service-timeline-summary { grid-template-columns: 1fr; }
+.operator-service-activity .operator-service-comments {
+    margin-top: 0;
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+}
+.operator-service-comments > h3 {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e293b;
+}
+@media (max-width: 1100px) {
+    .operator-service-activity { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    .operator-service-activity .operator-service-comments { padding: 14px; }
+}

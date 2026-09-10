@@ -3,7 +3,7 @@ require_once '../error_handler.php';
 // File: kua_status_permohonan_kk.php
 include '../../app/middleware/user_kua_only.php'; // Validasi user KUA
 include '../../app/config/koneksi.php';
-require_once __DIR__ . '/../user/status_history_helper.php';
+require_once __DIR__ . '/../user/service_tracking.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../user/email_delivery_confirmation_ui.php';
 
@@ -59,6 +59,17 @@ $count_stmt->close();
 // Hitung total halaman
 $total_pages = ceil($total_records / $records_per_page);
 
+// Locate an authorized deep link in the normal paginated list.
+$asprimaDetailId = filter_var($_GET['detail_id'] ?? 0, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) ?: 0;
+if ($asprimaDetailId && ($_GET['jenis'] ?? '') === 'kk') {
+    $rankExpr = str_replace('kk.', '', $created_expr);
+    $rankStmt = $koneksi->prepare("SELECT COUNT(*) AS preceding FROM tb_kartukeluarga_kua WHERE id_kua=? AND (($rankExpr) > (SELECT $rankExpr FROM tb_kartukeluarga_kua WHERE id=? AND id_kua=?) OR (($rankExpr) = (SELECT $rankExpr FROM tb_kartukeluarga_kua WHERE id=? AND id_kua=?) AND id>?))");
+    $rankStmt->bind_param('iiiiii', $id_kua, $asprimaDetailId, $id_kua, $asprimaDetailId, $id_kua, $asprimaDetailId);
+    $rankStmt->execute();
+    $page = intdiv((int)$rankStmt->get_result()->fetch_assoc()['preceding'], 10) + 1;
+    $offset = ($page - 1) * 10;
+    $rankStmt->close();
+}
 // Query untuk mengambil data permohonan KK untuk KUA ini dengan pagination
 $stmt = $koneksi->prepare("SELECT 
     kk.id, 
@@ -94,6 +105,7 @@ $res = $stmt->get_result();
 $rows = $res->fetch_all(MYSQLI_ASSOC);
 if (!empty($rows)) {
     foreach ($rows as &$row) {
+        $row['status_history_html'] = serviceTrackingHtml(serviceTrackingHistory($koneksi, 'tb_kartukeluarga_kua', (int)$row['id']), true, (string)$row['status']);
         $row['dokumen'] = siprima_mask_document_json(__DIR__, $row['dokumen'] ?? null);
         $row['alasan_history'] = getPermohonanRejectionHistory(
             $koneksi,
@@ -169,6 +181,7 @@ function displayDocuments($dokumenJson) {
   <link rel="icon" type="image/png" href="../assets/PASUTRI.png">
   <link rel="stylesheet" href="css/kua_status_permohonan.css">
   
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
 </head>
 <body>
 
@@ -296,7 +309,7 @@ function displayDocuments($dokumenJson) {
                       <td>
                         <div>
                           <small>Pengajuan:</small> <?= esc($row['formatted_date'] ?? '-') ?><br>
-                          <small>Update:</small>
+                          <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, 'tb_kartukeluarga_kua', (int)$row['id'])) ?></small><small>Update:</small>
                           <?= esc((!empty($row['formatted_updated']) && $row['formatted_updated'] !== $row['formatted_date']) ? $row['formatted_updated'] : '-') ?>
                         </div>
                       </td>
@@ -316,7 +329,7 @@ function displayDocuments($dokumenJson) {
                       </td>
                       <td>
                         <div class="action-buttons">
-                          <button class="btn-detail" onclick="showDetailModal(<?= htmlspecialchars(json_encode($row), ENT_QUOTES, 'UTF-8') ?>)">
+                          <button class="btn-detail" data-request-id="<?= (int)$row['id'] ?>" onclick="showDetailModal(<?= htmlspecialchars(json_encode($row), ENT_QUOTES, 'UTF-8') ?>)">
                             Detail
                           </button>
                           <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
@@ -799,6 +812,14 @@ function displayDocuments($dokumenJson) {
       alasanHistoryContainer.style.display = 'none';
     }
     
+        let serviceTimeline = document.getElementById('pemohon-service-timeline');
+        if (!serviceTimeline) {
+            serviceTimeline = document.createElement('div');
+            serviceTimeline.id = 'pemohon-service-timeline';
+            alasanHistoryContainer.after(serviceTimeline);
+        }
+        serviceTimeline.innerHTML = data.status_history_html || '';
+        alasanHistoryContainer.style.display = 'none';
     // Show modal
     document.getElementById('detailModal').classList.add('show');
     document.body.style.overflow = 'hidden';
@@ -878,5 +899,13 @@ setInterval(refreshStatusOtomatis, 120000);
 <?php email_delivery_confirmation_assets(); ?>
 <?php include __DIR__ . '/../user/email_delivery_note_modal.php'; ?>
 <?php include __DIR__ . '/../user/permohonan_feedback_modal.php'; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const query = new URLSearchParams(location.search), id = query.get('detail_id');
+  if (!/^[1-9][0-9]{0,9}$/.test(id || '') || query.get('jenis') !== 'kk') return;
+  const button = document.querySelector('.btn-detail[data-request-id="' + id + '"]');
+  if (button) button.click();
+});
+</script>
 </body>
 </html>

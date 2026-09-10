@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/service_tracking.php';
 require_once '../error_handler.php';
 // Gunakan middleware khusus user biasa
 include '../../app/middleware/user_only.php';
@@ -668,6 +669,7 @@ foreach ($stats as $typeStats) {
   <link rel="stylesheet" href="css/status_permohonan.css?v=20260822-2">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
 </head>
 <body class="status-page">
 
@@ -959,6 +961,7 @@ foreach ($stats as $typeStats) {
                   <div class="mobile-permohonan-card__meta">
                     <div><span>Lokasi</span><strong><?= esc($location_parts ? implode(', ', $location_parts) : '-') ?></strong></div>
                     <div><span>Diajukan</span><strong><?= esc($submitted_time) ?></strong></div>
+<div><span>Status diperbarui</span><strong><?= esc(serviceTrackingUpdatedLabel($koneksi, serviceTrackingTableForKind((string)$row['jenis']), (int)$row['id'])) ?></strong></div>
                   </div>
 
                   <?php if (!empty($row['alasan'])): ?>
@@ -1035,6 +1038,7 @@ foreach ($stats as $typeStats) {
                         <div class="desktop-permohonan-card__meta">
                           <div><span>Lokasi</span><strong><?= esc($location_parts ? implode(', ', $location_parts) : '-') ?></strong></div>
                           <div><span>Diajukan</span><strong><?= esc($submitted_time) ?></strong></div>
+<div><span>Status diperbarui</span><strong><?= esc(serviceTrackingUpdatedLabel($koneksi, serviceTrackingTableForKind((string)$row['jenis']), (int)$row['id'])) ?></strong></div>
                           <?php if ($updated_time !== '' && $row['tanggal_update'] != $row['tanggal_diajukan']): ?>
                             <div><span>Terakhir diperbarui</span><strong><?= esc($updated_time) ?></strong></div>
                           <?php endif; ?>
@@ -1457,7 +1461,6 @@ foreach ($stats as $typeStats) {
                     <strong>Alasan Status:</strong><br>
                     ${escapeHtml(data.alasan)}
                   </div>` : ''}
-                ${historyAlasanHtml}
               </div>
             </div>
             
@@ -1472,6 +1475,7 @@ foreach ($stats as $typeStats) {
             </div>
           </div>
           
+          ${data.status_history_html || ''}
           <div class="section-header">Data Pemohon</div>
           <div class="detail-grid">
             <div class="detail-group">
@@ -1886,6 +1890,7 @@ foreach ($stats as $typeStats) {
         }
         
         modalContent.innerHTML = content;
+        if (window.asprimaApplyDraft) window.asprimaApplyDraft(id, jenis);
       })
       .catch(error => {
         console.error('Error fetching detail:', error);
@@ -2205,5 +2210,6 @@ setInterval(refreshStatusOtomatis, 120000);
   </script>
 <?php include __DIR__ . '/email_delivery_note_modal.php'; ?>
 <?php include __DIR__ . '/permohonan_feedback_modal.php'; ?>
+<script src="js/asprima_handoff.js?v=20260908" data-account-id="<?= (int)$_SESSION['id_user'] ?>"></script>
 </body>
 </html>

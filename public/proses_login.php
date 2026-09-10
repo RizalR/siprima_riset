@@ -171,7 +171,7 @@ if ($result->num_rows === 0) {
     $_SESSION['error_type'] = 'credentials_invalid';
     $_SESSION['login_username'] = $username;
     
-    $_SESSION['suggestion'] = '<strong>Periksa kembali:</strong><ul><li>NIK harus terdiri dari 16 digit angka</li><li>Password membedakan huruf besar dan kecil</li></ul>';
+    $_SESSION['suggestion'] = 'Periksa kembali NIK dan huruf besar/kecil pada password. Lupa password? Hubungi administrator.';
     
     error_log("User not found with NIK: $username");
     login_redirect_with_type($loginRedirect);
@@ -205,16 +205,7 @@ if (!password_verify($password, $user['password'])) {
     $_SESSION['error_type'] = 'credentials_invalid';
     $_SESSION['login_username'] = $username;
     
-    // Tambahkan saran untuk user
-    $suggestion = '
-        <strong>Tips:</strong>
-        <ul>
-            <li>Periksa apakah CAPS LOCK aktif</li>
-            <li>Password bersifat case-sensitive (huruf besar/kecil berpengaruh)</li>
-            <li>Lupa password? Hubungi admin untuk reset</li>
-        </ul>
-    ';
-    $_SESSION['suggestion'] = $suggestion;
+    $_SESSION['suggestion'] = 'Periksa kembali NIK dan huruf besar/kecil pada password. Lupa password? Hubungi administrator.';
     
     login_redirect_with_type($loginRedirect);
 }

@@ -57,6 +57,31 @@ Use the smallest clear implementation that fully satisfies correctness, security
 
 For PHP and database work, use server-side validation, parameterized queries, appropriate output escaping, secure session and authorization checks, and CSRF protection where the affected operation requires them. Never place secrets or unnecessary personal data in source code, logs, fixtures, or reports.
 
+## Prioritize Mobile Usability
+
+Most SIPRIMA users access the application on phones. Apply these rules to new pages and the parts of existing pages being updated; do not expand a task into an application-wide redesign.
+
+- Design for small phone screens first, then adapt the layout for tablets and desktops.
+- Use one column for form fields on small screens. Add columns only when there is enough space for readable labels and usable inputs.
+- Give buttons, menu controls, and other touch targets an area of at least 44 by 44 CSS pixels. Use at least 16 CSS pixels for input text.
+- Keep fields, validation messages, and action buttons clear of widgets, floating buttons, and sticky elements, including when the on-screen keyboard is open.
+- Prevent page-wide horizontal scrolling. Place wide tables in their own horizontally scrollable container.
+
+### Make form sections and table headings clear
+
+- Give form section titles and table column headers a colored background with clearly contrasting text.
+- Follow the module's existing color theme, spacing, and corner styles. For example, a light blue background with dark blue text can distinguish a Data Bayi section in a blue-themed form; do not impose blue on every module.
+- Keep section titles, field labels, and data visually distinct. Keep visible labels instead of relying on placeholders.
+- Use text or understandable icons alongside color to communicate status.
+
+### Check responsive presentation
+
+For UI changes, check the affected interface at viewport widths of 360, 390, and 768 CSS pixels and at a desktop width.
+
+- Check long text, service notes, validation messages, and action buttons for clipping, overlap, and readability.
+- Check that touch controls remain reachable and that the mobile layout preserves all required information and actions.
+- If direct browser checks are unavailable, inspect the responsive rules and markup and explicitly report that visual browser verification was not performed.
+
 ## Verify Every Change
 
 Verification is mandatory for every implementation. Scale its depth to the risk, but never skip it silently.

@@ -1113,5 +1113,7 @@ function esc($string) {
   });
   </script>
 <script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/baby-names.js?v=20260909-2"></script>
+<script src="../user/js/baby-name-handoff.js?v=20260909-2" data-account="<?= (int)$_SESSION['id_user'] ?>" data-method="<?= ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 'GET' : 'POST' ?>" data-catalog="../assets/data/baby-names.json?v=20260909-2"></script>
 </body>
 </html>

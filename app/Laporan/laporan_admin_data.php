@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../public/user/service_tracking.php';
 
 require_once __DIR__ . '/LaporanRepository.php';
 
@@ -154,6 +155,7 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
     echo json_encode([
         'success' => true,
         'detail' => $detail,
+        'status_history_html' => serviceTrackingHtml(serviceTrackingHistory($koneksi, $config['table'], (int)$id, true)),
         'user_info' => $userInfo,
         'dokumen' => $dokumen,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

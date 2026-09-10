@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../user/service_tracking.php';
 require_once '../error_handler.php';
 // Gunakan middleware khusus operator AHLAK
 include '../../app/middleware/operator_ahlak_only.php';
@@ -80,85 +81,7 @@ if (empty($allowed_puskes_ids)) {
 // === PROSES UPDATE STATUS ===
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'update_status') {
-        $id = (int)($_POST['id'] ?? 0);
-        $status_baru = trim($_POST['status'] ?? '');
-        $alasan = trim($_POST['alasan'] ?? '');
-        $table = trim($_POST['table'] ?? '');
-
-        $valid_tables = ['tb_akta_kelahiran_ahlak'];
-        if ($id <= 0 || !in_array($table, $valid_tables) || !in_array($status_baru, ['diajukan', 'diproses', 'selesai', 'ditolak'])) {
-            $_SESSION['error_message'] = 'Data tidak valid.';
-            header('Location: ahlak_proses_pengajuan.php');
-            exit;
-        }
-
-        $status_wajib_alasan = ['diproses', 'selesai', 'ditolak'];
-        if (in_array($status_baru, $status_wajib_alasan, true) && $alasan === '') {
-            $_SESSION['error_message'] = 'Alasan wajib diisi untuk status Diproses, Selesai, atau Ditolak.';
-            header('Location: ahlak_proses_pengajuan.php');
-            exit;
-        }
-
-        // Update status
-        $stmt = $koneksi->prepare("UPDATE `$table` SET status = ?, alasan = ? WHERE id = ?");
-        $stmt->bind_param('ssi', $status_baru, $alasan, $id);
-        $stmt->execute();
-
-        if ($stmt->affected_rows === 0) {
-            $_SESSION['error_message'] = 'Tidak ada perubahan atau data sudah diproses.';
-        } else {
-            logPermohonanStatusHistory(
-                $koneksi,
-                $table,
-                $id,
-                $status_baru,
-                $alasan !== '' ? $alasan : null,
-                (int)($_SESSION['id_user'] ?? 0),
-                (string)($_SESSION['role'] ?? 'operator_ahlak'),
-                'status_update'
-            );
-
-            // Ambil user_id pemohon
-            $stmt_user = $koneksi->prepare("SELECT id_user FROM `$table` WHERE id = ?");
-            $stmt_user->bind_param('i', $id);
-            $stmt_user->execute();
-            $user_result = $stmt_user->get_result()->fetch_assoc();
-            $user_id_pemohon = $user_result['id_user'] ?? null;
-
-            if ($user_id_pemohon) {
-                $layanan = 'Akta Kelahiran AHLAK';
-
-                if ($status_baru === 'ditolak') {
-                    buatNotifikasi($koneksi, $user_id_pemohon,
-                        "Permohonan $layanan Ditolak",
-                        "Permohonan $layanan Anda ditolak. Alasan: $alasan",
-                        'danger'
-                    );
-                    $_SESSION['success_message'] = 'Status diubah ke Ditolak & notifikasi dikirim.';
-                } elseif ($status_baru === 'diproses') {
-                    buatNotifikasi($koneksi, $user_id_pemohon,
-                        "Permohonan $layanan Sedang Diproses",
-                        "Permohonan $layanan Anda sedang diproses oleh operator AHLAK. Alasan: $alasan",
-                        'info'
-                    );
-                    $_SESSION['success_message'] = 'Status diubah ke Diproses & notifikasi dikirim.';
-                } elseif ($status_baru === 'selesai') {
-                    buatNotifikasi($koneksi, $user_id_pemohon,
-                        "Permohonan $layanan Selesai",
-                        "Permohonan $layanan Anda telah selesai. Silakan ambil dokumen di puskesmas. Alasan: $alasan",
-                        'success'
-                    );
-                    $_SESSION['success_message'] = 'Status diubah ke Selesai & notifikasi dikirim.';
-                } else {
-                    $_SESSION['success_message'] = 'Status berhasil diubah.';
-                }
-            } else {
-                $_SESSION['success_message'] = 'Status diubah (user tidak ditemukan).';
-            }
-        }
-
-        header('Location: ahlak_proses_pengajuan.php');
-        exit;
+        serviceTrackingUpdate($koneksi, ['tb_akta_kelahiran_ahlak'], static fn(array $row): bool => in_array((int)($row['id_puskes'] ?? 0), array_map('intval', $allowed_puskes_ids), true));
     }
 }
 
@@ -539,6 +462,8 @@ if (empty($allowed_puskes_names)) {
     <link rel="icon" type="image/png" href="../assets/ahlak.png">
     <link rel="stylesheet" href="css/ahlak_proses_pengajuan.css">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
+    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
 </head>
 <body>
 
@@ -601,7 +526,7 @@ if (empty($allowed_puskes_names)) {
                             Detail Akta Kelahiran AHLAK
                             <span class="jenis-badge">Akta Kelahiran AHLAK</span>
                         </h1>
-                        <div class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
+                        <div data-service-current-status class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
                             <?= strtoupper($detail_data['status'] ?? 'TIDAK DIKETAHUI') ?>
                         </div>
                     </div>
@@ -739,14 +664,12 @@ if (empty($allowed_puskes_names)) {
                         <?php endif; ?>
                         
                         <!-- Alasan Penolakan -->
-                        <?php if (!empty($detail_data['alasan'])): ?>
-                        <div class="detail-card">
-                            <h3>Alasan Penolakan</h3>
+                        <div class="detail-card" data-service-current-note style="display:<?= empty($detail_data['alasan']) ? 'none' : 'block' ?>">
+                            <h3>Catatan Status</h3>
                             <div class="detail-row">
-                                <div class="detail-value"><?= nl2br(esc($detail_data['alasan'])) ?></div>
+                                <div class="detail-value" data-service-note-value style="white-space:pre-wrap"><?= esc($detail_data['alasan'] ?? '') ?></div>
                             </div>
                         </div>
-                        <?php endif; ?>
 
                         <?php if (!empty($detail_alasan_history)): ?>
                         <div class="detail-card">
@@ -845,10 +768,13 @@ if (empty($allowed_puskes_names)) {
                     
                     <!-- Form Update Status -->
                     <div class="status-form-container">
+                        <?php include __DIR__ . '/../user/service_tracking_form.php'; ?>
                         <h3>Ubah Status Pengajuan</h3>
                         <form method="POST" class="status-form">
 <?php echo csrf_input(); ?>
                             <input type="hidden" name="action" value="update_status">
+                            <input type="hidden" name="expected_status" value="<?= esc($detail_data['status'] ?? '') ?>">
+                            <input type="hidden" name="history_version" value="<?= (int)$trackingVersion ?>">
                             <input type="hidden" name="table" value="<?= esc($_GET['table']) ?>">
                             <input type="hidden" name="id" value="<?= $detail_data['id'] ?>">
                             <select name="status" class="status-select" onchange="toggleAlasan(this)">
@@ -857,7 +783,7 @@ if (empty($allowed_puskes_names)) {
                                 <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
                                 <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
                             </select>
-                            <textarea name="alasan" placeholder="Tuliskan alasan/catatan status (wajib untuk Diproses, Selesai, atau Ditolak)..." rows="3"><?= esc($detail_data['alasan'] ?? '') ?></textarea>
+                            <textarea name="alasan" rows="3"></textarea>
                             <button type="submit" class="update-btn">Update Status</button>
                         </form>
                     </div>
@@ -984,6 +910,7 @@ if (empty($allowed_puskes_names)) {
                                             <span class="status-badge <?= $badge_class ?>">
                                                 <?= ucfirst($row['status']) ?>
                                             </span>
+                                            <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, 'tb_akta_kelahiran_ahlak', (int)$row['id'])) ?></small>
                                         </td>
                                         <td>
                                             <a href="?detail_id=<?= $row['id'] ?>&table=tb_akta_kelahiran_ahlak&page=<?= $current_page ?>&status=<?= urlencode($_GET['status'] ?? '') ?>" 
@@ -1201,12 +1128,9 @@ function previewDokumen(url, ext) {
 function toggleAlasan(select) {
     const textarea = select.parentElement.querySelector('textarea[name="alasan"]');
     if (textarea) {
-        const wajibAlasan = ['diproses', 'selesai', 'ditolak'].includes(select.value);
-        textarea.style.display = wajibAlasan ? 'block' : 'none';
+        const wajibAlasan = select.value === 'ditolak';
+        textarea.style.display = 'block';
         textarea.required = wajibAlasan;
-        if (!wajibAlasan) {
-            textarea.value = '';
-        }
     }
 }
 

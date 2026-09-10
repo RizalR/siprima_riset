@@ -15,7 +15,7 @@ if (isset($_SESSION['success_message'])) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ajukan Permohonan AHLAK - Puskesmas</title>
   <link rel="stylesheet" href="css/ahlak_dashboard_user.css">
-  <link rel="stylesheet" href="css/ahlak_ajukan_permohonan.css">
+  <link rel="stylesheet" href="css/ahlak_ajukan_permohonan.css?v=20260910-1">
   <link rel="icon" type="image/png" href="../assets/ahlak.png">
 </head>
 
@@ -78,12 +78,19 @@ if (isset($_SESSION['success_message'])) {
         <h2 style="font-size: 1.5rem; font-weight: 700; color: #2c3e50; margin-bottom: 10px;">Pilih Jenis Permohonan</h2>
         <p style="color: #666; margin-bottom: 30px;"><?= htmlspecialchars($_SESSION['nama_puskes'] ?? '') ?> menyediakan layanan AHLAK:</p>
 
-        <div class="single-card-container">
+        <div class="service-grid">
           <a href="ahlak_akta_kelahiran.php" class="service-card single-card">
             <div class="icon">👶</div>
             <h3>ANAK LAHIR ADA AKTA KELAHIRAN</h3>
             <p>Ajukan permohonan AHLAK pembuatan Akta Kelahiran dan Kartu Keluarga sebagai bukti hukum atas kelahiran bayi yang terjadi di wilayah kerja <?= htmlspecialchars($_SESSION['nama_puskes'] ?? '') ?>.</p>
             <span class="btn-select">Ajukan Sekarang</span>
+          </a>
+
+          <a href="ahlak_generate_nama_bayi.php" class="service-card" style="text-decoration:none;color:inherit">
+            <div class="icon" aria-hidden="true">✨</div>
+            <h3>Inspirasi Nama Bayi</h3>
+            <p>Belum menemukan nama untuk si kecil? Pilih dari 100 nama laki-laki dan 100 nama perempuan, lengkap dengan arti. Nama pilihan bisa dilanjutkan ke formulir akta kelahiran.</p>
+            <span class="btn-select">Cari Inspirasi Nama</span>
           </a>
         </div>
 

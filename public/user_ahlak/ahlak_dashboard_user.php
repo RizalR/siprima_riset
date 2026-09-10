@@ -257,5 +257,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<?php include __DIR__ . '/../user/ai_chat_widget.php'; ?>
 </body>
 </html>

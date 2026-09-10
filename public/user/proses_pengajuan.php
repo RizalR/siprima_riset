@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/service_tracking.php';
 require_once '../error_handler.php';
 error_log("=== START PROSES PENGAJUAN ===");
 error_log("Session ID: " . session_id());
@@ -319,182 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     if ($_POST['action'] === 'update_status') {
-        $id = (int)($_POST['id'] ?? 0);
-        $status_baru = trim($_POST['status'] ?? '');
-        $alasan = trim($_POST['alasan'] ?? '');
-        $table = trim($_POST['table'] ?? '');
-        $has_dokumen_hasil = dokumen_hasil_has_uploaded_files();
-
-        $valid_tables = ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'];
-        if ($id <= 0 || !in_array($table, $valid_tables) || !in_array($status_baru, ['diajukan', 'diproses', 'selesai', 'ditolak'])) {
-            $_SESSION['error_message'] = 'Data tidak valid.';
-            header('Location: proses_pengajuan.php');
-            exit;
-        }
-
-        $status_wajib_alasan = ['diproses', 'selesai', 'ditolak'];
-        if (in_array($status_baru, $status_wajib_alasan, true) && $alasan === '') {
-            $_SESSION['error_message'] = 'Alasan wajib diisi untuk status Diproses, Selesai, atau Ditolak.';
-            header('Location: proses_pengajuan.php');
-            exit;
-        }
-
-        if ($has_dokumen_hasil && !in_array($status_baru, ['diproses', 'selesai'], true)) {
-            $_SESSION['error_message'] = 'Dokumen hasil hanya dapat diupload saat status Diproses atau Selesai.';
-            header('Location: proses_pengajuan.php');
-            exit;
-        }
-
-        $stmt = $koneksi->prepare("UPDATE `$table` SET status = ?, alasan = ? WHERE id = ?");
-        $stmt->bind_param('ssi', $status_baru, $alasan, $id);
-        $stmt->execute();
-        $status_updated = $stmt->affected_rows > 0;
-
-        if (!$status_updated && !$has_dokumen_hasil) {
-            $_SESSION['error_message'] = 'Tidak ada perubahan atau data sudah diproses.';
-        } else {
-            if ($status_updated) {
-                // Setiap perubahan status menutup siklus konfirmasi email sebelumnya.
-                // Jika kembali Selesai, pemohon akan mendapat periode tunggu 30 menit yang baru.
-                $cancel_email_delivery = $koneksi->prepare(
-                    "UPDATE tb_konfirmasi_dokumen_email
-                     SET status_konfirmasi = 'dibatalkan', operator_id = NULL, operator_confirmed_at = NULL
-                     WHERE source_table = ? AND permohonan_id = ?"
-                );
-                if ($cancel_email_delivery) {
-                    $cancel_email_delivery->bind_param('si', $table, $id);
-                    $cancel_email_delivery->execute();
-                    $cancel_email_delivery->close();
-                }
-
-                logPermohonanStatusHistory(
-                    $koneksi,
-                    $table,
-                    $id,
-                    $status_baru,
-                    $alasan !== '' ? $alasan : null,
-                    (int)($_SESSION['id_user'] ?? 0),
-                    (string)($_SESSION['role'] ?? 'operator'),
-                    'status_update'
-                );
-
-                $operator_id = (int)($_SESSION['id_user'] ?? 0);
-                if ($operator_id > 0 && function_exists('buatNotifikasi')) {
-                    $notif_context = notifikasiPermohonanContext($koneksi, $table, $id);
-                    if ($notif_context) {
-                        $notif_operator_message = 'Jenis: ' . $notif_context['layanan']
-                            . ' | Pemohon: ' . $notif_context['nama_pemohon']
-                            . ' | Subjek: ' . $notif_context['nama_subjek']
-                            . '. Status berhasil diubah menjadi ' . ucfirst($status_baru) . '.';
-                        buatNotifikasi(
-                            $koneksi,
-                            $operator_id,
-                            'Status ' . $notif_context['layanan'] . ' Diperbarui',
-                            $notif_operator_message,
-                            'success',
-                            'proses_pengajuan.php?detail_id=' . $id . '&table=' . rawurlencode($table),
-                            $table,
-                            $id
-                        );
-                    }
-                }
-            }
-
-            $stmt_user = $koneksi->prepare("SELECT id_user FROM `$table` WHERE id = ?");
-            $stmt_user->bind_param('i', $id);
-            $stmt_user->execute();
-            $user_result = $stmt_user->get_result()->fetch_assoc();
-            $user_id_pemohon = $user_result['id_user'] ?? null;
-
-            if ($user_id_pemohon) {
-                $can_send_notification = function_exists('buatNotifikasi');
-                $layanan = match ($table) {
-                    'tb_kartukeluarga' => 'Kartu Keluarga',
-                    'tb_akta_kelahiran' => 'Akta Kelahiran',
-                    'tb_akta_kematian' => 'Akta Kematian',
-                    'tb_pindah_alamat' => 'Pindah Alamat',
-                    'tb_pindah_online' => 'Pindah Masuk',
-                    default => 'Permohonan',
-                };
-                $dokumen_hasil_count = 0;
-
-                if ($has_dokumen_hasil) {
-                    $upload_error = null;
-                    $uploaded_dokumen_hasil = dokumen_hasil_upload_from_request(
-                        $koneksi,
-                        $table,
-                        $id,
-                        (int)$user_id_pemohon,
-                        (int)($_SESSION['id_user'] ?? 0),
-                        $upload_error
-                    );
-
-                    if ($uploaded_dokumen_hasil === false) {
-                        $_SESSION['error_message'] = ($status_updated ? 'Status berhasil diubah, tetapi ' : '') . ($upload_error ?: 'dokumen hasil gagal diupload.');
-                        header('Location: proses_pengajuan.php?detail_id=' . rawurlencode((string)$id) . '&table=' . rawurlencode($table));
-                        exit;
-                    }
-
-                    $dokumen_hasil_count = count($uploaded_dokumen_hasil);
-                }
-
-                $dokumen_hasil_info = $dokumen_hasil_count > 0
-                    ? " {$dokumen_hasil_count} dokumen hasil berhasil diupload."
-                    : '';
-
-                if (!$status_updated && $dokumen_hasil_count > 0) {
-                    if ($can_send_notification) {
-                        buatNotifikasi($koneksi, $user_id_pemohon,
-                            "Dokumen Hasil $layanan Tersedia",
-                            "Dokumen hasil $layanan Anda telah tersedia dan dapat diunduh pada halaman Status Permohonan.",
-                            'success'
-                        );
-                    }
-                    $_SESSION['success_message'] = trim($dokumen_hasil_info);
-                    header('Location: proses_pengajuan.php?detail_id=' . rawurlencode((string)$id) . '&table=' . rawurlencode($table));
-                    exit;
-                }
-
-                if ($status_baru === 'ditolak') {
-                    if ($can_send_notification) {
-                        buatNotifikasiStatusPermohonan($koneksi, (int)$user_id_pemohon, $table, $id, 'ditolak', $alasan);
-                        $_SESSION['success_message'] = 'Status diubah ke Ditolak & notifikasi dikirim.' . $dokumen_hasil_info;
-                    } else {
-                        $_SESSION['success_message'] = 'Status diubah ke Ditolak (notifikasi tidak tersedia).' . $dokumen_hasil_info;
-                    }
-                } elseif ($status_baru === 'diproses') {
-                    if ($can_send_notification) {
-                        $pesan_diproses = "Permohonan $layanan Anda sedang diproses oleh operator. Alasan: $alasan";
-                        if ($dokumen_hasil_count > 0) {
-                            $pesan_diproses .= " Dokumen hasil/pendukung dapat diunduh pada halaman Status Permohonan.";
-                        }
-                        buatNotifikasiStatusPermohonan($koneksi, (int)$user_id_pemohon, $table, $id, 'diproses', $alasan);
-                        $_SESSION['success_message'] = 'Status diubah ke Diproses & notifikasi dikirim.' . $dokumen_hasil_info;
-                    } else {
-                        $_SESSION['success_message'] = 'Status diubah ke Diproses (notifikasi tidak tersedia).' . $dokumen_hasil_info;
-                    }
-                } elseif ($status_baru === 'selesai') {
-                    if ($can_send_notification) {
-                        $pesan_selesai = $dokumen_hasil_count > 0
-                            ? "Permohonan $layanan Anda telah selesai. Dokumen hasil dapat diunduh pada halaman Status Permohonan. Alasan: $alasan"
-                            : "Permohonan $layanan Anda telah selesai. Silakan ambil dokumen di kantor. Alasan: $alasan";
-                        buatNotifikasiStatusPermohonan($koneksi, (int)$user_id_pemohon, $table, $id, 'selesai', $alasan);
-                        $_SESSION['success_message'] = 'Status diubah ke Selesai & notifikasi dikirim.' . $dokumen_hasil_info;
-                    } else {
-                        $_SESSION['success_message'] = 'Status diubah ke Selesai (notifikasi tidak tersedia).' . $dokumen_hasil_info;
-                    }
-                } else {
-                    $_SESSION['success_message'] = 'Status berhasil diubah.';
-                }
-            } else {
-                $_SESSION[$status_updated ? 'success_message' : 'error_message'] = $status_updated
-                    ? 'Status diubah (user tidak ditemukan).'
-                    : 'Data permohonan tidak ditemukan, dokumen hasil tidak diupload.';
-            }
-        }
-
-        header('Location: proses_pengajuan.php');
-        exit;
+        serviceTrackingUpdate($koneksi, ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'], static fn(array $row): bool => in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true));
     }
 }
 
@@ -970,8 +796,10 @@ if (empty($allowed_kecamatan_names)) {
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20260908-2">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
+    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
 </head>
 <body>
 
@@ -985,6 +813,7 @@ if (empty($allowed_kecamatan_names)) {
                 <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
                 <li><a href="riwayat_operator.php">Riwayat</a></li>  
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
+                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
                 <li id="logoutBtn">Logout</li>
             </ul>
         </nav>
@@ -1044,7 +873,7 @@ if (empty($allowed_kecamatan_names)) {
                                 <?= getJenisLayanan($_GET['table']) ?>
                             </span>
                         </h1>
-                        <div class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
+                        <div data-service-current-status class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
                             <?= strtoupper($detail_data['status'] ?? 'TIDAK DIKETAHUI') ?>
                         </div>
                     </div>
@@ -1329,14 +1158,12 @@ if (empty($allowed_kecamatan_names)) {
                         <?php endif; ?>
                         
                         <!-- Alasan Penolakan -->
-                        <?php if (!empty($detail_data['alasan'])): ?>
-                        <div class="detail-card">
-                            <h3>Alasan Penolakan</h3>
+                        <div class="detail-card" data-service-current-note style="display:<?= empty($detail_data['alasan']) ? 'none' : 'block' ?>">
+                            <h3>Catatan Status</h3>
                             <div class="detail-row">
-                                <div class="detail-value"><?= nl2br(esc($detail_data['alasan'])) ?></div>
+                                <div class="detail-value" data-service-note-value style="white-space:pre-wrap"><?= esc($detail_data['alasan'] ?? '') ?></div>
                             </div>
                         </div>
-                        <?php endif; ?>
 
                         <?php if (!empty($detail_alasan_history)): ?>
                         <div class="detail-card">
@@ -1487,7 +1314,44 @@ if (empty($allowed_kecamatan_names)) {
                         <?php endif; ?>
                     </div>
                     
-                    <div class="dokumen-section">
+                    <!-- Form Update Status -->
+                    <div class="status-form-container">
+                        <?php
+                        ob_start();
+                        include __DIR__ . '/service_tracking_form.php';
+                        $tracking_panel_html = ob_get_clean();
+                        ?>
+                        <h3>Ubah Status Pengajuan</h3>
+                        <form method="POST" class="status-form" enctype="multipart/form-data">
+                            <?= csrf_input(); ?>
+                            <input type="hidden" name="action" value="update_status">
+                            <input type="hidden" name="expected_status" value="<?= esc($detail_data['status'] ?? '') ?>">
+                            <input type="hidden" name="history_version" value="<?= (int)$trackingVersion ?>">
+                            <input type="hidden" name="table" value="<?= esc($_GET['table']) ?>">
+                            <input type="hidden" name="id" value="<?= $detail_data['id'] ?>">
+                            <select name="status" class="status-select" onchange="toggleAlasan(this)">
+                                <option value="diajukan" <?= ($detail_data['status'] ?? '') === 'diajukan' ? 'selected' : '' ?>>Diajukan</option>
+                                <option value="diproses" <?= ($detail_data['status'] ?? '') === 'diproses' ? 'selected' : '' ?>>Diproses</option>
+                                <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
+                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                            </select>
+                            <textarea name="alasan" rows="3"></textarea>
+                            <?php if (dokumen_hasil_is_enabled()): ?>
+                            <div class="dokumen-hasil-upload" data-dokumen-hasil-upload style="display:none; margin-top: 12px;">
+                                <label for="dokumen_hasil" style="display:block; font-weight:600; margin-bottom:6px;">Upload Dokumen Hasil (PDF)</label>
+                                <input type="file" id="dokumen_hasil" name="dokumen_hasil[]" accept="application/pdf,.pdf" multiple>
+                                <small style="display:block; color:#666; margin-top:6px;">Bisa upload lebih dari 1 file. Hanya PDF, maksimal 1MB per file.</small>
+                            </div>
+                            <?php endif; ?>
+                            <button type="submit" class="update-btn">Update Status</button>
+                        </form>
+                    </div>
+
+                    <section class="operator-service-activity" aria-label="Riwayat pelayanan dan komentar pemohon">
+                    <div class="operator-service-history">
+                        <?= $tracking_panel_html ?>
+                    </div>
+                    <div class="dokumen-section operator-service-comments">
                         <h3>Komentar / Klarifikasi Pemohon</h3>
                         <div id="operatorKomentarList" style="display:flex; flex-direction:column; gap:10px;">
                             <?php if (!empty($detail_komentar_permohonan)): ?>
@@ -1582,32 +1446,9 @@ if (empty($allowed_kecamatan_names)) {
                             })();
                             </script>
                     </div>
+                    </section>
 
-                    <!-- Form Update Status -->
-                    <div class="status-form-container">
-                        <h3>Ubah Status Pengajuan</h3>
-                        <form method="POST" class="status-form" enctype="multipart/form-data">
-                            <?= csrf_input(); ?>
-                            <input type="hidden" name="action" value="update_status">
-                            <input type="hidden" name="table" value="<?= esc($_GET['table']) ?>">
-                            <input type="hidden" name="id" value="<?= $detail_data['id'] ?>">
-                            <select name="status" class="status-select" onchange="toggleAlasan(this)">
-                                <option value="diajukan" <?= ($detail_data['status'] ?? '') === 'diajukan' ? 'selected' : '' ?>>Diajukan</option>
-                                <option value="diproses" <?= ($detail_data['status'] ?? '') === 'diproses' ? 'selected' : '' ?>>Diproses</option>
-                                <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
-                            </select>
-                            <textarea name="alasan" placeholder="Tuliskan alasan/catatan status (wajib untuk Diproses, Selesai, atau Ditolak)..." rows="3"><?= esc($detail_data['alasan'] ?? '') ?></textarea>
-                            <?php if (dokumen_hasil_is_enabled()): ?>
-                            <div class="dokumen-hasil-upload" data-dokumen-hasil-upload style="display:none; margin-top: 12px;">
-                                <label for="dokumen_hasil" style="display:block; font-weight:600; margin-bottom:6px;">Upload Dokumen Hasil (PDF)</label>
-                                <input type="file" id="dokumen_hasil" name="dokumen_hasil[]" accept="application/pdf,.pdf" multiple>
-                                <small style="display:block; color:#666; margin-top:6px;">Bisa upload lebih dari 1 file. Hanya PDF, maksimal 1MB per file.</small>
-                            </div>
-                            <?php endif; ?>
-                            <button type="submit" class="update-btn">Update Status</button>
-                        </form>
-                    </div>
+
                 </div>
                 
             <?php else: ?>
@@ -1771,6 +1612,7 @@ if (empty($allowed_kecamatan_names)) {
                                             <span class="status-badge <?= $badge_class ?>">
                                                 <?= ucfirst($row['status']) ?>
                                             </span>
+                                            <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, $row['table_name'], (int)$row['id'])) ?></small>
                                         </td>
                                         <td>
                                             <a href="?detail_id=<?= $row['id'] ?>&table=<?= $row['table_name'] ?>&page=<?= $current_page ?>&type=<?= urlencode($_GET['type'] ?? '') ?>&status=<?= urlencode($_GET['status'] ?? '') ?>&kecamatan=<?= urlencode($_GET['kecamatan'] ?? '') ?>&search_nama=<?= urlencode($_GET['search_nama'] ?? '') ?>" class="btn-detail">Detail</a>
@@ -2133,12 +1975,9 @@ function toggleAlasan(select) {
     const form = select.closest('form');
     const textarea = form ? form.querySelector('textarea[name="alasan"]') : select.parentElement.querySelector('textarea[name="alasan"]');
     if (textarea) {
-        const wajibAlasan = ['diproses', 'selesai', 'ditolak'].includes(select.value);
-        textarea.style.display = wajibAlasan ? 'block' : 'none';
+        const wajibAlasan = select.value === 'ditolak';
+        textarea.style.display = 'block';
         textarea.required = wajibAlasan;
-        if (!wajibAlasan) {
-            textarea.value = '';
-        }
     }
 
     if (form) {
@@ -2173,49 +2012,6 @@ document.addEventListener('DOMContentLoaded', function() {
         toggleAlasan(statusSelect);
     }
 
-    // Defensive fallback: pastikan csrf_token selalu ikut saat submit update status.
-    const statusForms = document.querySelectorAll('form.status-form[method="POST"], form.status-form[method="post"]');
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-
-    statusForms.forEach(form => {
-        let csrfInput = form.querySelector('input[name="csrf_token"]');
-        if (!csrfInput) {
-            csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = 'csrf_token';
-            form.appendChild(csrfInput);
-        }
-
-        if (csrfToken) {
-            csrfInput.value = csrfToken;
-        }
-
-        form.addEventListener('submit', async function(event) {
-            event.preventDefault();
-
-            try {
-                const csrfUrl = new URL(window.location.href);
-                csrfUrl.searchParams.set('csrf_refresh', '1');
-
-                const response = await fetch(csrfUrl.toString(), {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' },
-                    credentials: 'same-origin',
-                    cache: 'no-store'
-                });
-                const data = await response.json();
-
-                if (data && data.success && data.csrf_token) {
-                    csrfInput.value = data.csrf_token;
-                }
-            } catch (err) {
-                // Fallback ke token yang sudah ada di form.
-            }
-
-            form.submit();
-        });
-    });
 });
 
 // Tutup modal saat klik luar

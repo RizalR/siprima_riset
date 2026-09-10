@@ -1,6 +1,8 @@
-<?php 
-require_once 'error_handler.php';
-session_start();
+<?php
+require_once __DIR__ . '/error_handler.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/../app/security/login_security.php';
 require_once __DIR__ . '/../app/config/service_hours.php';
 $error_message = '';
@@ -39,7 +41,7 @@ $show_service_notice = !$service_hours['is_open'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - SI PRIMA</title>
-    <link rel="stylesheet" href="../assets/css/login_pasutri_ahlak.css">
+    <link rel="stylesheet" href="assets/css/login_pasutri_ahlak.css">
     <link rel="icon" type="image/webp" href="assets/prima.webp">
     
 </head>
@@ -72,8 +74,8 @@ $show_service_notice = !$service_hours['is_open'];
         <p class="subtitle">Silakan masuk untuk melanjutkan</p>
 
         <!-- NOTIFIKASI ERROR YANG DIPERBAIKI -->
-        <?php if (!empty($error_message)): ?>
-            <div class="error-notification <?= in_array($error_type, ['nik_not_found', 'credentials_invalid'], true) ? 'error-nik-not-found' : ($error_type === 'password_wrong' ? 'error-password-wrong' : '') ?>" role="alert" aria-live="polite">
+        <?php if (!empty($error_message) && !$throttle_status['is_locked']): ?>
+            <div class="error-notification <?= in_array($error_type, ['nik_not_found', 'password_wrong', 'credentials_invalid'], true) ? 'error-credentials-invalid' : ($error_type === 'password_wrong' ? 'error-password-wrong' : '') ?>" role="alert" aria-live="polite">
                 <div class="error-notification-content">
                     <div class="error-title"><?= htmlspecialchars($error_title) ?></div>
                     <p class="error-message"><?= htmlspecialchars($error_message) ?></p>
@@ -87,7 +89,7 @@ $show_service_notice = !$service_hours['is_open'];
             </div>
         <?php endif; ?>
         <?php if ($throttle_status['is_locked']): ?>
-            <div class="error-notification">
+            <div class="error-notification" role="alert" aria-live="polite">
                 <div class="error-notification-content">
                     <div class="error-title">Terlalu Banyak Percobaan</div>
                     <p class="error-message">Login dikunci sementara. Coba lagi dalam <?= (int)ceil($throttle_status['remaining_lock_seconds'] / 60) ?> menit.</p>
@@ -103,7 +105,7 @@ $show_service_notice = !$service_hours['is_open'];
             </div>
         <?php endif; ?>
         <?php if ($show_service_notice): ?>
-            <div class="error-notification">
+            <div class="error-notification" role="alert" aria-live="polite">
                 <div class="error-notification-content">
                     <div class="error-title">Pengajuan sementara tidak tersedia</div>
                     <p class="error-message"><?= htmlspecialchars(service_hours_closed_message()) ?></p>
@@ -190,12 +192,15 @@ document.addEventListener('DOMContentLoaded', function() {
             if (this.value.length === 16) {
                 nikError.style.display = 'none';
                 this.classList.remove('error');
+                this.removeAttribute('aria-invalid');
             } else if (this.value.length > 0) {
                 nikError.style.display = 'block';
                 this.classList.add('error');
+                this.setAttribute('aria-invalid', 'true');
             } else {
                 nikError.style.display = 'none';
                 this.classList.remove('error');
+                this.removeAttribute('aria-invalid');
             }
         });
     }
@@ -206,9 +211,11 @@ document.addEventListener('DOMContentLoaded', function() {
             if (this.value.length > 0) {
                 passwordError.style.display = 'none';
                 this.classList.remove('error');
+                this.removeAttribute('aria-invalid');
             } else {
                 passwordError.style.display = 'block';
                 this.classList.add('error');
+                this.setAttribute('aria-invalid', 'true');
             }
         });
     }
@@ -222,6 +229,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!/^\d{16}$/.test(nik)) {
             nikError.style.display = 'block';
             nikInput.classList.add('error');
+            nikInput.setAttribute('aria-invalid', 'true');
             isValid = false;
         }
         
@@ -230,6 +238,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (password.length === 0) {
             passwordError.style.display = 'block';
             passwordInput.classList.add('error');
+            passwordInput.setAttribute('aria-invalid', 'true');
             isValid = false;
         }
         

@@ -1,9 +1,4 @@
-<!-- 
-  KAMUS NAMA BAYI — komponen siap-produksi, satu file, tanpa dependensi.
-  Cara pakai: sisipkan file ini via <iframe src="kamus-nama-bayi.html" style="width:100%;height:100vh;border:0"></iframe>
-  atau tempel seluruh isi <body> (div#kamus-nama-bayi-app + <style> + <script>) langsung ke halaman lain.
-  Semua CSS & JS dilingkupi (scoped) di bawah #kamus-nama-bayi-app supaya aman digabung ke situs mana pun.
--->
+<!-- Kamus nama memakai katalog bersama di assets/data/baby-names.json. -->
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -216,7 +211,7 @@
     <div class="kb-hero-inner">
       <p class="kb-eyebrow">Kamus Nama Bayi</p>
       <h1 class="kb-title">Nama adalah <em>doa</em> pertama<br>yang kita titipkan.</h1>
-      <p class="kb-sub">Kumpulan nama bayi laki-laki dan perempuan lengkap dengan arti dan asal-usulnya — dari Arab, Sanskerta, Jawa, Sunda, hingga nama Nusantara masa kini.</p>
+      <p class="kb-sub">Pilihan nama Arab, Eropa, Indonesia/Nusantara, dan Sanskerta beserta arti dan rujukannya.</p>
       <div class="kb-stats">
         <div><div class="kb-stat-num" id="kb-stat-total">0</div><div class="kb-stat-label">Total nama</div></div>
         <div><div class="kb-stat-num" id="kb-stat-l">0</div><div class="kb-stat-label">Laki-laki</div></div>
@@ -231,7 +226,7 @@
       <div class="kb-search-row">
         <label class="kb-search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="kb-search-input" type="text" placeholder="Cari nama atau arti… misal “cahaya” atau “Zahra”" autocomplete="off">
+          <input id="kb-search-input" type="text" placeholder="Cari nama atau arti… misal “cahaya” atau “Clara”" autocomplete="off">
         </label>
         <select id="kb-origin-select" class="kb-select"><option value="all">Semua asal bahasa</option></select>
       </div>
@@ -253,164 +248,18 @@
     <div id="kb-results"></div>
 
     <div class="kb-footer">
-      <span>Kamus Nama Bayi — data disusun untuk referensi umum, bukan fatwa keagamaan.</span>
+      <span>Arti diringkas dalam bahasa Indonesia. Baca rujukan tiap nama untuk penjelasan asalnya.</span>
       <span id="kb-fav-count-label">0 nama disimpan di perangkat ini</span>
     </div>
   </div>
 </div>
 
+<script src="assets/js/baby-names.js?v=20260909-2"></script>
 <script>
 (function(){
   "use strict";
 
-  var DATA = [
-    {n:"Ahmad",g:"L",m:"Yang paling terpuji",o:"Arab"},
-    {n:"Abdullah",g:"L",m:"Hamba Allah",o:"Arab"},
-    {n:"Ali",g:"L",m:"Yang tinggi, mulia",o:"Arab"},
-    {n:"Akbar",g:"L",m:"Yang lebih besar, agung",o:"Arab"},
-    {n:"Aisyah",g:"P",m:"Yang hidup, sejahtera",o:"Arab"},
-    {n:"Amira",g:"P",m:"Sang putri, pemimpin",o:"Arab"},
-    {n:"Arya",g:"L",m:"Bangsawan, mulia",o:"Sanskerta"},
-    {n:"Arka",g:"L",m:"Matahari, sinar",o:"Sanskerta"},
-    {n:"Anindya",g:"P",m:"Tak bercela, sempurna",o:"Sanskerta"},
-    {n:"Andini",g:"P",m:"Titisan Dewi Sri, pembawa berkah",o:"Jawa"},
-    {n:"Alif",g:"L",m:"Huruf pertama, keakraban",o:"Arab"},
-    {n:"Azzam",g:"L",m:"Kemauan yang kuat, tekad",o:"Arab"},
-    {n:"Azka",g:"P",m:"Lebih suci, lebih murni",o:"Arab"},
-    {n:"Aqila",g:"P",m:"Yang berakal, bijaksana",o:"Arab"},
-    {n:"Bagus",g:"L",m:"Baik, tampan",o:"Jawa"},
-    {n:"Bayu",g:"L",m:"Angin",o:"Jawa"},
-    {n:"Bima",g:"L",m:"Yang mengerikan, perkasa",o:"Sanskerta"},
-    {n:"Bilqis",g:"P",m:"Ratu Saba yang bijaksana",o:"Arab"},
-    {n:"Bunga",g:"P",m:"Bunga, keindahan",o:"Indonesia"},
-    {n:"Cahyo",g:"L",m:"Cahaya",o:"Jawa"},
-    {n:"Citra",g:"P",m:"Gambaran, keindahan",o:"Sanskerta"},
-    {n:"Cinta",g:"P",m:"Rasa kasih sayang",o:"Indonesia"},
-    {n:"Damar",g:"L",m:"Cahaya, penerang",o:"Jawa"},
-    {n:"Dimas",g:"L",m:"Yang mulia",o:"Jawa"},
-    {n:"Danish",g:"L",m:"Ilmu pengetahuan, kecerdasan",o:"Arab"},
-    {n:"Danendra",g:"L",m:"Raja yang dermawan",o:"Sanskerta"},
-    {n:"Devina",g:"P",m:"Seperti dewi",o:"Sanskerta"},
-    {n:"Dewi",g:"P",m:"Dewi, wanita mulia",o:"Sanskerta"},
-    {n:"Diva",g:"P",m:"Yang bersinar, terkemuka",o:"Latin"},
-    {n:"Emir",g:"L",m:"Pemimpin, penguasa",o:"Arab"},
-    {n:"Elang",g:"L",m:"Burung elang, keperkasaan",o:"Indonesia"},
-    {n:"Elora",g:"P",m:"Cahaya, keindahan",o:"Latin"},
-    {n:"Fahri",g:"L",m:"Kebanggaan, kemuliaan",o:"Arab"},
-    {n:"Faiz",g:"L",m:"Yang menang, berjaya",o:"Arab"},
-    {n:"Fajar",g:"L",m:"Waktu subuh, awal hari",o:"Indonesia"},
-    {n:"Farhan",g:"L",m:"Yang gembira, bahagia",o:"Arab"},
-    {n:"Fathimah",g:"P",m:"Yang menyapih, terjaga dari keburukan",o:"Arab"},
-    {n:"Fitria",g:"P",m:"Suci, alami",o:"Arab"},
-    {n:"Firdaus",g:"L",m:"Taman surga",o:"Arab"},
-    {n:"Gilang",g:"L",m:"Gemilang, bersinar terang",o:"Sunda"},
-    {n:"Gading",g:"L",m:"Gading, keindahan yang kuat",o:"Indonesia"},
-    {n:"Griselda",g:"P",m:"Wanita pemberani",o:"Jermanik"},
-    {n:"Gita",g:"P",m:"Nyanyian, lagu",o:"Sanskerta"},
-    {n:"Hafiz",g:"L",m:"Penghafal, penjaga",o:"Arab"},
-    {n:"Hasan",g:"L",m:"Yang baik, tampan",o:"Arab"},
-    {n:"Halim",g:"L",m:"Yang penyabar, lemah lembut",o:"Arab"},
-    {n:"Hana",g:"P",m:"Kebahagiaan",o:"Arab"},
-    {n:"Humaira",g:"P",m:"Yang kemerah-merahan, jelita",o:"Arab"},
-    {n:"Ibrahim",g:"L",m:"Bapak yang penyayang",o:"Arab"},
-    {n:"Ilham",g:"L",m:"Inspirasi",o:"Arab"},
-    {n:"Irfan",g:"L",m:"Pengetahuan, kearifan",o:"Arab"},
-    {n:"Indira",g:"P",m:"Yang indah, dewi keberuntungan",o:"Sanskerta"},
-    {n:"Intan",g:"P",m:"Berlian, permata",o:"Indonesia"},
-    {n:"Jaya",g:"L",m:"Kemenangan",o:"Sanskerta"},
-    {n:"Jihan",g:"P",m:"Semangat, cita-cita luhur",o:"Arab"},
-    {n:"Joko",g:"L",m:"Pemuda, perjaka",o:"Jawa"},
-    {n:"Jasmine",g:"P",m:"Bunga melati",o:"Persia"},
-    {n:"Kanaya",g:"P",m:"Emas, kekayaan",o:"Sanskerta"},
-    {n:"Kartika",g:"P",m:"Bintang",o:"Sanskerta"},
-    {n:"Kenzie",g:"L",m:"Yang tampan, berkuasa",o:"Skotlandia"},
-    {n:"Kirana",g:"P",m:"Sinar, cahaya",o:"Sanskerta"},
-    {n:"Laila",g:"P",m:"Malam, kegelapan yang indah",o:"Arab"},
-    {n:"Latif",g:"L",m:"Yang lembut, halus budi",o:"Arab"},
-    {n:"Lintang",g:"P",m:"Bintang",o:"Jawa"},
-    {n:"Lubna",g:"P",m:"Pohon yang teduh",o:"Arab"},
-    {n:"Maher",g:"L",m:"Yang mahir, terampil",o:"Arab"},
-    {n:"Malik",g:"L",m:"Raja, pemilik",o:"Arab"},
-    {n:"Maulana",g:"L",m:"Tuan kami, pemimpin agama",o:"Arab"},
-    {n:"Marwah",g:"P",m:"Bukit di Mekkah, ketabahan",o:"Arab"},
-    {n:"Maryam",g:"P",m:"Yang taat beribadah",o:"Arab"},
-    {n:"Mecca",g:"P",m:"Suci, tempat mulia",o:"Arab"},
-    {n:"Naila",g:"P",m:"Yang meraih keberhasilan",o:"Arab"},
-    {n:"Naufal",g:"L",m:"Pemberi, dermawan",o:"Arab"},
-    {n:"Nadira",g:"P",m:"Yang langka, berharga",o:"Arab"},
-    {n:"Najwa",g:"P",m:"Bisikan hati, curahan rahasia",o:"Arab"},
-    {n:"Narendra",g:"L",m:"Raja di antara manusia",o:"Sanskerta"},
-    {n:"Nugroho",g:"L",m:"Anugerah, karunia",o:"Jawa"},
-    {n:"Nur",g:"P",m:"Cahaya",o:"Arab"},
-    {n:"Oka",g:"L",m:"Yang baik, unggul",o:"Bali"},
-    {n:"Olva",g:"P",m:"Yang lembut",o:"Indonesia"},
-    {n:"Padma",g:"P",m:"Bunga teratai",o:"Sanskerta"},
-    {n:"Panji",g:"L",m:"Bendera, lambang kehormatan",o:"Jawa"},
-    {n:"Putri",g:"P",m:"Anak perempuan raja, bangsawan",o:"Indonesia"},
-    {n:"Qonita",g:"P",m:"Yang taat, patuh",o:"Arab"},
-    {n:"Qayyum",g:"L",m:"Yang berdiri sendiri, kekal",o:"Arab"},
-    {n:"Raden",g:"L",m:"Gelar bangsawan Jawa",o:"Jawa"},
-    {n:"Rafi",g:"L",m:"Yang luhur, tinggi derajatnya",o:"Arab"},
-    {n:"Raihan",g:"L",m:"Wangi-wangian surga, keberhasilan",o:"Arab"},
-    {n:"Rangga",g:"L",m:"Naga, keberanian",o:"Jawa"},
-    {n:"Ratna",g:"P",m:"Permata",o:"Sanskerta"},
-    {n:"Rayhan",g:"L",m:"Tumbuhan wangi, rezeki",o:"Arab"},
-    {n:"Reza",g:"L",m:"Kerelaan, keridhaan",o:"Persia"},
-    {n:"Rizki",g:"L",m:"Rezeki, karunia",o:"Arab"},
-    {n:"Rania",g:"P",m:"Yang memandang dengan penuh kelembutan",o:"Arab"},
-    {n:"Ratih",g:"P",m:"Dewi kecantikan bulan",o:"Jawa"},
-    {n:"Salsabila",g:"P",m:"Mata air di surga",o:"Arab"},
-    {n:"Sakura",g:"P",m:"Bunga sakura, keindahan yang singkat",o:"Jepang"},
-    {n:"Satria",g:"L",m:"Ksatria, pemberani",o:"Sanskerta"},
-    {n:"Setiawan",g:"L",m:"Yang setia",o:"Jawa"},
-    {n:"Shakira",g:"P",m:"Yang bersyukur",o:"Arab"},
-    {n:"Sultan",g:"L",m:"Penguasa, raja",o:"Arab"},
-    {n:"Surya",g:"L",m:"Matahari",o:"Sanskerta"},
-    {n:"Syifa",g:"P",m:"Kesembuhan, obat",o:"Arab"},
-    {n:"Tegar",g:"L",m:"Kuat, kokoh pendirian",o:"Indonesia"},
-    {n:"Tiara",g:"P",m:"Mahkota, kehormatan",o:"Latin"},
-    {n:"Umar",g:"L",m:"Yang berumur panjang, makmur",o:"Arab"},
-    {n:"Utari",g:"P",m:"Yang mulia, permaisuri",o:"Jawa"},
-    {n:"Valentino",g:"L",m:"Yang kuat, gagah",o:"Latin"},
-    {n:"Vania",g:"P",m:"Anugerah, karunia",o:"Ibrani"},
-    {n:"Wahyu",g:"L",m:"Wahyu, petunjuk ilahi",o:"Indonesia"},
-    {n:"Wulan",g:"P",m:"Bulan",o:"Jawa"},
-    {n:"Yasmin",g:"P",m:"Bunga melati",o:"Persia"},
-    {n:"Yusuf",g:"L",m:"Nabi yang tampan, ditambahkan (Allah)",o:"Arab"},
-    {n:"Zahra",g:"P",m:"Bunga yang bersinar, berseri",o:"Arab"},
-    {n:"Zaidan",g:"L",m:"Pertumbuhan, kemajuan",o:"Arab"},
-    {n:"Zaki",g:"L",m:"Yang suci, cerdas",o:"Arab"},
-    {n:"Zulfa",g:"P",m:"Kedekatan, kemuliaan",o:"Arab"},
-    {n:"Anwar",g:"L",m:"Yang lebih bercahaya",o:"Arab"},
-    {n:"Basri",g:"L",m:"Yang tajam penglihatannya",o:"Arab"},
-    {n:"Chandra",g:"L",m:"Bulan",o:"Sanskerta"},
-    {n:"Dhika",g:"L",m:"Kecerdasan, keunggulan",o:"Sanskerta"},
-    {n:"Endah",g:"P",m:"Indah",o:"Jawa"},
-    {n:"Fauzan",g:"L",m:"Kemenangan, keberuntungan",o:"Arab"},
-    {n:"Gadis",g:"P",m:"Anak perempuan, dara",o:"Indonesia"},
-    {n:"Hidayat",g:"L",m:"Petunjuk, bimbingan",o:"Arab"},
-    {n:"Indah",g:"P",m:"Indah, cantik",o:"Indonesia"},
-    {n:"Julian",g:"L",m:"Muda, penuh semangat",o:"Latin"},
-    {n:"Kartini",g:"P",m:"Wanita pejuang, mulia",o:"Jawa"},
-    {n:"Laksmi",g:"P",m:"Dewi keberuntungan dan kecantikan",o:"Sanskerta"},
-    {n:"Mahendra",g:"L",m:"Raja para dewa, agung",o:"Sanskerta"},
-    {n:"Nirmala",g:"P",m:"Bersih, suci tanpa noda",o:"Sanskerta"},
-    {n:"Oktavia",g:"P",m:"Kedelapan (bulan Oktober)",o:"Latin"},
-    {n:"Pradana",g:"L",m:"Yang utama, terkemuka",o:"Sanskerta"},
-    {n:"Ramadhan",g:"L",m:"Bulan suci, pembakaran dosa",o:"Arab"},
-    {n:"Saskia",g:"P",m:"Pelindung kemanusiaan",o:"Belanda"},
-    {n:"Taufik",g:"L",m:"Pertolongan Allah, petunjuk",o:"Arab"},
-    {n:"Ulfah",g:"P",m:"Kasih sayang, kemesraan",o:"Arab"},
-    {n:"Wibisono",g:"L",m:"Yang bijaksana",o:"Jawa"},
-    {n:"Yuliana",g:"P",m:"Yang muda, bercahaya",o:"Latin"},
-    {n:"Zainab",g:"P",m:"Pohon yang harum, indah",o:"Arab"},
-    {n:"Zulkifli",g:"L",m:"Nabi yang sabar dan tekun",o:"Arab"},
-    {n:"Rio",g:"L",m:"Sungai; keberanian",o:"Spanyol"},
-    {n:"Vino",g:"L",m:"Kemenangan",o:"Latin"},
-    {n:"Winona",g:"P",m:"Anak sulung perempuan",o:"Amerika Asli"},
-    {n:"Xaviera",g:"P",m:"Rumah baru, terang",o:"Basque"},
-    {n:"Yudha",g:"L",m:"Peperangan, pejuang",o:"Sanskerta"}
-  ];
+  var DATA = [];
 
   var app = document.getElementById('kamus-nama-bayi-app');
   var els = {
@@ -433,27 +282,17 @@
   var STORAGE_KEY = "kamus-nama-bayi:favorites";
 
   function loadFavorites(){
-    try{
-      if (window.storage && window.storage.get){
-        window.storage.get(STORAGE_KEY).then(function(res){
-          if (res && res.value){ try{ favorites = JSON.parse(res.value) || {}; }catch(e){} }
-          renderFavCount();
-          render();
-        }).catch(function(){ renderFavCount(); render(); });
-      } else { render(); }
-    }catch(e){ render(); }
+    try { var stored=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); DATA.forEach(function(d){if(stored && stored[d.n]===true)favorites[d.n]=true;}); } catch(_) {}
+    renderFavCount(); render();
   }
   function saveFavorites(){
-    try{
-      if (window.storage && window.storage.set){
-        window.storage.set(STORAGE_KEY, JSON.stringify(favorites)).catch(function(){});
-      }
-    }catch(e){}
+    try {localStorage.setItem(STORAGE_KEY,JSON.stringify(favorites));}
+    catch(_){els.favLabel.textContent='Favorit hanya tersimpan selama halaman ini terbuka.';return false;}
+    return true;
   }
   function toggleFav(name){
     if (favorites[name]) delete favorites[name]; else favorites[name] = true;
-    saveFavorites();
-    renderFavCount();
+    if (saveFavorites()) renderFavCount();
     render();
   }
   function renderFavCount(){
@@ -579,6 +418,10 @@
             '<span class="kb-tag origin">' + escapeHtml(d.o) + '</span>' +
           '</div>' +
           '<p class="kb-meaning">' + escapeHtml(d.m) + '</p>';
+        var source=document.createElement('a');
+        source.href=BabyNames.sourceUrl(d.source.url);source.target='_blank';source.rel='noopener noreferrer';
+        source.textContent='Rujukan: '+d.source.title+(new URL(d.source.url).hostname==='en.wiktionary.org'?' (CC BY-SA 4.0; arti diringkas)':'');source.style.cssText='display:block;margin-top:10px;font-size:11px;color:#376b75';
+        card.appendChild(source);
         card.querySelector('.kb-fav').addEventListener('click', function(){ toggleFav(d.n); });
         grid.appendChild(card);
       });
@@ -588,7 +431,16 @@
     });
   }
 
-  init();
+  els.count.textContent='Sedang membuka daftar nama…';
+  function loadCatalog(){
+    BabyNames.load('assets/data/baby-names.json?v=20260909-2').then(function(data){DATA=data.names;init();}).catch(function(){
+      els.count.textContent='Daftar nama belum bisa dibuka.';
+      els.results.replaceChildren();
+      var retry=document.createElement('button');retry.type='button';retry.className='kb-chip';retry.textContent='Coba buka lagi';
+      retry.addEventListener('click',function(){retry.disabled=true;loadCatalog();});els.results.appendChild(retry);
+    });
+  }
+  loadCatalog();
 })();
 </script>
 </body>

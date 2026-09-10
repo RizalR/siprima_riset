@@ -3,7 +3,7 @@
 require_once '../error_handler.php';
 include '../../app/middleware/user_only.php';
 include '../../app/config/koneksi.php';
-require_once __DIR__ . '/status_history_helper.php';
+require_once __DIR__ . '/service_tracking.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
@@ -259,6 +259,7 @@ $data['dokumen_hasil_enabled'] = dokumen_hasil_is_enabled();
 $source_table = mapJenisToSourceTable($jenis);
 if ($source_table !== null) {
     $data['alasan_history'] = getPermohonanRejectionHistory($koneksi, $source_table, $id, 10);
+    $data['status_history_html'] = serviceTrackingHtml(serviceTrackingHistory($koneksi, $source_table, $id), true, (string)$data['status']);
     $data['dokumen_hasil'] = dokumen_hasil_list_for_permohonan($koneksi, $source_table, $id);
     $data['komentar_permohonan'] = komentar_permohonan_list($koneksi, $source_table, $id);
     $data['email_delivery'] = email_delivery_status($koneksi, $source_table, $id, $user_id);
