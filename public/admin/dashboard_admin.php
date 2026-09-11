@@ -313,7 +313,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                 <li><a href="manajemen_operator.php">Manajemen Pengguna</a></li>
                 <li><a href="reset_password.php">Reset Password Pengguna</a></li>
                 <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
-                <li><a href="laporan_admin.php">Laporan & Analisis</a></li>
+                <li><a href="laporan_admin.php">Laporan & Analisis</a></li><li><a href="kinerja_operator.php">Kinerja Operator</a></li>
                 <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li>
                 <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
                 <li><a href="whistleblowing.php">Whistleblowing</a></li>

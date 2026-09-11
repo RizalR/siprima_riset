@@ -103,7 +103,7 @@ function email_delivery_requester_can_access(mysqli $db, array $context, string 
 function email_delivery_files(mysqli $db, int $confirmationId): array {
     $stmt=$db->prepare("SELECT id,original_name,file_size,uploaded_at FROM tb_konfirmasi_dokumen_email_file WHERE konfirmasi_id=? ORDER BY uploaded_at DESC,id DESC");
     if(!$stmt)return []; $stmt->bind_param('i',$confirmationId); $stmt->execute(); $result=$stmt->get_result(); $items=[];
-    while($row=$result->fetch_assoc()){ $row['download_url']='/user/download_email_delivery.php?id='.(int)$row['id']; $items[]=$row; } $stmt->close(); return $items;
+    while($row=$result->fetch_assoc()){ $row['download_url']='../user/download_email_delivery.php?id='.(int)$row['id']; $items[]=$row; } $stmt->close(); return $items;
 }
 
 function email_delivery_status(mysqli $db, string $table, int $id, int $userId): array {

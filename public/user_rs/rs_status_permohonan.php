@@ -963,8 +963,8 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
   }
   
  // Inisialisasi dua jenis suara
-const audioSelesai = new Audio('https://siprima.gorontalokab.go.id/assets/notif.mp3');
-const audioDitolak = new Audio('https://siprima.gorontalokab.go.id/assets/alert.mp3');
+const audioSelesai = new Audio('../assets/notif.mp3');
+const audioDitolak = new Audio('../assets/alert.mp3');
 
 function refreshStatusOtomatis() {
     const areaTabel = document.getElementById('tabel-permohonan-konten');

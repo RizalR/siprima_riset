@@ -53,18 +53,24 @@ if ($action === 'skip') {
 }
 
 if ($action !== 'submit') feedback_response(422, ['success'=>false, 'message'=>'Aksi tidak valid.']);
-$type = (string)($_POST['jenis_feedback'] ?? '');
-$message = trim((string)($_POST['pesan'] ?? ''));
-$rating = (int)($_POST['rating'] ?? 0);
-if (!in_array($type, ['tanggapan', 'aduan'], true) || mb_strlen($message) > 1000
-    || ($type === 'tanggapan' && ($rating < 1 || $rating > 5))
-    || ($type === 'aduan' && $message === '')) {
-    feedback_response(422, ['success'=>false, 'message'=>'Lengkapi feedback sesuai ketentuan.']);
+require_once __DIR__ . '/functions/feedback_validation.php';
+try {
+    $feedback = permohonan_feedback_validate($_POST);
+} catch (InvalidArgumentException $e) {
+    feedback_response(422, ['success'=>false, 'message'=>$e->getMessage()]);
 }
-$ratingValue = $type === 'tanggapan' ? $rating : null;
-$stmt = $koneksi->prepare("UPDATE tb_permohonan_feedback SET status='submitted',jenis_feedback=?,rating=?,pesan=?,submitted_at=NOW(),updated_at=NOW() WHERE id=? AND status='pending'");
-$stmt->bind_param('sisi', $type, $ratingValue, $message, $record['id']);
-$stmt->execute();
-$saved = $stmt->affected_rows > 0;
-$stmt->close();
+$type = $feedback['type'];
+$ratingValue = $feedback['rating'];
+$serviceRating = $feedback['service_rating'];
+$message = $feedback['message'];
+try {
+    $stmt = $koneksi->prepare("UPDATE tb_permohonan_feedback SET status='submitted',jenis_feedback=?,rating=?,service_rating=?,pesan=?,submitted_at=NOW(),updated_at=NOW() WHERE id=? AND status='pending'");
+    if (!$stmt) throw new RuntimeException('Feedback storage unavailable');
+    $stmt->bind_param('siisi', $type, $ratingValue, $serviceRating, $message, $record['id']);
+    if (!$stmt->execute()) throw new RuntimeException('Feedback storage failed');
+    $saved = $stmt->affected_rows > 0;
+    $stmt->close();
+} catch (Throwable $e) {
+    feedback_response(503, ['success'=>false, 'message'=>'Tanggapan belum dapat disimpan. Silakan coba lagi atau hubungi administrator.']);
+}
 feedback_response(200, ['success'=>true, 'saved'=>$saved, 'show_skm'=>$saved && $role === 'pemohon']);
