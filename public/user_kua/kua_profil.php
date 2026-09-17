@@ -158,8 +158,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Password baru dan konfirmasi tidak cocok";
         }
         
-        if (strlen($new_password) < 8) {
-            $errors[] = "Password baru minimal 8 karakter";
+        if (($passwordError = siprima_password_error($new_password)) !== null) {
+            $errors[] = $passwordError;
         }
         
         // Verifikasi password lama
@@ -239,6 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="user-info">
                 <span><?= htmlspecialchars($_SESSION['nama']) ?></span>
                 <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>
@@ -404,7 +405,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <label>Password Baru</label>
                             <input type="password" name="new_password" id="new_password" 
                                    class="form-control" required>
-                            <div class="field-hint">Minimal 8 karakter</div>
+                            <div class="field-hint"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
                         </div>
                         
                         <div class="form-group">
@@ -429,7 +430,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <h3>Informasi Penting</h3>
                 <p>• <strong>NIK dan Nama Lengkap tidak dapat diubah</strong> untuk menjaga integritas data</p>
                 <p>• Anda hanya dapat mengubah <strong>Email, No. HP, dan Password</strong></p>
-                <p>• Password minimal 8 karakter dan disarankan mengandung kombinasi huruf dan angka</p>
+                <p><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></p>
                 <p>• Pastikan email yang diisi valid untuk menerima notifikasi</p>
                 <?php if ($_SESSION['role'] === 'operator'): ?>
                 <p>• Sebagai operator, Anda juga dapat mengubah kontak KUA (email dan telepon)</p>

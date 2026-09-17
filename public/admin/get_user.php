@@ -10,8 +10,7 @@ if (session_status() === PHP_SESSION_NONE) {
 // Debug session
 error_log('=== GET_USER.PHP STARTED ===');
 error_log('Session status: ' . session_status());
-error_log('Session ID: ' . session_id());
-error_log('Session data: ' . json_encode($_SESSION));
+error_log('User lookup request: ' . siprima_request_id());
 
 // Cek apakah user adalah admin
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {

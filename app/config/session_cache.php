@@ -76,22 +76,6 @@ class SessionCacheFile {
         return rtrim($this->cacheDir, '/\\') . '/' . hash('sha256', $query . "\n" . json_encode($params)) . '.json';
     }
 
-    public function getCachedQuery($query, array $params) {
-        $path = $this->cachePath($query, $params);
-        if (!is_file($path)) {
-            return null;
-        }
-
-        $raw = @file_get_contents($path);
-        $decoded = is_string($raw) ? json_decode($raw, true) : null;
-        if (!is_array($decoded) || (int)($decoded['expires_at'] ?? 0) < time()) {
-            @unlink($path);
-            return null;
-        }
-
-        return is_array($decoded['rows'] ?? null) ? $decoded['rows'] : null;
-    }
-
     public function cacheQuery($query, array $params, array $rows, $ttl = 120) {
         $path = $this->cachePath($query, $params);
         $payload = [

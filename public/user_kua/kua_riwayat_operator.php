@@ -3,7 +3,7 @@ require_once '../error_handler.php';
 include '../../app/middleware/operator_only_kua.php';
 
 error_log("=== START KUA PROSES PENGAJUAN (OPERATOR) ===");
-error_log("Session ID: " . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log("Role: " . $_SESSION['role']);
 error_log("User ID: " . $_SESSION['id_user']);
 error_log("KUA IDs: " . (isset($_SESSION['kua_tugas']) ? implode(', ', $_SESSION['kua_tugas']) : 'NOT SET'));
@@ -383,6 +383,7 @@ error_log("=== END KUA RIWAYAT OPERATOR ===");
             </div>
             <div class="user-info">
                 Hai, <?= esc($_SESSION['nama']) ?>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>

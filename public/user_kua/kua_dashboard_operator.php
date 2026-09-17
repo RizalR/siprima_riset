@@ -357,8 +357,9 @@ if (!empty($assigned_kua_ids)) {
         <nav>
             <ul>
                 <li class="active"><a href="kua_dashboard_operator.php"><i class="fas fa-home"></i> Dashboard</a></li>
-                <li><a href="kua_proses_pengajuan.php"><i class="fas fa-cog"></i> Proses Pengajuan</a></li>                
+                <li><a href="kua_proses_pengajuan.php"><i class="fas fa-cog"></i> Proses Pengajuan</a></li>               
                 <li><a href="kua_riwayat_operator.php"><i class="fas fa-history"></i> Riwayat</a></li>
+                <li><a href="kua_dokumen_belum_diterima.php"><i class="fas fa-envelope-open-text"></i> Dokumen Belum Diterima</a></li> 
                 <li id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</li>
             </ul>
         </nav>
@@ -375,6 +376,7 @@ if (!empty($assigned_kua_ids)) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge">OPERATOR PASUTRI</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>

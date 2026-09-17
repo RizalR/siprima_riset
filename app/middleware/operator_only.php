@@ -1,10 +1,11 @@
 <?php
 require_once '../../public/error_handler.php';
-session_start();
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 
 // Debug
 error_log("=== OPERATOR ONLY CHECK ===");
-error_log("Session data: " . print_r($_SESSION, true));
+error_log('Operator access request: ' . siprima_request_id());
 
 // Cek apakah user sudah login (gunakan id_user sebagai penanda login)
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {

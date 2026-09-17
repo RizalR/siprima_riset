@@ -127,26 +127,6 @@ function getUserDocumentPath($original_path, $jenis, $row_data) {
     ];
 }
 
-// **FUNGSI SIMPLE CHECK FILE - DIPERBAIKI**
-function checkFileDirectly($relative_path) {
-    // **PERBAIKAN: Cek beberapa kemungkinan lokasi file**
-    $possible_locations = [
-        $_SERVER['DOCUMENT_ROOT'] . '/' . $relative_path,
-        $_SERVER['DOCUMENT_ROOT'] . '/user/' . $relative_path,
-        '/home/siprima.gorontalokab.go.id/public_html/' . $relative_path,
-        '/home/siprima.gorontalokab.go.id/public_html/public/' . $relative_path,
-        '/home/siprima.gorontalokab.go.id/public_html/public/user/' . $relative_path,
-    ];
-    
-    foreach ($possible_locations as $full_path) {
-        if (file_exists($full_path)) {
-            return true;
-        }
-    }
-    
-    return false;
-}
-
 // Query berdasarkan jenis permohonan
 if ($jenis == 'kelahiran') {
     $query = $koneksi->prepare("

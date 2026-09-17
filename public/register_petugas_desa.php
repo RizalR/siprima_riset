@@ -386,7 +386,7 @@ if (isset($koneksi)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar Sebagai Petugas Desa - SI PRIMA</title>
-    <link rel="stylesheet" href="../assets/css/register.css">
+    <link rel="stylesheet" href="assets/css/register.css">
     <style>
         .register-container {
             max-width: 900px;
@@ -1167,6 +1167,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

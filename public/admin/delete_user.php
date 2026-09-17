@@ -25,7 +25,7 @@ header('Content-Type: application/json');
 
 
 // Debug logging
-error_log('POST data: ' . json_encode($_POST));
+error_log('User deletion request: ' . siprima_request_id());
 
 // Cek apakah parameter ID ada
 if (!isset($_POST['id']) || empty($_POST['id'])) {

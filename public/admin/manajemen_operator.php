@@ -15,7 +15,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 error_log('Session status after: ' . session_status());
-error_log('Session ID: ' . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log('Session user_id: ' . ($_SESSION['user_id'] ?? 'NOT SET'));
 error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 
@@ -1178,7 +1178,7 @@ $csrf_input_html = function_exists('csrf_input')
                         Password <span id="passwordHint">*</span>
                     </label>
                     <input type="password" class="form-control" id="password" name="password">
-                    <small id="passwordHelp" class="form-text">Minimal 6 karakter</small>
+                    <small id="passwordHelp" class="form-text"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></small>
                     <small id="password-error" class="form-text error"></small>
                 </div>
                 <div class="form-group">
@@ -1970,14 +1970,14 @@ function saveUser() {
     }
     
     // For new user, password is required
-    if (!userId && password.length < 6) {
-        showNotification('Password minimal 6 karakter untuk user baru', 'error');
+    if (!userId && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password))) {
+        showNotification('Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol', 'error');
         return;
     }
     
     // For existing user, password is optional but if filled, must be at least 6 chars
-    if (userId && password && password.length < 6) {
-        showNotification('Password minimal 6 karakter', 'error');
+    if (userId && password && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password))) {
+        showNotification('Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol', 'error');
         return;
     }
     
@@ -2105,4 +2105,3 @@ function showNotification(message, type = 'success') {
 </script>
 </body>
 </html>
-

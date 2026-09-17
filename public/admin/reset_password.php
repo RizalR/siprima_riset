@@ -12,6 +12,9 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . '/../../app/config/koneksi.php';
 require_once __DIR__ . '/../../app/middleware/admin_only.php';
+require_once __DIR__ . '/../../app/security/password_reset.php';
+header('Cache-Control: no-store, max-age=0');
+header('Referrer-Policy: no-referrer');
 
 // Cek apakah config_email.php ada
 $config_email_path = __DIR__ . '/../../app/config/config_email.php';
@@ -25,7 +28,7 @@ if (file_exists($config_email_path)) {
 
 // Define LOGIN_URL constant jika belum didefinisikan
 if (!defined('LOGIN_URL')) {
-    define('LOGIN_URL', 'http://siprima.gorontalokab.go.id/public/login.php');
+    define('LOGIN_URL', 'https://siprima.gorontalokab.go.id/login.php');
 }
 
 // Fungsi helper untuk escape output
@@ -83,7 +86,7 @@ error_log("Final check - Telegram configured: " . ($telegram_configured ? 'YES' 
  * Fungsi untuk mengirim email menggunakan PHPMailer
  */
 function kirimEmail($to, $subject, $body, $altBody = '') {
-    error_log("=== KIRIM EMAIL: Attempting to send email to: $to ===");
+    error_log('Reset email attempt; request_id=' . siprima_request_id());
     
     if (!isEmailConfigured()) {
         error_log("ERROR: Email configuration not complete!");
@@ -153,7 +156,7 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         
         // Send email
         if ($mail->send()) {
-            error_log("SUCCESS: Email sent to $to");
+            error_log('Reset email sent');
             return true;
         } else {
             error_log("ERROR: Email failed to send. Mailer Error: " . $mail->ErrorInfo);
@@ -161,7 +164,7 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         }
         
     } catch (Exception $e) {
-        error_log("EXCEPTION: Email could not be sent to $to. Error: " . $e->getMessage());
+        error_log('Reset email failed; request_id=' . siprima_request_id());
         return false;
     }
 }
@@ -214,8 +217,8 @@ function kirimNotifikasiTelegram($message) {
                 'timeout' => 10
             ],
             'ssl' => [
-                'verify_peer' => false,
-                'verify_peer_name' => false
+                'verify_peer' => true,
+                'verify_peer_name' => true
             ]
         ]);
         
@@ -223,7 +226,7 @@ function kirimNotifikasiTelegram($message) {
         
         if ($response === false) {
             $error = error_get_last();
-            error_log("Telegram API Error: " . ($error['message'] ?? 'Unknown error'));
+            error_log('Telegram delivery failed; request_id=' . siprima_request_id());
             return false;
         }
         
@@ -247,11 +250,11 @@ function kirimNotifikasiTelegram($message) {
 /**
  * Fungsi untuk membuat template email reset password
  */
-function buatTemplateEmailResetPassword($data, $password) {
+function buatTemplateEmailResetPassword($data, $resetUrl) {
     $nama = htmlspecialchars($data['nama']);
     $email = htmlspecialchars($data['email']);
     $role = htmlspecialchars($data['role']);
-    $password_display = htmlspecialchars($password);
+    $reset_url = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
     $tanggal = date('d F Y H:i');
     $login_url = LOGIN_URL;
     $app_name = defined('APP_NAME') ? APP_NAME : 'SI PRIMA';
@@ -284,12 +287,12 @@ function buatTemplateEmailResetPassword($data, $password) {
 <body>
     <div class="container">
         <div class="header">
-            <h1>Password Akun Direset</h1>
+            <h1>Permintaan Reset Password</h1>
         </div>
         
         <div class="content">
             <p>Halo <strong>$nama</strong>,</p>
-            <p>Password akun Anda di sistem $app_name telah direset oleh administrator.</p>
+            <p>Administrator meminta reset password akun Anda di $app_name. Tautan berlaku 15 menit dan hanya dapat digunakan sekali.</p>
             
             <p><strong>Detail Reset:</strong></p>
             <ul>
@@ -300,7 +303,7 @@ function buatTemplateEmailResetPassword($data, $password) {
                 <li><strong>Waktu Reset:</strong> $tanggal</li>
             </ul>
             
-            <div class="password-box">$password_display</div>
+            <p><a href="$reset_url" class="button">Tetapkan Password Baru</a></p>
             
             <p>Silakan login melalui: <a href="$login_url" class="button">Login ke Sistem</a></p>
             <p>Salam hormat,<br>Tim $app_name</p>
@@ -314,7 +317,7 @@ HTML;
 /**
  * Fungsi untuk membuat notifikasi Telegram reset password
  */
-function buatNotifikasiTelegramReset($data, $password) {
+function buatNotifikasiTelegramReset($data, $resetUrl) {
     $nama = htmlspecialchars($data['nama']);
     $email = htmlspecialchars($data['email']);
     $role = htmlspecialchars($data['role']);
@@ -337,8 +340,11 @@ function buatNotifikasiTelegramReset($data, $password) {
     $message .= "├ Nama: <code>$nama</code>\n";
     $message .= "├ Email: <code>$email</code>\n";
     $message .= "├ Role: $role_display\n";
-    $message .= "└ Password Baru: <code>$password</code>\n\n";
-    $message .= "📍 <b>Status:</b> ✅ <b>BERHASIL</b>\n";
+    $reset_url = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+    $message .= '└ <a href="' . $reset_url . '">Tetapkan password baru</a>' . "\n\n";
+    $message .= "🔗 <b>Link reset password (salin lengkap):</b>\n";
+    $message .= '<code>' . $reset_url . '</code>' . "\n\n";
+    $message .= "Tautan sekali pakai, berlaku 15 menit. Sampaikan hanya kepada pemilik akun.\n";
     
     return $message;
 }
@@ -347,12 +353,7 @@ function buatNotifikasiTelegramReset($data, $password) {
  * Generate readable password
  */
 function generateReadablePassword($length = 12) {
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%&*';
-    $password = '';
-    for ($i = 0; $i < $length; $i++) {
-        $password .= $chars[random_int(0, strlen($chars) - 1)];
-    }
-    return $password;
+    return siprima_generate_password($length);
 }
 
 // ==============================================
@@ -362,6 +363,20 @@ function generateReadablePassword($length = 12) {
 $message = '';
 $message_type = '';
 $reset_results = [];
+$fallback_request = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_fallback') {
+    try {
+        $temporary = siprima_reset_fallback($koneksi, (string)($_POST['request_id'] ?? ''), (int)$_SESSION['id_user']);
+        $message = 'Password sementara: <strong>' . esc($temporary) . '</strong><br>Sampaikan kepada pemilik akun. Berlaku 24 jam dan wajib diganti pada login pertama. Tampilan ini tidak tersedia dalam riwayat.';
+        $message_type = 'success';
+        unset($temporary);
+    } catch (DomainException $e) {
+        $message = esc($e->getMessage()); $message_type = 'error';
+    } catch (Throwable $e) {
+        $message = 'Fallback belum dapat diproses. Periksa migrasi keamanan.'; $message_type = 'error';
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'reset_single') {
     $user_id = $_POST['user_id'] ?? '';
@@ -371,55 +386,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $message_type = 'error';
     } else {
         try {
-            // 1. Ambil data user
-            $stmt = $koneksi->prepare("SELECT id, nama, email, role FROM tb_users WHERE id = ? AND is_active = 1");
-            if (!$stmt) {
-                throw new Exception("Gagal mempersiapkan query: " . $koneksi->error);
-            }
-            
-            $stmt->bind_param("i", $user_id);
-            $stmt->execute();
-            $result = $stmt->get_result();
-            $user = $result->fetch_assoc();
-            $stmt->close();
-            
-            if (!$user) {
-                throw new Exception("User tidak ditemukan atau tidak aktif");
-            }
-            
-            // 2. Generate password baru
-            $new_password = generateReadablePassword(12);
-            $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
-            
-            // 3. Update password di database
-            $update_stmt = $koneksi->prepare("UPDATE tb_users SET password = ?, updated_at = NOW() WHERE id = ?");
-            if (!$update_stmt) {
-                throw new Exception("Gagal mempersiapkan update: " . $koneksi->error);
-            }
-            
-            $update_stmt->bind_param("si", $hashed_password, $user_id);
-            
-            if (!$update_stmt->execute()) {
-                throw new Exception("Gagal update password di database");
-            }
-            $update_stmt->close();
+            $recent = array_filter($_SESSION['reset_requests'] ?? [], static fn($t) => (int)$t > time() - 3600);
+            if (count($recent) >= 20) throw new DomainException('Batas permintaan reset admin tercapai. Coba lagi nanti.');
+            $request = siprima_reset_issue($koneksi, (int)$user_id, (int)$_SESSION['id_user']);
+            $recent[] = time(); $_SESSION['reset_requests'] = array_values($recent);
+            $user = $request['user'];
             
             // 4. Kirim email notifikasi
             $email_sent = false;
             if ($email_configured && !empty($user['email'])) {
-                $email_body = buatTemplateEmailResetPassword($user, $new_password);
-                $email_subject = "Password Akun Direset - SI PRIMA";
+                $email_body = buatTemplateEmailResetPassword($user, $request['url']);
+                $email_subject = "Permintaan Reset Password - SI PRIMA";
                 $email_sent = kirimEmail($user['email'], $email_subject, $email_body);
                 
                 if (!$email_sent) {
-                    error_log("Email gagal dikirim ke: " . $user['email']);
+                    error_log('Reset email delivery failed');
                 }
             }
             
             // 5. Kirim notifikasi Telegram
             $telegram_sent = false;
             if ($telegram_configured) {
-                $telegram_message = buatNotifikasiTelegramReset($user, $new_password);
+                $telegram_message = buatNotifikasiTelegramReset($user, $request['url']);
                 $telegram_sent = kirimNotifikasiTelegram($telegram_message);
                 
                 if (!$telegram_sent) {
@@ -427,21 +415,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
             
-            // 6. Simpan hasil
+            siprima_reset_delivery($koneksi, $request['request_id'], (int)$_SESSION['id_user'], $email_sent, $telegram_sent);
+            if (!$email_sent && !$telegram_sent) $fallback_request = $request['request_id'];
+            error_log('SECURITY reset_requested actor_id=' . (int)$_SESSION['id_user'] . ' user_id=' . (int)$user_id);
+            // Record delivery metadata only, never the bearer token or password.
             $reset_results[] = [
                 'user_id' => $user_id,
                 'nama' => $user['nama'],
                 'email' => $user['email'],
                 'role' => $user['role'],
-                'password' => $new_password,
                 'email_sent' => $email_sent,
                 'telegram_sent' => $telegram_sent,
                 'success' => true
             ];
             
             // 7. Buat pesan sukses
-            $message = "✅ Password berhasil direset untuk <strong>" . esc($user['nama']) . "</strong><br>";
-            $message .= "🔑 Password baru: <strong>$new_password</strong><br>";
+            $message = 'Permintaan reset dibuat untuk <strong>' . esc($user['nama']) . '</strong><br>Password lama berubah setelah tautan digunakan atau fallback dijalankan.<br>';
             
             if ($email_configured) {
                 $message .= "📧 Email: " . ($email_sent ? "✅ Terkirim" : "❌ Gagal") . "<br>";
@@ -457,9 +446,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             
             $message_type = 'success';
             
-        } catch (Exception $e) {
-            error_log("Reset password error: " . $e->getMessage());
-            $message = "❌ Gagal reset password: " . $e->getMessage();
+        } catch (Throwable $e) {
+            // Pesan exception reset tidak memuat token/password; dicatat agar penyebab bisa ditelusuri.
+            error_log('SECURITY reset_request_failed request_id=' . siprima_request_id() . ' reason=' . get_class($e) . ': ' . $e->getMessage() . ' @' . basename($e->getFile()) . ':' . $e->getLine());
+            $message = $e instanceof DomainException ? esc($e->getMessage()) : 'Permintaan reset gagal. Periksa migrasi keamanan dan APP_PUBLIC_URL.';
             $message_type = 'error';
         }
     }
@@ -770,6 +760,16 @@ try {
             <?php endif; ?>
             
             <!-- Filter Section -->
+            <?php if ($fallback_request !== ''): ?>
+                <div class="message-box message-warning">
+                    <p>Email dan Telegram tidak berhasil. Buat password sementara untuk disampaikan kepada pemilik akun.</p>
+                    <form method="post"><?= csrf_input() ?>
+                        <input type="hidden" name="action" value="reset_fallback">
+                        <input type="hidden" name="request_id" value="<?= esc($fallback_request) ?>">
+                        <button type="submit">Buat dan tampilkan password sementara</button>
+                    </form>
+                </div>
+            <?php endif; ?>
             <div class="filter-section">
                 <h3><i class="fas fa-filter"></i> Filter Pencarian</h3>
                 <form method="GET" class="filter-form">

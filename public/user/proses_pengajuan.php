@@ -2,7 +2,7 @@
 require_once __DIR__ . '/service_tracking.php';
 require_once '../error_handler.php';
 error_log("=== START PROSES PENGAJUAN ===");
-error_log("Session ID: " . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log("Role: " . ($_SESSION['role'] ?? 'NOT SET'));
 error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
 error_log("Kecamatan tugas IDs: " . print_r($_SESSION['kecamatan_tugas'] ?? [], true));
@@ -2086,7 +2086,7 @@ function refreshOperatorOtomatis() {
 // Untuk Operator, refresh setiap 1 menit (60000 ms) agar pelayanan lebih sigap
 setInterval(refreshOperatorOtomatis, 60000);
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
-<script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

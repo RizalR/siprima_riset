@@ -93,28 +93,6 @@ function esc($string) {
     return htmlspecialchars($string ?? '-', ENT_QUOTES, 'UTF-8');
 }
 
-/**
- * Fungsi untuk mendapatkan path dokumen pendaftaran
- */
-function getDokumenPendaftaran($pendaftaran_id) {
-    global $koneksi;
-    
-    $stmt = $koneksi->prepare("SELECT surat_tugas FROM tb_pendaftaran_petugas WHERE id = ?");
-    if (!$stmt) {
-        return null;
-    }
-    
-    $stmt->bind_param("i", $pendaftaran_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    if ($row = $result->fetch_assoc()) {
-        return $row['surat_tugas'];
-    }
-    
-    return null;
-}
-
 // ==============================================
 // FUNGSI EMAIL - DIPERBAIKI
 // ==============================================
@@ -698,8 +676,7 @@ function buatNotifikasiTelegram($data, $action, $password = null, $alasan = null
     
     error_log("Processed variables:");
     error_log("- Nama: $nama");
-    error_log("- NIK: $nik");
-    error_log("- Email: $email");
+    error_log('Registration notification request: ' . siprima_request_id());
     
     $emoji = $action === 'terima' ? '✅' : '❌';
     $status = $action === 'terima' ? 'DITERIMA' : 'DITOLAK';
@@ -805,13 +782,7 @@ function buatNotifikasiTelegramSederhana($data, $action, $password = null, $alas
  * Generate readable password
  */
 function generateReadablePassword($length = 10) {
-    // Karakter yang mudah dibaca (tidak termasuk I, l, 1, O, 0 yang membingungkan)
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-    $password = '';
-    for ($i = 0; $i < $length; $i++) {
-        $password .= $chars[random_int(0, strlen($chars) - 1)];
-    }
-    return $password;
+    return siprima_generate_password($length);
 }
 
 // ==============================================

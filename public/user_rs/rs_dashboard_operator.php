@@ -318,6 +318,7 @@ $rs_count = count($rs_list);
             <div class="user-info">
                 <span><?= htmlspecialchars($_SESSION['nama'] ?? 'Operator') ?></span>
                 <span class="role-badge">OPERATOR</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>

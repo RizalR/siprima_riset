@@ -39,10 +39,7 @@ function login_query_cache() {
 function login_cached_select_all_one_param(mysqli $koneksi, $query, $paramType, $paramValue, $ttl = 120) {
     $cache = login_query_cache();
     $cacheParams = [$paramType, $paramValue];
-    $cached = $cache->getCachedQuery($query, $cacheParams);
-    if (is_array($cached)) {
-        return $cached;
-    }
+    // Authorization assignments must be read freshly at each login.
 
     $stmt = $koneksi->prepare($query);
     if (!$stmt) {
@@ -76,14 +73,14 @@ handleDatabaseError($koneksi);
 
 // Debug: Log semua session yang ada
 error_log("==== START LOGIN PROCESS ====");
-error_log("Session before login: " . print_r($_SESSION, true));
+error_log('Login request: ' . siprima_request_id());
 
 // Ambil data dari form
 $username = $_POST['username'] ?? '';
 $password = $_POST['password'] ?? '';
 $captchaAnswer = $_POST['captcha_answer'] ?? '';
 
-$throttleStatus = login_throttle_status();
+$throttleStatus = login_throttle_begin_attempt();
 
 if ($throttleStatus['is_locked']) {
     $_SESSION['login_error'] = 'Terlalu banyak percobaan login. Silakan coba lagi beberapa menit lagi.';
@@ -111,7 +108,6 @@ if ($throttleStatus['requires_captcha']) {
     }
 }
 
-error_log("Form Data - NIK: $username");
 error_log("Form Data - Password: [HIDDEN]");
 
 // Validasi input
@@ -173,7 +169,7 @@ if ($result->num_rows === 0) {
     
     $_SESSION['suggestion'] = 'Periksa kembali NIK dan huruf besar/kecil pada password. Lupa password? Hubungi administrator.';
     
-    error_log("User not found with NIK: $username");
+    error_log('Login account not found');
     login_redirect_with_type($loginRedirect);
 }
 
@@ -211,11 +207,22 @@ if (!password_verify($password, $user['password'])) {
 }
 
 // Login tetap tersedia di luar jam pengajuan.
+if (password_needs_rehash($user['password'], PASSWORD_DEFAULT)) {
+    $upgradedHash = password_hash($password, PASSWORD_DEFAULT);
+    $rehash = $koneksi->prepare('UPDATE tb_users SET password=? WHERE id=? AND password=?');
+    if (!$rehash) throw new RuntimeException('Password hash upgrade unavailable.');
+    $rehash->bind_param('sis', $upgradedHash, $user['id'], $user['password']);
+    if (!$rehash->execute() || $rehash->affected_rows !== 1) throw new RuntimeException('Credentials changed during login.');
+    $rehash->close(); $user['password'] = $upgradedHash;
+}
 // Password cocok - LOGIN BERHASIL
 error_log("Password verification SUCCESS for user: " . $user['nama']);
 
 // Prevent session fixation after successful login
 session_regenerate_id(true);
+// Clear identities and assignments belonging to a previous login in this browser.
+$_SESSION = [];
+siprima_auth_bind($koneksi, (int)$user['id'], $user);
 // Set session data dasar
 $_SESSION['id_user'] = $user['id'];
 $_SESSION['nama'] = $user['nama'];

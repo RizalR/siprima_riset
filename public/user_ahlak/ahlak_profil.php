@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($current) || empty($new) || empty($confirm)) $errors[] = 'Semua field password wajib diisi.';
         if ($new !== $confirm) $errors[] = 'Password baru dan konfirmasi tidak cocok.';
-        if (strlen($new) < 8) $errors[] = 'Password baru minimal 8 karakter.';
+        if (($passwordError = siprima_password_error($new)) !== null) $errors[] = $passwordError;
 
         // ambil hash saat ini
         $q = $koneksi->prepare("SELECT password FROM tb_users WHERE id = ?");
@@ -127,6 +127,7 @@ if (isset($_SESSION['success_message'])) {
         <div class="user-info">
           <span><?= htmlspecialchars($_SESSION['nama']) ?></span>
           <span class="role-badge">USER AHLAK</span>
+          <?php include __DIR__ . '/../user/notification_widget.php'; ?>
           <button class="logout" id="logoutBtn2">Logout</button>
         </div>
       </header>
@@ -234,7 +235,8 @@ if (isset($_SESSION['success_message'])) {
             <div class="form-grid-2">
               <div>
                 <label class="field-label">Password Baru</label>
-                <input type="password" name="new_password" id="new_password" class="input" required placeholder="Minimal 8 karakter">
+                <input type="password" name="new_password" id="new_password" class="input" required minlength="8" maxlength="72" placeholder="Minimal 8 karakter">
+                <small><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></small>
               </div>
               <div>
                 <label class="field-label">Konfirmasi Password Baru</label>

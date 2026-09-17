@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/error_handler.php';
+require_once __DIR__ . '/../app/config/koneksi.php';
 require_once __DIR__ . '/functions/document_token.php';
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 

@@ -6,7 +6,7 @@ require_once __DIR__ . '/../error_handler.php';
 const DOKUMEN_HASIL_UPLOAD_FIELD = 'dokumen_hasil';
 const DOKUMEN_HASIL_MAX_BYTES = 1048576; // 1MB
 // Dinonaktifkan sementara sampai pengujian fitur dokumen hasil dilanjutkan.
-const DOKUMEN_HASIL_ENABLED = false;
+require_once __DIR__ . '/../../app/config/document_features.php';
 
 function dokumen_hasil_is_enabled(): bool
 {

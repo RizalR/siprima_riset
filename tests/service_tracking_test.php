@@ -25,6 +25,21 @@ $progressHtml = serviceTrackingHtml([$sample[0], $sample[1], $progressEvent, $sa
 verify(str_contains($progressHtml, 'Waktu proses: 0 hari 1 jam 30 menit') && str_contains($progressHtml, 'Mulai diproses: <strong>09:00 WITA'), 'Progress does not reset processing start or duration');
 verify(str_contains($progressHtml, 'Pembaruan progres'), 'Progress event labelled distinctly');
 verify(!str_contains(serviceTrackingHtml([$progressEvent, $sample[2]]), 'Waktu proses:'), 'Legacy progress is not treated as a known processing start');
+$shortCycle = [
+    ['id'=>1,'status'=>'diajukan','epoch'=>100,'created_at_formatted'=>'Waktu uji'],
+    ['id'=>2,'status'=>'diproses','epoch'=>114,'created_at_formatted'=>'Waktu uji'],
+    ['id'=>3,'status'=>'selesai','epoch'=>129,'created_at_formatted'=>'Waktu uji'],
+];
+foreach ([false, true] as $visual) {
+    $shortHtml = serviceTrackingHtml($shortCycle, $visual);
+    verify(str_contains($shortHtml, 'Waktu tunggu: 0 hari 0 jam 0 menit 14 detik'), 'Sub-minute waiting time is visible');
+    verify(str_contains($shortHtml, 'Waktu proses: 0 hari 0 jam 0 menit 15 detik'), 'Sub-minute processing time is visible');
+    verify(str_contains($shortHtml, 'Total pelayanan: 0 hari 0 jam 0 menit 29 detik'), 'Sub-minute total is visible');
+}
+$shortCycle[2]['epoch'] = 114;
+verify(str_contains(serviceTrackingHtml($shortCycle), 'Waktu proses: 0 hari 0 jam 0 menit 0 detik'), 'True zero duration stays zero');
+$shortCycle[2]['epoch'] = 114 + 90061;
+verify(str_contains(serviceTrackingHtml($shortCycle), 'Waktu proses: 1 hari 1 jam 1 menit 1 detik'), 'Day hour minute second boundaries');
 echo "Unit checks: $count passed\n";
 if (!in_array('--integration', $argv, true)) exit;
 require_once __DIR__ . '/../app/config/env_loader.php';

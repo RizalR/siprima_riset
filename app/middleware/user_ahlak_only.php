@@ -1,7 +1,8 @@
 <?php
 // Error handler path - sesuaikan
 require_once __DIR__ . '/../../public/error_handler.php';
-session_start();
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 
 // Debug: Log session data
 error_log("=== user_ahlak_only.php START ===");

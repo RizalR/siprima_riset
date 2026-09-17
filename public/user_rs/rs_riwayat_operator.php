@@ -435,6 +435,7 @@ error_log("=== END RS RIWAYAT OPERATOR ===");
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge">OPERATOR RS</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>

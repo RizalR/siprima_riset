@@ -13,7 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 error_log('Session status after: ' . session_status());
-error_log('Session ID: ' . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log('Session user_id: ' . ($_SESSION['user_id'] ?? 'NOT SET'));
 error_log('Session nama: ' . ($_SESSION['nama'] ?? 'NOT SET'));
 error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
@@ -63,8 +63,7 @@ function uploadFormulir($file) {
 }
 
 // Debug POST data
-error_log('POST data: ' . json_encode($_POST));
-error_log('FILES data: ' . json_encode($_FILES));
+error_log('Form upload request: ' . siprima_request_id());
 
 // Handle tambah formulir
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['tambah'])) {

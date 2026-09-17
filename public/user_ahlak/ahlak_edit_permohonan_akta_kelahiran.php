@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 include '../../app/middleware/user_ahlak_only.php';
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/ahlak_document_helper.php';
 
 $has_resubmitted_at = false;
@@ -411,6 +412,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         if ($stmt->execute()) {
             $success = true;
+            if ($stmt->affected_rows > 0) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_akta_kelahiran_ahlak', (int)$permohonan_id, 'Pengajuan Diperbaiki', 'Permohonan telah diperbaiki dan diajukan kembali.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator AHLAK gagal: ' . $e->getMessage());
+                }
+            }
             $_SESSION['success_message'] = "Permohonan akta kelahiran AHLAK berhasil diperbarui dan diajukan kembali!";
             header('Location: ahlak_status_permohonan.php');
             exit;
@@ -478,6 +486,7 @@ function formatFileSize($bytes) {
             <div class="user-info">
                 <span class="puskes-badge">USER AHLAK</span>
                 Hai, <?= esc($_SESSION['nama']) ?>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>

@@ -118,7 +118,7 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
     }
     $duration = static function ($from, $to): string {
         $seconds = max(0, $to - $from);
-        return intdiv($seconds, 86400) . ' hari ' . intdiv($seconds % 86400, 3600) . ' jam ' . intdiv($seconds % 3600, 60) . ' menit';
+        return intdiv($seconds, 86400) . ' hari ' . intdiv($seconds % 86400, 3600) . ' jam ' . intdiv($seconds % 3600, 60) . ' menit ' . ($seconds % 60) . ' detik';
     };
     if ($visual) {
         $status = $currentStatus ?? ($last['id'] ? $last['status'] : 'Belum diketahui');
@@ -227,9 +227,8 @@ function serviceTrackingUpdate(mysqli $db, array $tables, callable $canAccess): 
             $notified = ($changed || $progress) && function_exists('buatNotifikasiStatusPermohonan')
                 && buatNotifikasiStatusPermohonan($db, (int)$record['id_user'], $table, $id, $status, $note);
             if (!$notified && ($changed || $progress || $uploadCount) && function_exists('buatNotifikasi')) {
-                buatNotifikasi($db, (int)$record['id_user'], 'Pelayanan Diperbarui', $progress ? 'Permohonan masih Diproses. Catatan: ' . $note : ($changed ? 'Status permohonan menjadi ' . ucfirst($status) . ($note !== '' ? '. Catatan: ' . $note : '.') : 'Dokumen hasil tersedia pada detail permohonan.'), 'info');
+                buatNotifikasi($db, (int)$record['id_user'], 'Pelayanan Diperbarui', $progress ? 'Permohonan masih Diproses. Catatan: ' . $note : ($changed ? 'Status permohonan menjadi ' . ucfirst($status) . ($note !== '' ? '. Catatan: ' . $note : '.') : 'Dokumen hasil tersedia pada detail permohonan.'), 'info', null, $table, $id);
             }
-            if ($changed && function_exists('buatNotifikasi')) buatNotifikasi($db, (int)$_SESSION['id_user'], 'Status Pelayanan Diperbarui', 'Permohonan #' . $id . ': ' . ucfirst($status) . '.', 'success');
         } catch (Throwable $e) { error_log('Notifikasi tracking gagal: ' . $e->getMessage()); }
         $response['history_html'] = serviceTrackingHtml($updatedHistory, true, $status);
         $response['history_version'] = $updatedHistory ? max(array_column($updatedHistory, 'id')) : 0;

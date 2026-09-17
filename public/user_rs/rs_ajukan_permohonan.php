@@ -50,6 +50,7 @@ if (isset($_SESSION['success_message'])) {
         <div class="user-info">
           <span><?= htmlspecialchars($_SESSION['nama']) ?></span>
           <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+          <?php include __DIR__ . '/../user/notification_widget.php'; ?>
           <button class="logout" id="logoutBtn2">Logout</button>
         </div>
       </header>

@@ -23,25 +23,6 @@ function laporanIncrement(array &$counter, string $status): void
     }
 }
 
-function laporanFirst(array $record, array $keys, string $default = '-'): string
-{
-    foreach ($keys as $key) {
-        if (isset($record[$key]) && trim((string)$record[$key]) !== '') {
-            return (string)$record[$key];
-        }
-    }
-    return $default;
-}
-
-function laporanMaskNik($value): string
-{
-    $nik = preg_replace('/\D+/', '', (string)$value);
-    if (strlen($nik) < 8) {
-        return $nik === '' ? '-' : str_repeat('*', strlen($nik));
-    }
-    return substr($nik, 0, 4) . str_repeat('*', max(0, strlen($nik) - 8)) . substr($nik, -4);
-}
-
 function laporanPercentage(int $value, int $total): string
 {
     return $total > 0 ? number_format(($value / $total) * 100, 2, ',', '.') . '%' : '0,00%';

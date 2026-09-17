@@ -364,6 +364,7 @@ if (!empty($assigned_puskes_ids)) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge">OPERATOR AHLAK</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>

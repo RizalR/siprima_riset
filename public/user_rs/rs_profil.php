@@ -125,8 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Password baru dan konfirmasi tidak cocok";
         }
         
-        if (strlen($new_password) < 8) {
-            $errors[] = "Password baru minimal 8 karakter";
+        if (($passwordError = siprima_password_error($new_password)) !== null) {
+            $errors[] = $passwordError;
         }
         
         // Verifikasi password lama
@@ -207,6 +207,7 @@ function esc($string) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>
@@ -319,7 +320,7 @@ function esc($string) {
                                    class="form-control" required
                                    pattern=".{8,}"
                                    title="Minimal 8 karakter">
-                            <div class="field-hint">Minimal 8 karakter</div>
+                            <div class="field-hint"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
                         </div>
                         
                         <div class="form-group">
@@ -351,7 +352,7 @@ function esc($string) {
                 <h3>Informasi Penting</h3>
                 <p>• <strong>NIK dan Nama Lengkap tidak dapat diubah</strong> untuk menjaga integritas data</p>
                 <p>• Anda hanya dapat mengubah <strong>Email dan No. HP</strong></p>
-                <p>• Password minimal 8 karakter dan disarankan mengandung kombinasi huruf dan angka</p>
+                <p><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></p>
                 <p>• Pastikan email yang diisi valid untuk menerima notifikasi</p>
                 <p>• No. HP digunakan untuk komunikasi penting terkait permohonan</p>
                 <p>• Data rumah sakit terkait ditetapkan oleh administrator</p>

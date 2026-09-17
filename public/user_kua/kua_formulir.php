@@ -128,6 +128,7 @@ function formatFileSize($bytes) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama'] ?? 'Pengguna') ?></span>
                 <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>

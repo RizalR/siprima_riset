@@ -3,6 +3,7 @@ require_once '../error_handler.php';
 // Gunakan middleware khusus RS
 include '../../app/middleware/user_rs_only.php';
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -327,6 +328,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             
             if ($stmt->execute()) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_akta_kelahiran_rs', (int)$stmt->insert_id, 'Pengajuan Baru', 'Permohonan baru menunggu pemeriksaan.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator RS gagal: ' . $e->getMessage());
+                }
                 $_SESSION['success_message'] = 'Permohonan Akta Kelahiran berhasil diajukan ke Rumah Sakit.';
                 header('Location: rs_ajukan_permohonan.php');
                 exit;
@@ -430,6 +436,7 @@ function esc($string) {
         <div class="user-info">
           <span><?= htmlspecialchars($_SESSION['nama']) ?></span>
           <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+          <?php include __DIR__ . '/../user/notification_widget.php'; ?>
           <button class="logout" id="logoutBtn2">Logout</button>
         </div>
       </header>

@@ -3,6 +3,7 @@ require_once '../error_handler.php';
 // File: edit_kua_kartukeluarga.php
 include '../../app/middleware/user_kua_only.php'; // Validasi user KUA
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
 $has_resubmitted_at = false;
@@ -517,6 +518,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         
         if ($stmt->execute()) {
+            if ($stmt->affected_rows > 0) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_kartukeluarga_kua', (int)$permohonan_id, 'Pengajuan Diperbaiki', 'Permohonan telah diperbaiki dan diajukan kembali.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator KUA gagal: ' . $e->getMessage());
+                }
+            }
             $_SESSION['success_message'] = "Permohonan berhasil diperbarui dan diajukan kembali!";
             header('Location: kua_status_permohonan.php');
             exit;
@@ -602,6 +610,7 @@ function checked($value, $compare) {
             </div>
             <div class="user-info">
                 <span>Hai, <?= esc($_SESSION['nama']) ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout" id="logoutBtn2">Logout</button>
             </div>
         </header>

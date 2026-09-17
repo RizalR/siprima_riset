@@ -82,6 +82,7 @@ if ($stmt) {
             <div class="user-info">
                 <span><?= htmlspecialchars($_SESSION['nama']) ?></span>
                 <span class="role-badge">USER AHLAK</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>

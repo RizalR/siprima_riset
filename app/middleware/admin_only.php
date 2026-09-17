@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../../public/error_handler.php';
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 // admin_only.php - HANYA validasi, TIDAK mulai session
 
 error_log('=== ADMIN_ONLY.PHP CHECKING ===');

@@ -179,10 +179,3 @@ function validateEmail(email) {
     const re = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
     return re.test(String(email).toLowerCase());
 }
-
-// Helper function untuk validasi nomor HP Indonesia
-function validatePhone(phone) {
-    // Minimal 10 digit, maksimal 13 digit
-    const re = /^[0-9]{10,13}$/;
-    return re.test(phone);
-}

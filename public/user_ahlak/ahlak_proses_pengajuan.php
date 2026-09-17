@@ -494,6 +494,7 @@ if (empty($allowed_puskes_names)) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge">OPERATOR AHLAK</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>
@@ -1205,6 +1206,6 @@ function refreshOperatorOtomatis() {
 // Untuk Operator, refresh setiap 1 menit (60000 ms) agar pelayanan lebih sigap
 setInterval(refreshOperatorOtomatis, 60000);
 </script>
-<script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
+<script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

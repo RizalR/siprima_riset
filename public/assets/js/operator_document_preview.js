@@ -147,9 +147,17 @@
             bindDragging();
             requestAnimationFrame(updateTransform);
         } else if (ext === 'pdf') {
-            const absoluteUrl = new URL(url, window.location.origin).href;
-            const googleViewer = `https://docs.google.com/viewer?url=${encodeURIComponent(absoluteUrl)}&embedded=true`;
-            content.innerHTML = `<iframe src="${googleViewer}" title="Preview dokumen PDF" frameborder="0"></iframe>`;
+            // Use the operator's current session; private documents cannot be read by an external viewer.
+            const frame = document.createElement('iframe');
+            frame.src = new URL(url, window.location.href).href;
+            frame.title = 'Preview dokumen PDF';
+            frame.setAttribute('frameborder', '0');
+            const link = document.createElement('a');
+            link.href = frame.src;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = 'PDF tidak tampil? Buka dokumen di tab baru';
+            content.replaceChildren(link, frame);
         } else {
             window.open(url, '_blank');
             return;

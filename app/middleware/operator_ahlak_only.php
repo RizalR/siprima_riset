@@ -1,6 +1,7 @@
 <?php
 require_once '../../public/error_handler.php';
-session_start();
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 
 // Debug start
 error_log("=== AHLak OPERATOR ONLY CHECK ===");

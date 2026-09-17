@@ -12,6 +12,7 @@ error_log("role: " . $_SESSION['role']);
 
 // Koneksi database
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 
 $user_id = (int)$_SESSION['id_user'];
 $id_puskes = (int)$_SESSION['id_puskes'];
@@ -404,6 +405,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             
             if ($stmt->execute()) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_akta_kelahiran_ahlak', (int)$stmt->insert_id, 'Pengajuan Baru', 'Permohonan baru menunggu pemeriksaan.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator AHLAK gagal: ' . $e->getMessage());
+                }
                 $_SESSION['success_message'] = 'Permohonan Akta Kelahiran AHLAK berhasil diajukan.';
                 header('Location: ahlak_status_permohonan.php');
                 exit;
@@ -495,6 +501,7 @@ function esc($string) {
         <div class="user-info">
           Hai, <?= esc($_SESSION['nama']) ?>
           <span class="puskes-badge">USER AHLAK</span>
+          <?php include __DIR__ . '/../user/notification_widget.php'; ?>
           <button class="logout" id="logoutBtn2">Logout</button>
         </div>
       </header>

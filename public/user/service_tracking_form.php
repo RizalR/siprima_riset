@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/service_tracking.php';
-$trackingTable = (string)($_GET['table'] ?? '');
+$trackingTable = (string)($serviceTrackingTable ?? $_GET['table'] ?? '');
 $trackingId = (int)($detail_data['id'] ?? 0);
 $trackingHistory = serviceTrackingHistory($koneksi, $trackingTable, $trackingId, true);
 $trackingVersion = $trackingHistory ? max(array_column($trackingHistory, 'id')) : 0;

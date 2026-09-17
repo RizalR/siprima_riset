@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../error_handler.php';
 require_once __DIR__ . '/asprima_helper.php';
+require_once __DIR__ . '/asprima_claude.php';
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -36,7 +37,28 @@ try {
     if (!is_string($key) || strlen($key)>50) asprima_respond(['success'=>false,'answer'=>'Permohonan belum terbaca. Silakan pilih lagi.'],400);
     $request=$key!=='' ? asprima_request($koneksi,$account,$key) : null;
     $history=$request ? serviceTrackingHistory($koneksi,$request['table'],(int)$request['id']) : [];
-    $response=asprima_answer($account,$topic,$request,$history,$message);
+    $config=require __DIR__ . '/../../app/config/asprima.php';
+    // Ownership validation above must finish before any external request.
+    // Release the session lock during network I/O; the rate counter is saved first.
+    session_write_close();
+    @set_time_limit(55);
+    $intent=asprima_ai_intent(trim($message), $config);
+    $answerMessage=$message;
+    if ($intent && $intent['topic'] !== 'unknown') {
+        $topic=$intent['topic'];
+        if ($topic==='requirements' && $intent['service']!=='') {
+            $labels=['kk'=>'KK','kelahiran'=>'kelahiran','kematian'=>'kematian','pindah'=>'pindah','pindah_online'=>'pindah masuk'];
+            $answerMessage='Syarat '.$labels[$intent['service']];
+        }
+    }
+    $response=asprima_answer($account,$topic,$request,$history,$answerMessage);
+    // Never send the selected record, names, notes, or history to the model.
+    $guide=asprima_answer($account,$topic,null,[],$answerMessage);
+    if ($topic==='requirements') $guide=['answer'=>$response['answer']];
+    $personal=$request && !in_array($topic,['apply','upload','meaning','closed','profile','greeting','unknown','requirements'],true);
+    if ($personal) $guide=['answer'=>'Jelaskan singkat bahwa informasi resmi permohonan ditampilkan di bawah. Jangan menebak status atau catatan petugas.'];
+    $generated=$intent ? asprima_ai_answer(trim($message),$guide,$config) : null;
+    $response=asprima_ai_compose($response,$generated,(bool)$personal);
     asprima_respond(['success'=>true]+$response);
 } catch (DomainException $e) {
     asprima_respond(['success'=>false,'answer'=>$e->getMessage()],403);

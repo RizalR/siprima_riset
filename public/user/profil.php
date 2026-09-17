@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($current) || empty($new) || empty($confirm)) $errors[] = 'Semua field password wajib diisi.';
         if ($new !== $confirm) $errors[] = 'Password baru dan konfirmasi tidak cocok.';
-        if (strlen($new) < 8) $errors[] = 'Password baru minimal 8 karakter.';
+        if (($passwordError = siprima_password_error($new)) !== null) $errors[] = $passwordError;
         if ($current !== '' && $new !== '' && hash_equals($current, $new)) {
             $errors[] = 'Password baru harus berbeda dari password saat ini.';
         }
@@ -189,7 +189,7 @@ if (isset($_SESSION['success_message'])) {
             <input type="hidden" name="action" value="change_password">
             <div class="password-section-header">
               <h3 class="password-section-title">Ganti Password</h3>
-              <p class="helper">Gunakan minimal 8 karakter dan pastikan password baru berbeda dari password saat ini.</p>
+              <p class="helper"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?> Password baru harus berbeda dari password saat ini.</p>
             </div>
 
             <div>

@@ -1,7 +1,7 @@
 <?php
 require_once '../error_handler.php';
 error_log("=== START RIWAYAT OPERATOR ===");
-error_log("Session ID: " . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log("Role: " . ($_SESSION['role'] ?? 'NOT SET'));
 error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
 error_log("Kecamatan tugas IDs: " . print_r($_SESSION['kecamatan_tugas'] ?? [], true));

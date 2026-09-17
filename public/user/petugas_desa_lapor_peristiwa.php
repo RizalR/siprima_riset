@@ -64,7 +64,7 @@ $nama_desa_user = $user_data['nama_desa'] ?? '';
 
 // === DEBUG: Log session dan POST data ===
 error_log("=== DEBUG LAPOR PERISTIWA PETUGAS DESA ===");
-error_log("Session ID: " . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log("User ID: $user_id");
 error_log("Kecamatan: $nama_kecamatan_user (ID: $user_kecamatan_id)");
 error_log("Desa: $nama_desa_user (ID: $user_desa_id)");
@@ -1041,7 +1041,7 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
     });
 });
 </script>
-<script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
+<script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

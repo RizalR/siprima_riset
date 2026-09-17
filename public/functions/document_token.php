@@ -48,6 +48,20 @@ function siprima_document_resolve_path(string $baseDirectory, string $storedPath
     return ['file' => $file, 'root' => $root, 'extension' => $extension];
 }
 
+// Preserve the application's mount path both at the domain root and in subfolders.
+function siprima_document_endpoint(): string
+{
+    $publicRoot = str_replace('\\', '/', (string)realpath(__DIR__ . '/..'));
+    $scriptFile = str_replace('\\', '/', (string)realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')));
+    $scriptName = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ($publicRoot !== '' && str_starts_with($scriptFile, $publicRoot . '/')) {
+        $relativeScript = substr($scriptFile, strlen($publicRoot));
+        if (str_ends_with($scriptName, $relativeScript)) {
+            return substr($scriptName, 0, -strlen($relativeScript)) . '/document.php';
+        }
+    }
+    return '/document.php';
+}
 function siprima_document_token_url(string $baseDirectory, string $relativePath): ?string
 {
     if (session_status() !== PHP_SESSION_ACTIVE) return null;
@@ -68,7 +82,7 @@ function siprima_document_token_url(string $baseDirectory, string $relativePath)
         'expires' => $now + 900,
     ];
     $_SESSION['document_tokens'] = $tokens;
-    return '/document.php?t=' . $token . '&f=document.' . $resolved['extension'];
+    return siprima_document_endpoint() . '?t=' . $token . '&f=document.' . $resolved['extension'];
 }
 
 function siprima_mask_document_json(string $baseDirectory, ?string $json): string

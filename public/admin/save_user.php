@@ -24,7 +24,7 @@ require_once __DIR__ . '/../../app/config/koneksi.php';
 header('Content-Type: application/json');
 
 // Debug logging
-error_log('POST data: ' . json_encode($_POST));
+error_log('User management request: ' . siprima_request_id());
 
 // Cek aksi
 $action = $_POST['action'] ?? '';
@@ -82,17 +82,7 @@ function addUser() {
     $password = $_POST['password'] ?? '';
     
     // Log data
-    error_log('Add User - Data: ' . json_encode([
-        'nama' => $nama,
-        'nik' => $nik,
-        'role' => $role,
-        'id_kua' => $id_kua,
-        'id_puskes' => $id_puskes,
-        'id_rs' => $id_rs,
-        'id_kecamatan' => $id_kecamatan,
-        'id_desa' => $id_desa,
-        'id_petugas' => $id_petugas
-    ]));
+    error_log('User creation request: ' . siprima_request_id());
     
     // Validasi required fields
     if (empty($nama) || empty($nik) || empty($no_hp)) {
@@ -113,8 +103,8 @@ function addUser() {
     }
     
     // Validasi password untuk user baru
-    if (strlen($password) < 6) {
-        echo json_encode(['success' => false, 'message' => 'Password minimal 6 karakter']);
+    if (($passwordError = siprima_password_error($password)) !== null) {
+        echo json_encode(['success' => false, 'message' => $passwordError]);
         return;
     }
     
@@ -361,8 +351,8 @@ function updateUser($user_id) {
     }
     
     // Validasi password (jika diisi)
-    if (!empty($password) && strlen($password) < 6) {
-        echo json_encode(['success' => false, 'message' => 'Password minimal 6 karakter']);
+    if ($password !== '' && ($passwordError = siprima_password_error($password)) !== null) {
+        echo json_encode(['success' => false, 'message' => $passwordError]);
         return;
     }
     
@@ -421,7 +411,7 @@ function updateUser($user_id) {
                 UPDATE tb_users 
                 SET nama = ?, no_hp = ?, email = ?, role = ?, is_active = ?, 
                     alamat = ?, id_kua = ?, id_puskes = ?, id_rs = ?, id_kecamatan = ?,
-                    id_desa = ?, id_petugas = ?, password = ?, updated_at = NOW()
+                    id_desa = ?, id_petugas = ?, password = ?, must_change_password = 0, temporary_password_expires_at = NULL, updated_at = NOW()
                 WHERE id = ?
             ");
             if (!$stmt) {

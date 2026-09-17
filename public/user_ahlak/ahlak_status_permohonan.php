@@ -219,6 +219,7 @@ function displayDocuments($dokumenJson) {
         <div class="user-info">
           <span><?= esc($_SESSION['nama']) ?></span>
           <span class="role-badge">USER AHLAK</span>
+          <?php include __DIR__ . '/../user/notification_widget.php'; ?>
           <button class="logout" id="logoutBtn2">Logout</button>
         </div>
       </header>

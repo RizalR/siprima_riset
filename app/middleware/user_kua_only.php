@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../../public/error_handler.php';
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 
 if (($_SESSION['logged_in'] ?? false) !== true) {
     $_SESSION['login_error'] = 'Silakan login terlebih dahulu';

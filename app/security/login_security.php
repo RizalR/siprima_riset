@@ -9,13 +9,19 @@ const LOGIN_CAPTCHA_IP_AFTER_ATTEMPTS = 10;
 const LOGIN_CAPTCHA_TTL_SECONDS = 300;
 
 function login_client_ip() {
-    $trustProxy = filter_var(getenv('LOGIN_TRUST_PROXY_HEADERS') ?: 'false', FILTER_VALIDATE_BOOLEAN);
+    $trustedProxies = array_filter(array_map('trim', explode(',', getenv('LOGIN_TRUSTED_PROXIES') ?: '')));
+    $trustProxy = in_array($_SERVER['REMOTE_ADDR'] ?? '', $trustedProxies, true);
     $forwarded = $trustProxy ? ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '') : '';
     if (is_string($forwarded) && $forwarded !== '') {
         $parts = explode(',', $forwarded);
         $candidate = trim($parts[0]);
         if (filter_var($candidate, FILTER_VALIDATE_IP)) {
-            return $candidate;
+            // Walk from the trusted edge; the leftmost value can be client supplied.
+            for ($i = count($parts) - 1; $i >= 0; $i--) {
+                $hop = trim($parts[$i]);
+                if (!filter_var($hop, FILTER_VALIDATE_IP)) break;
+                if (!in_array($hop, $trustedProxies, true)) return $hop;
+            }
         }
     }
 
@@ -28,7 +34,7 @@ function login_client_ip() {
 }
 
 function login_throttle_storage_dir() {
-    return __DIR__ . '/../cache/login_throttle';
+    return getenv('LOGIN_THROTTLE_DIR') ?: dirname(__DIR__, 3) . '/private_security/login_throttle';
 }
 
 function login_throttle_identifier($identifier = null) {
@@ -38,7 +44,7 @@ function login_throttle_identifier($identifier = null) {
 
 function login_throttle_file_path($identifier = null, $scope = 'account') {
     $ip = login_client_ip();
-    $key = $scope === 'ip' ? $ip : $ip . '|' . login_throttle_identifier($identifier);
+    $key = $scope === 'global' ? 'all' : ($scope === 'ip' ? $ip : login_throttle_identifier($identifier));
     return login_throttle_storage_dir() . '/' . $scope . '_' . hash('sha256', $key) . '.json';
 }
 
@@ -49,7 +55,7 @@ function login_throttle_empty_state() {
 function login_throttle_read_state($identifier = null, $scope = 'account') {
     $dir = login_throttle_storage_dir();
     if (!is_dir($dir)) {
-        mkdir($dir, 0755, true);
+        mkdir($dir, 0700, true);
     }
 
     $filePath = login_throttle_file_path($identifier, $scope);
@@ -57,7 +63,10 @@ function login_throttle_read_state($identifier = null, $scope = 'account') {
         return login_throttle_empty_state();
     }
 
-    $raw = file_get_contents($filePath);
+    $handle = fopen($filePath, 'rb');
+    if (!$handle || !flock($handle, LOCK_SH)) throw new RuntimeException('Login throttle unavailable.');
+    $raw = stream_get_contents($handle);
+    flock($handle, LOCK_UN); fclose($handle);
     if (!is_string($raw) || $raw === '') {
         return login_throttle_empty_state();
     }
@@ -74,11 +83,6 @@ function login_throttle_read_state($identifier = null, $scope = 'account') {
     ];
 }
 
-function login_throttle_write_state(array $state, $identifier = null, $scope = 'account') {
-    $filePath = login_throttle_file_path($identifier, $scope);
-    file_put_contents($filePath, json_encode($state), LOCK_EX);
-}
-
 function login_throttle_bucket_status($identifier, $scope) {
     $now = time();
     $state = login_throttle_read_state($identifier, $scope);
@@ -89,7 +93,7 @@ function login_throttle_bucket_status($identifier, $scope) {
         if ($state['lock_until'] <= $now) {
             $state['lock_until'] = 0;
         }
-        login_throttle_write_state($state, $identifier, $scope);
+        // Expiry is computed without a write; the locked increment persists the next window.
     }
 
     $remainingLockSeconds = max(0, $state['lock_until'] - $now);
@@ -100,7 +104,8 @@ function login_throttle_bucket_status($identifier, $scope) {
 function login_throttle_status($identifier = null) {
     $account = login_throttle_bucket_status($identifier, 'account');
     $ip = login_throttle_bucket_status($identifier, 'ip');
-    $remaining = max($account['remaining_lock_seconds'], $ip['remaining_lock_seconds']);
+    $global = login_throttle_bucket_status(null, 'global');
+    $remaining = max($account['remaining_lock_seconds'], $ip['remaining_lock_seconds'], $global['remaining_lock_seconds']);
     return [
         'attempts'=>$account['attempts'],
         'is_locked'=>$remaining > 0,
@@ -112,9 +117,9 @@ function login_throttle_status($identifier = null) {
 
 function login_throttle_increment_bucket($identifier, $scope, $maxAttempts) {
     $dir = login_throttle_storage_dir();
-    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    if (!is_dir($dir)) mkdir($dir, 0700, true);
     $handle = fopen(login_throttle_file_path($identifier, $scope), 'c+');
-    if (!$handle || !flock($handle, LOCK_EX)) return;
+    if (!$handle || !flock($handle, LOCK_EX)) throw new RuntimeException('Login throttle unavailable.');
     $raw = stream_get_contents($handle);
     $decoded = json_decode($raw ?: '', true);
     $state = is_array($decoded) ? [
@@ -131,7 +136,11 @@ function login_throttle_increment_bucket($identifier, $scope, $maxAttempts) {
 
     $state['attempts']++;
     if ($state['attempts'] >= $maxAttempts) {
-        $state['lock_until'] = $now + LOGIN_THROTTLE_LOCK_SECONDS;
+        $delay = $scope === 'account' ? min(LOGIN_THROTTLE_LOCK_SECONDS, 5 * (2 ** min(6, $state['attempts'] - $maxAttempts))) : LOGIN_THROTTLE_LOCK_SECONDS;
+        $state['lock_until'] = $now + $delay;
+        if ($state['attempts'] === $maxAttempts) {
+            error_log('SECURITY login_throttled scope=' . $scope . ' key=' . substr(basename(login_throttle_file_path($identifier, $scope)), 0, 32));
+        }
     }
     rewind($handle); ftruncate($handle, 0);
     fwrite($handle, json_encode($state)); fflush($handle);
@@ -139,16 +148,40 @@ function login_throttle_increment_bucket($identifier, $scope, $maxAttempts) {
 }
 
 function login_throttle_register_failure($identifier = null) {
+    if (!empty($GLOBALS['login_attempt_reserved'])) return login_throttle_status($identifier);
     login_throttle_increment_bucket($identifier, 'account', LOGIN_THROTTLE_MAX_ATTEMPTS);
     login_throttle_increment_bucket($identifier, 'ip', LOGIN_THROTTLE_IP_MAX_ATTEMPTS);
+    login_throttle_increment_bucket(null, 'global', 1000);
     return login_throttle_status($identifier);
 }
 
+// Reserve an attempt before password verification, under one lock across buckets.
+// Blocked requests do not extend the lock; a new cookie or source IP cannot reset an account.
+function login_throttle_begin_attempt($identifier = null): array {
+    $dir = login_throttle_storage_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) throw new RuntimeException('Login throttle unavailable.');
+    $handle = fopen($dir . '/attempt.lock', 'c+');
+    if (!$handle || !flock($handle, LOCK_EX)) throw new RuntimeException('Login throttle unavailable.');
+    try {
+        $status = login_throttle_status($identifier);
+        if (!$status['is_locked']) {
+            login_throttle_increment_bucket($identifier, 'account', LOGIN_THROTTLE_MAX_ATTEMPTS);
+            login_throttle_increment_bucket($identifier, 'ip', LOGIN_THROTTLE_IP_MAX_ATTEMPTS);
+            login_throttle_increment_bucket(null, 'global', 1000);
+            $GLOBALS['login_attempt_reserved'] = true;
+        }
+        return $status;
+    } finally { flock($handle, LOCK_UN); fclose($handle); }
+}
+
 function login_throttle_register_success($identifier = null) {
+    $handle = fopen(login_throttle_storage_dir() . '/attempt.lock', 'c+');
+    if (!$handle || !flock($handle, LOCK_EX)) throw new RuntimeException('Login throttle unavailable.');
     $filePath = login_throttle_file_path($identifier, 'account');
     if (file_exists($filePath)) {
         unlink($filePath);
     }
+    flock($handle, LOCK_UN); fclose($handle);
 
     if (session_status() === PHP_SESSION_NONE) {
         session_start();

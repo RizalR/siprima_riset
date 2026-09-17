@@ -26,7 +26,7 @@
     }
     async function api(payload) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25000);
+      const timer = setTimeout(() => controller.abort(), 55000);
       try {
         const response = await fetch(widget.dataset.endpoint, {method: 'POST', credentials: 'same-origin', signal: controller.signal,
           headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': widget.dataset.csrfToken}, body: JSON.stringify(payload)});
@@ -106,6 +106,7 @@
         const data = await api({action:'answer', message:question, request_key:selection ? selection.key : ''});
         loading.remove(); const item = append(data.answer || 'Jawaban belum tersedia.');
         if (data.source) { const source = document.createElement('small'); source.className='sip-ai-source';source.textContent='Sumber: '+data.source;item.appendChild(source); }
+        if (data.notice) { const note=document.createElement('small'); note.className='sip-ai-source'; note.textContent=data.notice; item.appendChild(note); }
         addLinks(item, data.links);
         if (data.request) { selection = data.request; contextLabel.textContent = selection.label + (selection.title ? ' · ' + selection.title : ''); }
         if (Array.isArray(data.suggestions)) setSuggestions(data.suggestions);

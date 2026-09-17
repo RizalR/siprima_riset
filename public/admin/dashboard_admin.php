@@ -14,7 +14,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 error_log('Session status after: ' . session_status());
-error_log('Session ID: ' . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log('Session id_user: ' . ($_SESSION['id_user'] ?? 'NOT SET'));
 error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 
@@ -174,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $no_hp = $_POST['no_hp'] ?? '';
         
         // Debug: Tampilkan data yang diterima
-        error_log("Data yang diterima: nama=$nama, nik=$nik, email=$email, role=$role");
+        error_log('User creation request: ' . siprima_request_id());
         
         // Validasi
         $errors = [];
@@ -192,8 +192,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Format email tidak valid';
         }
         
-        if (!empty($password) && strlen($password) < 6) {
-            $errors[] = 'Password minimal 6 karakter';
+        if (!empty($password) && ($passwordError = siprima_password_error($password)) !== null) {
+            $errors[] = $passwordError;
         }
         
         if (empty($errors)) {
@@ -623,7 +623,8 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
             <div class="form-row">
                 <div class="form-group">
                     <label for="password" class="form-label">Password <span>*</span></label>
-                    <input type="password" class="form-control" id="password" name="password" required minlength="6">
+                    <input type="password" class="form-control" id="password" name="password" required minlength="8" maxlength="72" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9\s]).{8,}">
+                    <small><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></small>
                     <small class="form-text">Minimal 6 karakter</small>
                     <small id="password-error" class="form-text error" style="display: none;"></small>
                 </div>
@@ -823,8 +824,8 @@ document.getElementById('password').addEventListener('input', function() {
     const password = this.value;
     const errorEl = document.getElementById('password-error');
     
-    if (password.length > 0 && password.length < 6) {
-        errorEl.textContent = 'Password minimal 6 karakter';
+    if (password.length > 0 && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password))) {
+        errorEl.textContent = 'Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol';
         errorEl.style.display = 'block';
     } else {
         errorEl.style.display = 'none';
@@ -866,8 +867,8 @@ function validateAddUser(event) {
     }
     
     // Validate password
-    if (password.value.length < 6) {
-        document.getElementById('password-error').textContent = 'Password minimal 6 karakter';
+    if (password.value.length < 8 || !/[A-Z]/.test(password.value) || !/[a-z]/.test(password.value) || !/[0-9]/.test(password.value) || !/[^a-zA-Z0-9\s]/.test(password.value)) {
+        document.getElementById('password-error').textContent = 'Minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol';
         document.getElementById('password-error').style.display = 'block';
         if (isValid) password.focus();
         isValid = false;
@@ -1020,4 +1021,3 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </body>
 </html>
-

@@ -1142,6 +1142,6 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
     });
 });
 </script>
-<script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
+<script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

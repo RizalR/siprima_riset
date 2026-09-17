@@ -5,7 +5,7 @@
  */
 
 // Configuration
-define('ERROR_LOG_DIR', dirname(__DIR__) . '/logs');
+define('ERROR_LOG_DIR', getenv('SIPRIMA_LOG_DIR') ?: dirname(__DIR__, 2) . '/private_logs');
 define('ERROR_LOG_FILE', ERROR_LOG_DIR . '/application.log');
 define('ERROR_LOG_MAX_SIZE', 10 * 1024 * 1024); // 10 MB
 define('ERROR_LOG_MAX_FILES', 10); // Keep 10 rotated files
@@ -30,6 +30,13 @@ ini_set('error_log', ERROR_LOG_FILE);
 
 // Ensure session cookie/secret hardening is active even when auto_prepend_file is not applied.
 require_once __DIR__ . '/../app/config/session_cache.php';
+require_once __DIR__ . '/../app/security/password_policy.php';
+require_once __DIR__ . '/../app/security/auth_security.php';
+
+function siprima_request_id(): string {
+    static $id;
+    return $id ??= bin2hex(random_bytes(12));
+}
 
 // Upload protection helpers
 function upload_security_flatten_files(array $files) {
@@ -224,7 +231,7 @@ function upload_security_validate_pdf_only_file(array $file, &$message = null) {
 function upload_security_reject($message) {
     error_log(sprintf(
         'UPLOAD_REJECT uri=%s method=%s reason=%s',
-        $_SERVER['REQUEST_URI'] ?? '-',
+        parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '-',
         $_SERVER['REQUEST_METHOD'] ?? '-',
         $message
     ));
@@ -310,27 +317,8 @@ function csrf_validate() {
 }
 
 function csrf_should_skip_validation() {
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
-    if ($method !== 'POST') {
-        return false;
-    }
-
-    $requestUri = $_SERVER['REQUEST_URI'] ?? '';
-    $path = parse_url($requestUri, PHP_URL_PATH);
-    if (!is_string($path) || $path === '') {
-        return false;
-    }
-
-    $skipEndpoints = [
-        // Login endpoint is handled separately in proses_login.php.
-        'proses_login.php',
-        // Petugas desa KK form keeps its own submit safeguards.
-        'petugas_desa_kk.php',
-        // Edit KK petugas desa has its own submit safeguards.
-        'petugas_desa_edit_kk.php',
-    ];
-
-    return in_array(basename($path), $skipEndpoints, true);
+    // All browser POST endpoints, including login and KK, require a session token.
+    return false;
 }
 
 function csrf_ini_size_to_bytes($size) {
@@ -372,14 +360,14 @@ function csrf_reject() {
     $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     $sessionToken = $_SESSION['csrf_token'] ?? '';
     error_log(sprintf(
-        'CSRF_REJECT uri=%s method=%s sid=%s post_token=%s header_token=%s session_token=%s referer=%s',
-        $_SERVER['REQUEST_URI'] ?? '-',
+        'CSRF_REJECT path=%s method=%s request_id=%s post_token=%s header_token=%s session_token=%s origin_present=%s',
+        parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '-',
         $_SERVER['REQUEST_METHOD'] ?? '-',
-        session_id(),
+        siprima_request_id(),
         (is_string($postToken) && $postToken !== '') ? 'present' : 'missing',
         (is_string($headerToken) && $headerToken !== '') ? 'present' : 'missing',
         (is_string($sessionToken) && $sessionToken !== '') ? 'present' : 'missing',
-        $_SERVER['HTTP_REFERER'] ?? '-'
+        isset($_SERVER['HTTP_REFERER']) ? 'yes' : 'no'
     ));
 
     http_response_code(403);
@@ -408,7 +396,7 @@ function csrf_reject_body_too_large() {
 
     error_log(sprintf(
         'POST_TOO_LARGE uri=%s method=%s content_length=%s post_max_size=%s',
-        $_SERVER['REQUEST_URI'] ?? '-',
+        parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '-',
         $_SERVER['REQUEST_METHOD'] ?? '-',
         $_SERVER['CONTENT_LENGTH'] ?? '-',
         (string)ini_get('post_max_size')
@@ -593,14 +581,14 @@ function logWithRotation($message, $type = 'ERROR') {
     // Prepare log message
     $timestamp = date('Y-m-d H:i:s');
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    $uri = $_SERVER['REQUEST_URI'] ?? '/';
+    $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     $logMessage = sprintf(
         "[%s] [%s] [IP: %s] [URI: %s] %s\n",
         $timestamp,
         $type,
         $ip,
         $uri,
-        trim($message)
+        preg_replace(['/\b\d{10,16}\b/', '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i'], ['[REDACTED_NUMBER]', '[REDACTED_EMAIL]'], trim($message))
     );
     
     // Write to log file with file locking
@@ -810,11 +798,11 @@ function customErrorHandler($errno, $errstr, $errfile, $errline) {
 function customExceptionHandler($exception) {
     // Prepare exception message
     $message = sprintf(
-        "EXCEPTION: %s in %s on line %d\nStack Trace:\n%s",
-        $exception->getMessage(),
+        "EXCEPTION: %s in %s on line %d request_id=%s",
+        get_class($exception),
         $exception->getFile(),
         $exception->getLine(),
-        $exception->getTraceAsString()
+        siprima_request_id()
     );
     
     // Log with rotation

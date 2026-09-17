@@ -1262,30 +1262,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     // File upload preview
-    const fileInputs = document.querySelectorAll('input[type="file"]');
-    fileInputs.forEach(input => {
-        input.addEventListener('change', function() {
-            const previewDiv = this.closest('.file-upload').querySelector('.file-preview');
-            if (this.files.length > 0) {
-                const file = this.files[0];
-                const fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
-                
-                // Validasi ukuran file
-                if (file.size > 1 * 1024 * 1024) {
-                    alert(`File ${file.name} terlalu besar. Maksimal 1MB.`);
-                    this.value = '';
-                    previewDiv.innerHTML = '<span class="file-name">File terlalu besar</span>';
-                    return;
-                }
-                
-                previewDiv.innerHTML = `
-                    <span class="file-name">${file.name} (${fileSizeMB} MB)</span>
-                `;
-            } else {
-                previewDiv.innerHTML = '<span class="file-name">Belum ada file dipilih</span>';
-            }
-        });
-    });
+    document.querySelectorAll('input[type="file"]').forEach(bindFilePreview);
     
     // Set kecamatan dropdown value dan load desa jika sudah ada nilai
     <?php if (!empty($permohonan['id_kecamatan'])): ?>
@@ -1325,6 +1302,31 @@ function removeAnggota(button) {
 
 // ============ DOKUMEN OPSIONAL FUNCTIONS ============
 let fileCounter = { opsional: 1 };
+
+// Tampilkan nama file terpilih; dipakai juga oleh input opsional yang ditambah dinamis.
+function bindFilePreview(input) {
+    input.addEventListener('change', function() {
+        const previewDiv = this.closest('.file-upload').querySelector('.file-preview');
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'file-name';
+        if (this.files.length > 0) {
+            const file = this.files[0];
+            const fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
+
+            // Validasi ukuran file
+            if (file.size > 1 * 1024 * 1024) {
+                alert(`File ${file.name} terlalu besar. Maksimal 1MB.`);
+                this.value = '';
+                nameSpan.textContent = 'File terlalu besar';
+            } else {
+                nameSpan.textContent = `${file.name} (${fileSizeMB} MB)`;
+            }
+        } else {
+            nameSpan.textContent = 'Belum ada file dipilih';
+        }
+        previewDiv.replaceChildren(nameSpan);
+    });
+}
 const MAX_FILE_SIZE = 1 * 1024 * 1024;
 
   // Stabilkan file upload lintas device/browser (terutama mobile/cloud picker)
@@ -1393,6 +1395,7 @@ function addOptionalFileInput() {
         </button>
     `;
     container.appendChild(newFileGroup);
+    bindFilePreview(newFileGroup.querySelector('input[type="file"]'));
 }
 
 function removeOptionalFileInput(fileId) {

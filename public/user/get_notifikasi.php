@@ -21,23 +21,29 @@ if (empty($_SESSION['id_user'])) {
 
 $user_id = (int)$_SESSION['id_user'];
 
+// CSRF untuk POST divalidasi otomatis oleh error_handler.php.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
-    if ($action !== 'mark_all_read') {
+    if ($action === 'mark_seen') {
+        $success = tandaiNotifikasiDilihat($koneksi, $user_id, (int)($_POST['max_id'] ?? 0));
+    } elseif ($action === 'mark_read') {
+        $success = tandaiNotifikasiDibaca($koneksi, $user_id, (int)($_POST['id'] ?? 0));
+    } else {
         http_response_code(422);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Aksi tidak valid.']);
         exit;
     }
 
-    $success = tandaiSemuaNotifikasiDibaca($koneksi, $user_id);
     header('Content-Type: application/json');
-    echo json_encode(['success' => $success]);
+    echo json_encode(['success' => $success, 'unread_count' => jumlahNotifikasiBelumDilihat($koneksi, $user_id)]);
     exit;
 }
 
-$notifikasi = daftarNotifikasi($koneksi, $user_id, 10);
-foreach ($notifikasi as &$row) {
+$scope = (string)($_GET['scope'] ?? 'user');
+if (!in_array($scope, ['user', 'user_kua', 'user_rs', 'user_ahlak'], true)) $scope = 'user';
+$halaman = daftarNotifikasi($koneksi, $user_id, 10, (int)($_GET['before_id'] ?? 0), (string)($_SESSION['role'] ?? ''), $scope);
+foreach ($halaman['items'] as &$row) {
     $row['waktu_relatif'] = formatWaktuRelatif($row['created_at']);
 }
 unset($row);
@@ -46,8 +52,9 @@ header('Content-Type: application/json');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 echo json_encode([
     'success' => true,
-    'unread_count' => jumlahNotifikasiBelumDibaca($koneksi, $user_id),
-    'items' => $notifikasi,
+    'unread_count' => jumlahNotifikasiBelumDilihat($koneksi, $user_id),
+    'items' => $halaman['items'],
+    'has_more' => $halaman['has_more'],
 ]);
 exit;
 

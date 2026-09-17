@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 include '../../app/middleware/user_rs_only.php';
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
 $has_resubmitted_at = false;
@@ -456,6 +457,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         
         if ($update_query->execute()) {
+            if ($update_query->affected_rows > 0) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_akta_kelahiran_rs', (int)$id, 'Pengajuan Diperbaiki', 'Permohonan telah diperbaiki dan diajukan kembali.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator RS gagal: ' . $e->getMessage());
+                }
+            }
             $_SESSION['success_message'] = "Permohonan berhasil diperbarui dan diajukan ulang!";
             header('Location: rs_status_permohonan.php');
             exit;
@@ -541,6 +549,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge"><?= strtoupper($_SESSION['role']) ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <a href="../logout_pasutri_ahlak.php" class="logout-btn">Logout</a>
             </div>
         </header>

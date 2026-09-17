@@ -5,7 +5,7 @@ require_once '../error_handler.php';
 include '../../app/middleware/operator_only_kua.php';
 
 error_log("=== START KUA PROSES PENGAJUAN (OPERATOR) ===");
-error_log("Session ID: " . session_id());
+error_log('Request: ' . siprima_request_id());
 error_log("Role: " . $_SESSION['role']);
 error_log("User ID: " . $_SESSION['id_user']);
 error_log("KUA IDs: " . (isset($_SESSION['kua_tugas']) ? implode(', ', $_SESSION['kua_tugas']) : 'NOT SET'));
@@ -471,6 +471,7 @@ if (!empty($assigned_kua_ids)) {
             <div class="user-info">
                 <span><?= esc($_SESSION['nama']) ?></span>
                 <span class="role-badge">OPERATOR PASUTRI</span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>
@@ -699,7 +700,7 @@ if (!empty($assigned_kua_ids)) {
                     
                     <!-- Form Update Status -->
                     <div class="status-form-container">
-                        <?php include __DIR__ . '/../user/service_tracking_form.php'; ?>
+                        <?php $serviceTrackingTable = 'tb_kartukeluarga_kua'; include __DIR__ . '/../user/service_tracking_form.php'; ?>
                         <h3>Ubah Status Pengajuan</h3>
                         <form method="POST" class="status-form">
                             <input type="hidden" name="csrf_token" value="<?= esc($csrf_token_value) ?>">
@@ -845,7 +846,7 @@ if (!empty($assigned_kua_ids)) {
                                             <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, 'tb_kartukeluarga_kua', (int)$row['id'])) ?></small>
                                         </td>
                                         <td>
-                                            <a href="?detail_id=<?= $row['id'] ?>&page=<?= $current_page ?>&status=<?= urlencode($_GET['status'] ?? '') ?>&search_nama=<?= urlencode($_GET['search_nama'] ?? '') ?>" class="btn-detail">Detail</a>
+                                            <a href="?detail_id=<?= $row['id'] ?>&table=tb_kartukeluarga_kua&page=<?= $current_page ?>&status=<?= urlencode($_GET['status'] ?? '') ?>&search_nama=<?= urlencode($_GET['search_nama'] ?? '') ?>" class="btn-detail">Detail</a>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1058,41 +1059,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-// Preview Dokumen Function
-function previewDokumen(url, ext) {
-    const content = document.getElementById('previewContent');
-    content.innerHTML = '<p style="text-align:center; color:#666; padding:50px;">Memuat preview dokumen...</p>';
-
-    let previewHTML = '';
-
-    if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
-        // Gambar
-        previewHTML = `<img src="${url}" alt="Preview" style="max-width:100%; height:auto; display:block; margin:auto; box-shadow:0 4px 10px rgba(0,0,0,0.1);">`;
-    } else if (ext === 'pdf') {
-        // Gunakan Google Docs Viewer
-        const fullUrl = encodeURIComponent(location.origin + '/' + url.replace(/^\.\.\//, ''));
-        const googleViewer = `https://docs.google.com/viewer?url=${fullUrl}&embedded=true`;
-        
-        previewHTML = `<iframe src="${googleViewer}" style="width:100%; height:500px; border:none;" frameborder="0"></iframe>`;
-    } else {
-        // File lain: buka tab baru
-        window.open(url, '_blank');
-        return;
-    }
-
-    content.innerHTML = previewHTML;
-    document.getElementById('previewModal').classList.add('show');
-}
-
-// Toggle Alasan Function
-function toggleAlasan(select) {
-    const textarea = select.parentElement.querySelector('textarea[name="alasan"]');
-    if (textarea) {
-        const wajibAlasan = select.value === 'ditolak';
-        textarea.style.display = 'block';
-        textarea.required = wajibAlasan;
-    }
-}
+// previewDokumen: operator_document_preview.js; toggleAlasan: service-tracking.js
 
 // Auto-hide toast notifications
 document.addEventListener('DOMContentLoaded', function() {
@@ -1102,12 +1069,6 @@ document.addEventListener('DOMContentLoaded', function() {
             toast.remove();
         }, 5000);
     });
-    
-    // Set textarea display berdasarkan status saat ini
-    const statusSelect = document.querySelector('select[name="status"]');
-    if (statusSelect) {
-        toggleAlasan(statusSelect);
-    }
 });
 
 // Tutup modal saat klik luar
@@ -1156,6 +1117,6 @@ function refreshOperatorOtomatis() {
 // Untuk Operator, refresh setiap 1 menit (60000 ms) agar pelayanan lebih sigap
 setInterval(refreshOperatorOtomatis, 60000);
 </script>
-<script src="../assets/js/operator_document_preview.js?v=20260824-5"></script>
+<script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

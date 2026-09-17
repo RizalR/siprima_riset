@@ -8,7 +8,7 @@ $requestedDeliveryScope=$emailDeliveryScope??'general';
 $deliveryScope=in_array($requestedDeliveryScope,['general','kua','ahlak','rs'],true)?$requestedDeliveryScope:'general';
 $scopeConfigs=[
   'general'=>['logo'=>'Operator Dukcapil','css'=>'/user/css/dokumen_email_belum_masuk.css?v=20260824-4','dashboard'=>'dashboard_operator.php','process'=>'/user/proses_pengajuan.php','history'=>'riwayat_operator.php'],
-  'kua'=>['logo'=>'Operator KUA','css'=>'css/kua_proses_pengajuan.css?v=20260821-2','dashboard'=>'kua_dashboard_operator.php','process'=>'kua_proses_pengajuan.php','history'=>'kua_riwayat_operator.php'],
+  'kua'=>['logo'=>'Operator PASUTRI','css'=>'css/kua_proses_pengajuan.css?v=20260821-2','dashboard'=>'kua_dashboard_operator.php','process'=>'kua_proses_pengajuan.php','history'=>'kua_riwayat_operator.php'],
   'ahlak'=>['logo'=>'Operator AHLAK','css'=>'css/ahlak_dokumen_belum_diterima.css?v=20260822-1','dashboard'=>'ahlak_dashboard_operator.php','process'=>'ahlak_proses_pengajuan.php','history'=>'ahlak_riwayat_operator.php'],
   'rs'=>['logo'=>'Operator ST SEHATI','css'=>'css/rs_proses_pengajuan.css?v=20260821-2','dashboard'=>'rs_dashboard_operator.php','process'=>'rs_proses_pengajuan.php','history'=>'rs_riwayat_operator.php']
 ];
@@ -32,7 +32,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && $action==='recheck_email'){
     if(!$update->execute() || $update->affected_rows!==1){$error='Masa cek email gagal dimulai. Muat ulang halaman dan coba kembali.';}
     else{
       $context=notifikasiPermohonanContext($koneksi,(string)$confirmation['source_table'],(int)$confirmation['permohonan_id']);
-      $target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],$context['jenis']??'');
+      $target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],$context['jenis']??'',(string)$confirmation['source_table']);
       buatNotifikasi($koneksi,(int)$confirmation['id_user_pemohon'],'Periksa Kembali Email','Dokumen sedang menunggu TTE atau telah dikirim ulang. Silakan periksa kembali email setelah 30 menit.','info',$target,$confirmation['source_table'],(int)$confirmation['permohonan_id']);
       $success='Masa cek email 30 menit berhasil dimulai untuk pemohon.';
     }
@@ -48,7 +48,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && $action==='follow_up_new_application')
     else{
       $update=$koneksi->prepare("UPDATE tb_konfirmasi_dokumen_email SET status_konfirmasi='perlu_pengajuan_baru',catatan_operator=?,operator_id=?,tindak_lanjut_operator_id=?,tindak_lanjut_at=NOW(),updated_at=NOW() WHERE id=? AND status_konfirmasi='belum_masuk'");$update->bind_param('siii',$operatorNote,$operatorId,$operatorId,$confirmationId);
       if(!$update->execute() || $update->affected_rows!==1){$error='Tindak lanjut gagal disimpan. Muat ulang halaman dan coba kembali.';}
-      else{$context=notifikasiPermohonanContext($koneksi,(string)$confirmation['source_table'],(int)$confirmation['permohonan_id']);$target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],$context['jenis']??'');$message='Jenis: '.$confirmation['jenis_layanan'].' | Pemohon: '.$confirmation['nama_pemohon'].' | Subjek: '.$confirmation['nama_subjek'].'. Dokumen belum tersedia dan perlu diajukan kembali. Catatan operator: '.$operatorNote;$notified=buatNotifikasi($koneksi,(int)$confirmation['id_user_pemohon'],'Perlu Pengajuan Baru',$message,'warning',$target,$confirmation['source_table'],(int)$confirmation['permohonan_id']);$success='Tindak lanjut berhasil disimpan.'.($notified?' Pemohon telah diberi notifikasi.':' Namun notifikasi gagal dibuat.');}
+      else{$context=notifikasiPermohonanContext($koneksi,(string)$confirmation['source_table'],(int)$confirmation['permohonan_id']);$target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],$context['jenis']??'',(string)$confirmation['source_table']);$message='Jenis: '.$confirmation['jenis_layanan'].' | Pemohon: '.$confirmation['nama_pemohon'].' | Subjek: '.$confirmation['nama_subjek'].'. Dokumen belum tersedia dan perlu diajukan kembali. Catatan operator: '.$operatorNote;$notified=buatNotifikasi($koneksi,(int)$confirmation['id_user_pemohon'],'Perlu Pengajuan Baru',$message,'warning',$target,$confirmation['source_table'],(int)$confirmation['permohonan_id']);$success='Tindak lanjut berhasil disimpan.'.($notified?' Pemohon telah diberi notifikasi.':' Namun notifikasi gagal dibuat.');}
       $update->close();
     }
   }
@@ -145,7 +145,7 @@ if($_SERVER['REQUEST_METHOD']==='POST' && $action==='upload_fallback'){
             }
             if(!$update->execute()||$update->affected_rows<1)throw new RuntimeException('Status laporan gagal diperbarui.');$update->close();
             $koneksi->commit();$uploadTransactionStarted=false;
-            $target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],notifikasiPermohonanContext($koneksi,$confirmation['source_table'],(int)$confirmation['permohonan_id'])['jenis']??'');
+            $target=notifikasiTargetDetailPemohon($koneksi,(int)$confirmation['id_user_pemohon'],(int)$confirmation['permohonan_id'],notifikasiPermohonanContext($koneksi,$confirmation['source_table'],(int)$confirmation['permohonan_id'])['jenis']??'',(string)$confirmation['source_table']);
             $notificationTitle=$requiresNewApplication?'Dokumen Sebagian Tersedia':'Dokumen Hasil Tersedia';
             $notificationMessage='Jenis: '.$confirmation['jenis_layanan'].' | Pemohon: '.$confirmation['nama_pemohon'].' | Subjek: '.$confirmation['nama_subjek'].'. '.($requiresNewApplication?'Operator telah menyediakan sebagian dokumen. Dokumen lainnya perlu diajukan kembali. Catatan operator: '.$operatorNote:'Operator telah menyediakan dokumen untuk diunduh.');
             buatNotifikasi($koneksi,(int)$confirmation['id_user_pemohon'],$notificationTitle,$notificationMessage,$requiresNewApplication?'warning':'success',$target,$confirmation['source_table'],(int)$confirmation['permohonan_id']);

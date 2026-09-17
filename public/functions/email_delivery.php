@@ -132,11 +132,6 @@ function email_delivery_new_application_url(string $sourceTable, string $role = 
     return $role === 'petugas_desa' ? 'petugas_desa_ajukan_permohonan.php' : 'ajukan_permohonan.php';
 }
 
-function email_delivery_operator_can_access(mysqli $db, int $operatorId, int $kecamatanId): bool {
-    $stmt=$db->prepare("SELECT 1 FROM tb_operator_kecamatan WHERE operator_id=? AND kecamatan_id=? LIMIT 1");
-    if(!$stmt)return false; $stmt->bind_param('ii',$operatorId,$kecamatanId); $stmt->execute(); $ok=$stmt->get_result()->num_rows>0; $stmt->close(); return $ok;
-}
-
 function email_delivery_operator_can_access_record(mysqli $db, int $operatorId, array $record, string $scope = 'general'): bool {
     $table=(string)($record['source_table']??'');
     $context=email_delivery_context($db,$table,(int)($record['permohonan_id']??0));

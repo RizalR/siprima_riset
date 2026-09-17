@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 require_once '../error_handler.php';
-session_start();
+require_once __DIR__ . '/../../app/config/koneksi.php';
+if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 
 $token = (string)($_GET['t'] ?? '');
 $entry = $_SESSION['ahlak_document_tokens'][$token] ?? null;

@@ -118,6 +118,7 @@ if ($role === 'operator') {
             <div class="user-info">
                 <span><?= htmlspecialchars($_SESSION['nama'] ?? 'Pengguna', ENT_QUOTES, 'UTF-8') ?></span>
                 <span class="role-badge"><?= htmlspecialchars(strtoupper($role), ENT_QUOTES, 'UTF-8') ?></span>
+                <?php include __DIR__ . '/../user/notification_widget.php'; ?>
                 <button class="logout-btn" id="logoutBtn2">Logout</button>
             </div>
         </header>

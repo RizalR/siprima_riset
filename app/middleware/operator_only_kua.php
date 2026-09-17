@@ -1,7 +1,8 @@
 <?php
 require_once '../../public/error_handler.php';
 // operator_ahlak_only.php - Middleware untuk validasi akses operator AHLak (P
-session_start();
+require_once __DIR__ . '/../config/koneksi.php';
+siprima_auth_guard($koneksi);
 
 // Debug start
 error_log("=== KUA OPERATOR ONLY CHECK ===");

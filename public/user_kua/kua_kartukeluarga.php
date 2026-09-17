@@ -3,6 +3,7 @@ require_once '../error_handler.php';
 // File: kua_kartukeluarga.php
 include '../../app/middleware/user_kua_only.php'; // Validasi user KUA
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -355,6 +356,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             
             if ($stmt->execute()) {
+                try {
+                    buatNotifikasiOperatorUnit($koneksi, 'tb_kartukeluarga_kua', (int)$stmt->insert_id, 'Pengajuan Baru', 'Permohonan baru menunggu pemeriksaan.');
+                } catch (Throwable $e) {
+                    error_log('Notifikasi operator KUA gagal: ' . $e->getMessage());
+                }
                 $_SESSION['success_message'] = 'Permohonan Kartu Keluarga berhasil diajukan di KUA ' . $kua_data['nama_kua'] . '.';
                 header('Location: kua_ajukan_permohonan.php');
                 exit;
@@ -453,6 +459,7 @@ function esc($string) {
       <div class="user-info">
         <span><?= esc($_SESSION['nama']) ?></span>
         <span class="role-badge">USER KUA</span>
+        <?php include __DIR__ . '/../user/notification_widget.php'; ?>
         <button class="logout" id="logoutBtn2">Logout</button>
       </div>
     </header>

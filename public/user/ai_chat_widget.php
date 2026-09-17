@@ -5,7 +5,7 @@ if (!empty($GLOBALS['siprima_asprima_rendered'])) return;
 $GLOBALS['siprima_asprima_rendered']=true;
 $sipAiCsrfToken = function_exists('csrf_token') ? csrf_token() : '';
 ?>
-<link rel="stylesheet" href="../user/css/ai_chat_widget.css?v=20260908-3">
+<link rel="stylesheet" href="../user/css/ai_chat_widget.css?v=20260913-2">
 <div class="sip-ai-widget" data-endpoint="../user/ai_chat_faq.php" data-csrf-token="<?= htmlspecialchars($sipAiCsrfToken, ENT_QUOTES, 'UTF-8') ?>" data-account-id="<?= (int)$_SESSION['id_user'] ?>">
     <button type="button" class="sip-ai-toggle" aria-label="Buka bantuan ASPRIMA" aria-expanded="false" aria-controls="asprima-panel"><span class="sip-ai-orb" aria-hidden="true"></span><span class="sip-ai-toggle-mark">ASPRIMA</span></button>
     <section id="asprima-panel" class="sip-ai-panel" aria-label="Bantuan ASPRIMA" hidden>
@@ -20,7 +20,8 @@ $sipAiCsrfToken = function_exists('csrf_token') ? csrf_token() : '';
             <button type="button" data-question="Apa saja syarat permohonan?">Syarat permohonan</button>
             <button type="button" data-question="Bagaimana mendapatkan dokumen hasil?">Dokumen hasil</button>
         </div>
+        <p class="sip-ai-privacy">Pertanyaan dapat diproses OpenAI. Jangan tulis NIK, nomor KK, kata sandi, atau data pribadi.</p>
         <form class="sip-ai-form"><input type="text" name="message" maxlength="500" autocomplete="off" placeholder="Tulis pertanyaan..." aria-label="Pertanyaan untuk ASPRIMA"><button type="submit">Kirim</button></form>
     </section>
 </div>
-<script src="../user/js/ai_chat_widget.js?v=20260908-3" defer></script>
+<script src="../user/js/ai_chat_widget.js?v=20260913-2" defer></script>

@@ -37,4 +37,4 @@
 .sip-ai-widget button:focus-visible,.sip-ai-widget a:focus-visible,.sip-ai-widget input:focus-visible{outline:3px solid #1b9caa;outline-offset:3px}
 @media(max-width:640px){.sip-ai-widget{right:max(12px,env(safe-area-inset-right));bottom:calc(82px + env(safe-area-inset-bottom))}.sip-ai-toggle{height:50px;min-width:126px}.sip-ai-panel{position:fixed;left:12px;right:12px;bottom:calc(144px + env(safe-area-inset-bottom));width:auto;height:min(580px,calc(100dvh - 164px - env(safe-area-inset-bottom)));border-radius:20px}.sip-ai-header{padding:14px 16px}.sip-ai-form input{font-size:16px}.sip-ai-message{max-width:96%}}
 @media(max-width:640px) and (max-height:500px){.sip-ai-panel{top:8px;bottom:8px;height:auto}.sip-ai-header{padding:8px 14px}.sip-ai-header span{display:none}.sip-ai-context{padding:6px 12px}.sip-ai-suggestions{padding:6px 10px}}
-@media(prefers-reduced-motion:reduce){.sip-ai-widget *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.sip-ai-widget *{transition:none!important}}.sip-ai-privacy{margin:0;padding:6px 12px;font-size:10px;line-height:1.4;color:#526a7f;background:#fff;flex-shrink:0}

@@ -112,6 +112,7 @@ function asprima_routes(array $account, ?array $request=null): array
 function asprima_topic(string $message): string
 {
     $text=function_exists('mb_strtolower') ? mb_strtolower($message,'UTF-8') : strtolower($message);
+    if (preg_match('/password|kata sandi|profil|(?:ganti|ubah|mengubah).*email/',$text)) return 'profile';
     if (preg_match('/syarat|persyaratan|berkas.*(?:siap|wajib)|dokumen.*(?:siap|wajib)/',$text)) return 'requirements';
     foreach ([
         'contact'=>'/petugas|klarifikasi|komentar|konsultasi|hubungi/',
@@ -147,6 +148,16 @@ function asprima_answer(array $account, string $topic, ?array $request=null, arr
         'greeting'=>'Halo! Saya ASPRIMA. Mau cek syarat, mengajukan permohonan, atau melihat kabar terbaru? Saya bantu, ya.',
         'unknown'=>'Maaf, saya belum paham pertanyaannya. Coba tulis dengan cara lain, atau pilih bantuan di bawah. Kalau perlu penjelasan dari petugas, buka permohonan Anda lalu tanyakan di sana.',
     ];
+    if ($topic==='profile') {
+        $profile=match($account['kind']) {
+            'desa'=>'../user/petugas_desa_profil.php',
+            'rs'=>'../user_rs/rs_profil.php',
+            'kua'=>'../user_kua/kua_profil.php',
+            'ahlak'=>'../user_ahlak/ahlak_profil.php',
+            default=>'../user/profil.php',
+        };
+        return ['answer'=>$answers['profile'],'source'=>'Panduan penggunaan SIPRIMA','links'=>[['label'=>'Buka Profil','url'=>$profile]],'topic'=>'profile'];
+    }
     if (isset($answers[$topic])) return ['answer'=>$answers[$topic], 'source'=>'Panduan penggunaan SIPRIMA', 'links'=>in_array($topic,['apply','requirements','upload','closed'],true)?[$apply]:[$detail], 'topic'=>$topic];
     if (!$request) return ['answer'=>'Pilih dulu permohonan yang ingin Anda cek, ya.', 'needs_request'=>true, 'links'=>[$detail], 'topic'=>$topic];
     $status=strtolower((string)$request['status']);

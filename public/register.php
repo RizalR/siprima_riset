@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!filter_var($formData['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Format email tidak valid';
     
     if (empty($password)) $errors[] = 'Password harus diisi';
-    elseif (strlen($password) < 6) $errors[] = 'Password minimal 6 karakter';
+    elseif (($passwordError = siprima_password_error($password)) !== null) $errors[] = $passwordError;
     
     if ($password !== $confirm_password) $errors[] = 'Konfirmasi password tidak cocok';
     
@@ -143,7 +143,7 @@ if (isset($koneksi)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - SI PRIMA</title>
-    <link rel="stylesheet" href="../assets/css/register.css">
+    <link rel="stylesheet" href="assets/css/register.css">
     <style>
         .error-message {
             display: none;
@@ -270,7 +270,7 @@ if (isset($koneksi)) {
                 <input type="password" id="password" name="password" required>
                 <span id="togglePassword" class="toggle">👁️</span>
             </div>
-            <div id="passwordError" class="error-message">Password minimal 6 karakter</div>
+            <div id="passwordError" class="error-message"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
 
             <label>Konfirmasi Password</label>
             <div class="password-wrapper">
@@ -382,7 +382,7 @@ function validateForm() {
     
     // Validasi Password
     const password = document.getElementById('password').value;
-    if (password.length < 6) {
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9\s]/.test(password)) {
         document.getElementById('passwordError').style.display = 'block';
         isValid = false;
     }
@@ -622,22 +622,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
-
-// Auto-format NIK (opsional: menambah spasi setiap 4 digit)
-function formatNik(value) {
-    // Hapus semua karakter non-digit
-    let nik = value.replace(/\D/g, '');
-    
-    // Batasi hingga 16 digit
-    nik = nik.substring(0, 16);
-    
-    // Tambahkan spasi setiap 4 digit untuk kemudahan membaca
-    if (nik.length > 4) {
-        nik = nik.match(/.{1,4}/g).join(' ');
-    }
-    
-    return nik;
-}
 </script>
 
 </body>
