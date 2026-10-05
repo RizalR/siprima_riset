@@ -5,7 +5,7 @@ if (!isset($babyNameApply, $babyNameBack, $_SESSION['id_user'])) {
 }
 ?>
     <section class="generator-content" id="baby-generator" data-catalog="../assets/data/baby-names.json?v=20260909-2" data-account="<?= (int)$_SESSION['id_user'] ?>" data-apply="<?= htmlspecialchars($babyNameApply, ENT_QUOTES, 'UTF-8') ?>">
-      <a class="back-link" href="<?= htmlspecialchars($babyNameBack, ENT_QUOTES, 'UTF-8') ?>">← Kembali ke Ajukan Permohonan</a>
+      <a class="back-link" href="<?= htmlspecialchars($babyNameBack, ENT_QUOTES, 'UTF-8') ?>">← Kembali ke <?= htmlspecialchars($babyNameBackLabel ?? 'Ajukan Permohonan', ENT_QUOTES, 'UTF-8') ?></a>
       <div class="generator-hero"><span class="eyebrow">SEBUAH NAMA, SEBUAH HARAPAN</span><h1>Temukan nama untuk si kecil</h1><p>Pilih asal nama dan harapan Anda. Simpan yang disukai, bicarakan bersama keluarga, lalu lanjutkan mengurus akta kelahiran.</p></div>
       <div class="generator-panel">
         <form class="generator-form" id="namePreferences">

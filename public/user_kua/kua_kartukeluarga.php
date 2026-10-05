@@ -429,8 +429,9 @@ function esc($string) {
   <link rel="stylesheet" href="css/kua_kartukeluarga.css">
   <link rel="icon" href="../assets/PASUTRI.png" type="image/png">
   
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-kua">
 
 <div class="layout">
 
@@ -686,7 +687,7 @@ function esc($string) {
 
           <div>
             <label class="field-label">Keterangan / Pesan untuk Operator Dukcapil</label>
-            <textarea name="keterangan" class="input" rows="3" placeholder="Contoh: Permohonan pembuatan KK baru karena pernikahan, penambahan anggota keluarga baru, dll."><?= esc($_POST['keterangan'] ?? '') ?></textarea>
+            <textarea name="keterangan" class="input" rows="3" placeholder="Contoh: Permohonan pembuatan KK baru karena pernikahan, penambahan anggota keluarga baru, dll." maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
           </div>
 
           <!-- File Upload Multiple -->
@@ -694,8 +695,8 @@ function esc($string) {
             <label class="field-label">Unggah Dokumen Pendukung <span style="color:red">*</span></label>
             
             <!-- Dokumen WAJIB -->
-            <div style="margin-bottom: 20px; padding: 15px; background: #f0f9ff; border-radius: 8px; border-left: 4px solid #3b82f6;">
-              <h4 style="margin-top: 0; color: #1e40af; font-size: 16px;">
+            <div class="f-doc-group">
+              <h4 class="f-doc-group__judul">
                 <i class="fas fa-exclamation-circle"></i> Dokumen Wajib (Berdasarkan Pilihan Alamat)
               </h4>
               <div id="wajibUploadContainer">
@@ -704,8 +705,8 @@ function esc($string) {
             </div>
             
             <!-- Dokumen OPSIONAL -->
-            <div style="margin-bottom: 20px; padding: 15px; background: #f7fee7; border-radius: 8px; border-left: 4px solid #65a30d;">
-              <h4 style="margin-top: 0; color: #365314; font-size: 16px;">
+            <div class="f-doc-group f-doc-group--opsional">
+              <h4 class="f-doc-group__judul">
                 <i class="fas fa-check-circle"></i> Dokumen Opsional (Jika Ada)
               </h4>
               <div id="opsionalUploadContainer">
@@ -1110,6 +1111,6 @@ document.getElementById('kkForm').addEventListener('submit', function(e) {
 </script>
 <!-- Font Awesome Icons -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

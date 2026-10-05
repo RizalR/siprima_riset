@@ -37,7 +37,10 @@ final class Catalog
             $out[$code]=['code'=>$code,'table'=>$d[0],'name'=>$d[1],'subject'=>$d[2], 'id_column'=>$code==='peristiwa'?'id_lapor':'id',
                 'fields'=>array_merge(['id_kecamatan','id_desa'],$d[3],['keterangan']), 'required_fields'=>$required,
                 'required_documents'=>$d[5], 'optional_documents'=>$d[6], 'required_document_groups'=>$code==='kelahiran'?[['kk','suket_kehilangan_kk']]:[],
-                'can_create'=>!($add && $code==='peristiwa'), 'max_file_bytes'=>Uploads::MAX_BYTES, 'mime_types'=>Uploads::MIME_TYPES];
+                'can_create'=>!($add && $code==='peristiwa'), 'max_file_bytes'=>Uploads::MAX_IMAGE_BYTES,
+                'max_stored_file_bytes'=>Uploads::MAX_STORED_IMAGE_BYTES,
+                'max_image_pixels'=>Uploads::MAX_IMAGE_PIXELS, 'max_image_dimension'=>Uploads::MAX_IMAGE_DIMENSION,
+                'mime_types'=>Uploads::MIME_TYPES];
         }
         return $out;
     }

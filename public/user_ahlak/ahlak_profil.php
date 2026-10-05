@@ -95,8 +95,9 @@ if (isset($_SESSION['success_message'])) {
   <title>Profil Saya - AHLAK Puskesmas</title>
   <link rel="icon" type="image/png" href="../assets/ahlak.png">
   <link rel="stylesheet" href="css/ahlak_profil.css">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-ahlak">
 
   <div class="layout">
     <!-- Sidebar Khusus AHLAK -->

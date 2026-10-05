@@ -278,7 +278,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Validasi ukuran file
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
                 
@@ -457,8 +457,9 @@ function formatFileSize($bytes) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/png" href="../assets/ahlak.png">
     <link rel="stylesheet" href="css/ahlak_edit_permohonan_akta_kelahiran.css">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-ahlak">
 
 <div class="layout">
     <aside class="sidebar">
@@ -729,8 +730,8 @@ function formatFileSize($bytes) {
 
                     <div>
                         <label class="field-label">Keterangan / Pesan untuk Operator</label>
-                        <textarea name="keterangan" class="input" rows="3" placeholder="Keterangan tambahan untuk operator (jika ada)" maxlength="50"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
-                        <p class="helper" style="font-size: 12px;">Maksimal 50 karakter</p>
+                        <textarea name="keterangan" class="input" rows="3" placeholder="Keterangan tambahan untuk operator (jika ada)" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                        <p class="helper" style="font-size: 12px;">Maksimal 500 karakter</p>
                     </div>
 
                     <!-- Dokumen yang sudah ada -->
@@ -777,8 +778,8 @@ function formatFileSize($bytes) {
                     <!-- File Upload Multiple (untuk dokumen baru) -->
                     <div>
                         <label class="field-label">Unggah Dokumen Baru (Jika Perlu)</label>
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk Dokumen Wajib AHLAK:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk Dokumen Wajib AHLAK:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li><strong>Formulir F-2.01 Kelahiran</strong> (diisi lengkap dan ditandatangani)</li>
                                 <li><strong>Surat Keterangan Lahir dari fasilitas kesehatan/desa/kelurahan</strong></li>
@@ -806,7 +807,7 @@ function formatFileSize($bytes) {
                                     <span id="fileName1" class="file-name">Belum ada file dipilih</span>
                                     <input type="file" id="fileInput1" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
                                 </div>
-                                <div class="file-size-warning" id="fileSize1">Maksimal 1MB per file</div>
+                                <div class="file-size-warning" id="fileSize1">Maksimal 5 MB per file, dikompres otomatis</div>
                             </div>
                         </div>
                         
@@ -877,7 +878,7 @@ function addFileInput() {
             <span id="fileName${dokumenCounter}" class="file-name">Belum ada file dipilih</span>
             <input type="file" id="fileInput${dokumenCounter}" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
         </div>
-        <div class="file-size-warning" id="fileSize${dokumenCounter}">Maksimal 1MB per file</div>
+        <div class="file-size-warning" id="fileSize${dokumenCounter}">Maksimal 5 MB per file, dikompres otomatis</div>
         <button type="button" class="btn-remove-file" onclick="removeFileInput(this)">× Hapus</button>
     `;
     
@@ -896,7 +897,7 @@ function addFileInput() {
             
             // Validasi ukuran file
             if (file.size > 1048576) { // 1MB
-                fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${fileSizeMB.toFixed(2)} MB (melebihi 1MB)</span>`;
+                fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${fileSizeMB.toFixed(2)} MB (gagal dikompres, pilih gambar lain)</span>`;
                 this.value = '';
                 fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -904,7 +905,7 @@ function addFileInput() {
             }
         } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
         }
     });
 }
@@ -1141,6 +1142,6 @@ document.getElementById("desaSelect").addEventListener("change", function() {
     }
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

@@ -40,7 +40,9 @@ $isPetugasDesa = ($_SESSION['role'] ?? '') === 'petugas_desa';
     </header>
     <?php
     $babyNameApply = $isPetugasDesa ? 'petugas_desa_akta_kelahiran.php' : 'akta_kelahiran.php';
-    $babyNameBack = $isPetugasDesa ? 'petugas_desa_ajukan_permohonan.php' : 'ajukan_permohonan.php';
+    // Inspirasi nama bayi berada di dalam menu Akta Kelahiran, jadi tombol kembali mengarah ke sana.
+    $babyNameBack = $isPetugasDesa ? 'petugas_desa_akta_kelahiran_pilih_jenis.php' : 'akta_kelahiran_pilih_jenis.php';
+    $babyNameBackLabel = 'Menu Akta Kelahiran';
     include __DIR__ . '/../../app/views/baby_name_generator_content.php';
     ?>
   </main>

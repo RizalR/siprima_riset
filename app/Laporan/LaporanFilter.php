@@ -4,6 +4,7 @@ final class LaporanFilter
 {
     public const LAYANAN = [
         'Kartu Keluarga',
+        'Cetak Biodata',
         'KK KUA (PASUTRI)',
         'Akta Kelahiran',
         'Akta Kelahiran (AHLAK)',

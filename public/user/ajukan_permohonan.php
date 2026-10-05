@@ -15,7 +15,7 @@ if (isset($_SESSION['success_message'])) {
   <title>Ajukan Permohonan</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/ajukan_permohonan.css">
+  <link rel="stylesheet" href="css/ajukan_permohonan.css?v=20260927-2">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
@@ -60,10 +60,10 @@ if (isset($_SESSION['success_message'])) {
           </a>
 
           <!-- Kartu Keluarga -->
-          <a href="kk.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <a href="kk_pilih_jenis.php" class="service-card" style="text-decoration: none; color: inherit;">
             <div class="icon">👨‍👩‍👧‍👦</div>
             <h3>Kartu Keluarga</h3>
-            <p>Ajukan permohonan pembuatan atau perubahan Kartu Keluarga untuk mengelola data anggota keluarga Anda.</p>
+            <p>Ajukan KK baru, KK hilang, cetak biodata, atau perubahan data Kartu Keluarga.</p>
             <button class="btn-select">Ajukan Sekarang</button>
           </a>
 
@@ -78,25 +78,17 @@ if (isset($_SESSION['success_message'])) {
           <!-- Pindah Online / dari luar kabupaten -->
           <a href="pindah_online.php" class="service-card" style="text-decoration: none; color: inherit;">
             <div class="icon">✈️</div>
-            <h3>Pindah Masuk (Asal Luar Kab Gorontalo)</h3>
+            <h3><span class="judul-lengkap">Pindah Masuk (Asal Luar Kab Gorontalo)</span><span class="judul-mobile">Pindah Masuk</span></h3>
             <p>Ajukan permohonan pindah alamat asal alamat luar Kabupaten Gorontalo ke Kabupaten Gorontalo.</p>
             <button class="btn-select">Ajukan Sekarang</button>
           </a>
 
           <!-- Akta Kelahiran -->
-          <a href="akta_kelahiran.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <a href="akta_kelahiran_pilih_jenis.php" class="service-card" style="text-decoration: none; color: inherit;">
             <div class="icon">👶</div>
             <h3>Akta Kelahiran</h3>
-            <p>Ajukan permohonan pembuatan Akta Kelahiran sebagai bukti hukum atas kelahiran seseorang.</p>
+            <p>Akta baru (belum/sudah ber-NIK), akta hilang, atau pembaruan akta lama ke TTE barcode.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
-
-          <!-- Inspirasi Nama Bayi -->
-          <a href="generate_nama_bayi.php" class="service-card" style="text-decoration: none; color: inherit;">
-            <div class="icon">✨</div>
-            <h3>Inspirasi Nama Bayi</h3>
-            <p>Temukan pilihan nama, baca artinya, lalu lanjutkan mengurus akta kelahiran.</p>
-            <button class="btn-select">Cari inspirasi nama</button>
           </a>
 
           <!-- Akta Kematian -->

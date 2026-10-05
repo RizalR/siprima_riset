@@ -266,7 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Validasi ukuran file
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
                 
@@ -491,8 +491,9 @@ foreach ($dokumen_data as $doc) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/petugas_desa_edit_akta_kematian.css">
     <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body class="petugas-desa-ui">
+<body class="petugas-desa-ui tema-form tema-add">
 
 <div class="layout">
     <!-- Sidebar -->
@@ -728,7 +729,7 @@ foreach ($dokumen_data as $doc) {
                         <h3 class="section-title">Keterangan</h3>
                         <div class="form-group">
                             <label>Keterangan / Pesan untuk Operator</label>
-                            <textarea name="keterangan" class="form-control" rows="3"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                            <textarea name="keterangan" class="form-control" rows="3" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -780,8 +781,8 @@ foreach ($dokumen_data as $doc) {
                     <div class="form-section">
                         <h3 class="section-title">Unggah Dokumen Baru (Jika Perlu)</h3>
                         
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk Dokumen Wajib:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk Dokumen Wajib:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li><strong>Formulir F-2.01 Kematian</strong> (diisi lengkap dan ditandatangani)</li>
                                 <li><strong>Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan</strong></li>
@@ -811,7 +812,7 @@ foreach ($dokumen_data as $doc) {
                                         <input type="file" id="fileInput1" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
                                     </label>
                                     <div class="file-preview" id="fileName1">Belum ada file dipilih</div>
-                                    <div id="fileSize1" style="font-size: 12px; color: #ef4444; margin-top: 5px;">Maksimal 1MB per file</div>
+                                    <div id="fileSize1" style="font-size: 12px; color: #ef4444; margin-top: 5px;">Maksimal 5 MB per file, dikompres otomatis</div>
                                 </div>
                             </div>
                         </div>
@@ -927,7 +928,7 @@ function attachFileInputPreview(fileInput) {
 
             // Validasi ukuran file
             if (file.size > 1048576) { // 1MB
-                fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${fileSizeMB.toFixed(2)} MB (melebihi 1MB)</span>`;
+                fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${fileSizeMB.toFixed(2)} MB (gagal dikompres, pilih gambar lain)</span>`;
                 this.value = '';
                 fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -935,7 +936,7 @@ function attachFileInputPreview(fileInput) {
             }
         } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
         }
     });
 
@@ -974,7 +975,7 @@ function addFileInput() {
                 <input type="file" id="fileInput${dokumenCounter}" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
             </label>
             <div class="file-preview" id="fileName${dokumenCounter}">Belum ada file dipilih</div>
-            <div id="fileSize${dokumenCounter}" style="font-size: 12px; color: #ef4444; margin-top: 5px;">Maksimal 1MB per file</div>
+            <div id="fileSize${dokumenCounter}" style="font-size: 12px; color: #ef4444; margin-top: 5px;">Maksimal 5 MB per file, dikompres otomatis</div>
         </div>
     `;
     
@@ -1271,7 +1272,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

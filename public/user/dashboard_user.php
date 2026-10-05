@@ -81,7 +81,7 @@ foreach ($tablesToCheck as $tbl) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard LINE - Pelayanan Layanan Identitas Online (LINE)</title>
-    <link rel="stylesheet" href="css/dashboard_user.css?v=20260902-1">
+    <link rel="stylesheet" href="css/dashboard_user.css?v=20261004-1">
     <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
 </head>
@@ -116,16 +116,32 @@ foreach ($tablesToCheck as $tbl) {
                 <p>Selamat Datang di LINE (Layanan Identitas Online)</p>
             </div>
 
-            <!-- Peringatan Perlindungan Data Pribadi -->
-            <div class="privacy-warning" role="note" aria-labelledby="privacyWarningTitle">
-                <div class="privacy-warning-icon" aria-hidden="true">⚠️</div>
-                <div class="privacy-warning-content">
-                    <h2 id="privacyWarningTitle">Peringatan Perlindungan Data Pribadi</h2>
-                    <p>
-                        Sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi,
-                        harap menjaga kerahasiaan data dan dokumen pribadi. Jangan menyebarluaskan
-                        NIK, nomor KK, akta, atau dokumen kependudukan kepada pihak yang tidak berwenang.
-                    </p>
+            <!-- Peringatan hukum: perlindungan data pribadi & pemalsuan dokumen -->
+            <div class="notice-row">
+                <div class="privacy-warning" role="note" aria-labelledby="privacyWarningTitle">
+                    <div class="privacy-warning-icon" aria-hidden="true">⚠️</div>
+                    <div class="privacy-warning-content">
+                        <h2 id="privacyWarningTitle">Peringatan Perlindungan Data Pribadi</h2>
+                        <p>
+                            Sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi,
+                            harap menjaga kerahasiaan data dan dokumen pribadi. Jangan menyebarluaskan
+                            NIK, nomor KK, akta, atau dokumen kependudukan kepada pihak yang tidak berwenang.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="fraud-warning" role="note" aria-labelledby="fraudWarningTitle">
+                    <div class="fraud-warning-icon" aria-hidden="true">🚫</div>
+                    <div class="fraud-warning-content">
+                        <h2 id="fraudWarningTitle">Peringatan Pemalsuan Data dan Dokumen</h2>
+                        <p>
+                            Memalsukan dokumen atau memberikan keterangan yang tidak benar dalam permohonan
+                            dokumen kependudukan adalah tindak pidana, diatur dalam Pasal 93 Undang-Undang
+                            Administrasi Kependudukan serta Pasal 263 dan 266 KUHP tentang pemalsuan surat.
+                            Jangan memakai dokumen milik orang lain. Permohonan dengan data palsu akan
+                            ditolak dan dapat diteruskan kepada aparat penegak hukum.
+                        </p>
+                    </div>
                 </div>
             </div>
 

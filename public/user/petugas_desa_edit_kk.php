@@ -1,6 +1,7 @@
 <?php
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
+require_once __DIR__ . '/../functions/kk_kategori.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
@@ -46,7 +47,8 @@ $stmt = $koneksi->prepare("SELECT
     dokumen, 
     status,
     alasan,
-    nama_folder
+    nama_folder,
+    kategori_layanan
     FROM tb_kartukeluarga 
     WHERE id = ? AND id_user = ?");
 $stmt->bind_param('ii', $permohonan_id, $user_id);
@@ -59,6 +61,12 @@ if ($res->num_rows === 0) {
 }
 
 $permohonan = $res->fetch_assoc();
+
+// Kategori selain kk_baru (KK hilang, cetak biodata, perubahan data) punya form edit ringkas sendiri.
+if (siprima_kk_kategori_normalize($permohonan['kategori_layanan'] ?? null) !== KK_KATEGORI_DEFAULT) {
+    header('Location: petugas_desa_edit_kk_layanan.php?id=' . $permohonan_id);
+    exit;
+}
 
 // Hanya izinkan edit saat status diajukan atau ditolak
 if (!in_array(strtolower((string)$permohonan['status']), ['diajukan', 'ditolak'], true)) {
@@ -248,7 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 !in_array($fileType, $allowedTypes)) {
                 $errors[] = "File {$fileName}: Hanya format JPG, PNG, atau GIF yang diperbolehkan";
             } elseif ($fileSize > $maxFileSize) {
-                $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
             } else {
                 // Generate unique filename
                 $timestamp_file = time();
@@ -301,7 +309,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 !in_array($fileType, $allowedTypes)) {
                 $errors[] = "File {$fileName}: Hanya format JPG, PNG, atau GIF yang diperbolehkan";
             } elseif ($fileSize > $maxFileSize) {
-                $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
             } else {
                 // Generate unique filename
                 $timestamp_file = time();
@@ -364,7 +372,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
 
@@ -546,8 +554,9 @@ function esc($string) {
     <link rel="stylesheet" href="css/petugas_desa_edit_kk.css">
     <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
     
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body class="petugas-desa-ui">
+<body class="petugas-desa-ui tema-form tema-add">
 
 <div class="layout">
     <!-- SIDEBAR -->
@@ -735,8 +744,8 @@ function esc($string) {
                         <h3 class="section-title">Dokumen Pendukung</h3>
                         
                         <!-- Info dokumen -->
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li><strong>Dokumen WAJIB:</strong> Formulir F-1.01 Biodata Keluarga dan KK Lama / Surat Keterangan Kehilangan KK</li>
                                 <li><strong>Dokumen OPSIONAL:</strong> KTP, Buku Nikah, Akta Lahir, dll (jika ada)</li>
@@ -822,8 +831,8 @@ function esc($string) {
                         </div>
                         
                         <!-- Dokumen Opsional -->
-                        <div style="margin-bottom: 20px; padding: 15px; background: #f7fee7; border-radius: 8px; border-left: 4px solid #65a30d;">
-                            <h4 style="margin-top: 0; color: #365314; font-size: 16px;">
+                        <div class="f-doc-group f-doc-group--opsional">
+                            <h4 class="f-doc-group__judul">
                                 <i class="fas fa-check-circle"></i> Dokumen Opsional (Jika Ada)
                             </h4>
                             
@@ -904,7 +913,7 @@ function esc($string) {
                         <div class="form-group">
                             <label>Keterangan Tambahan</label>
                             <textarea name="keterangan" class="form-control" rows="3" 
-                                      placeholder="Tambahkan keterangan jika diperlukan"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                                      placeholder="Tambahkan keterangan jika diperlukan" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -1395,7 +1404,7 @@ function initializeFormValidation() {
             if (input.files.length > 0) {
                 const file = input.files[0];
                 if (file.size > MAX_FILE_SIZE) {
-                    errorMessages.push(`File "${file.name}" melebihi batas 1MB (${(file.size/1024/1024).toFixed(2)} MB)`);
+                    errorMessages.push(`File "${file.name}" belum berhasil dikompres, pilih ulang file tersebut (${(file.size/1024/1024).toFixed(2)} MB)`);
                     isValid = false;
                 }
             }
@@ -1421,7 +1430,7 @@ function initializeFormValidation() {
 }
 </script>
 
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

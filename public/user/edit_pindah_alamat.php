@@ -291,7 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Validasi ukuran file - MAKSIMAL 1MB
                 $maxFileSize = 1 * 1024 * 1024;
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
                 
@@ -538,8 +538,9 @@ function getDocTypeBadgeClass($type) {
     <link rel="stylesheet" href="css/edit_pindah_alamat.css">
     <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-line">
 
 <div class="layout">
     <!-- PERBAIKAN SIDEBAR: Sama dengan dashboard_user.php -->
@@ -783,8 +784,8 @@ function getDocTypeBadgeClass($type) {
                         <h3 class="section-title">Dokumen Pendukung</h3>
                         
                         <!-- Info dokumen -->
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li><strong>Dokumen wajib:</strong> Formulir F-1.03 Pindah, Foto pemohon memegang KK/KTP/Form pindah, dan KK/KTP/Surat keterangan hilang</li>
                                 <li>Dokumen tambahan (jika ada): Buku nikah/akta nikah, dll</li>
@@ -842,7 +843,7 @@ function getDocTypeBadgeClass($type) {
                         <div class="form-group">
                             <label>Keterangan Tambahan</label>
                             <textarea name="keterangan" class="form-control" rows="3" 
-                                      placeholder="Keterangan tambahan untuk operator (jika ada)"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                                      placeholder="Keterangan tambahan untuk operator (jika ada)" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -1482,7 +1483,7 @@ document.getElementById('editPindahAlamatForm').addEventListener('submit', async
     }
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

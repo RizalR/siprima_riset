@@ -6,6 +6,7 @@ include '../../app/middleware/user_only.php';
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/kk_kategori.php';
 
 $has_resubmitted_kelahiran = false;
 $has_resubmitted_kematian = false;
@@ -1390,67 +1391,108 @@ foreach ($stats as $typeStats) {
         
         // Jenis-specific sections
         if (jenis === 'kelahiran') {
+          // Kategori permohonan menentukan blok data mana yang relevan ditampilkan.
+          const kategoriLabel = {
+            baru_belum_nik: 'Bayi Baru Lahir (Belum Memiliki NIK)',
+            baru_sudah_nik: 'Sudah Memiliki NIK (Belum Memiliki Akta)',
+            hilang: 'Akta Kelahiran Hilang',
+            pembaruan: 'Pembaruan Akta Kelahiran (TTE Barcode)'
+          };
+          const kategori = kategoriLabel[data.jenis_permohonan] ? data.jenis_permohonan : 'baru_belum_nik';
+          const isHilang = kategori === 'hilang';
+          const isBayiBaru = kategori === 'baru_belum_nik';
+          const labelNama = isBayiBaru ? 'Nama Bayi' : 'Nama yang Bersangkutan';
+          const judulBlok = isHilang ? 'Data Pemilik Akta' : (isBayiBaru ? 'Data Bayi' : 'Data yang Bersangkutan');
+
           content += `
-            <div class="section-header">Data Bayi</div>
+            <div class="section-header">${judulBlok}</div>
             <div class="detail-grid">
               <div class="detail-group">
-                <label class="detail-label">Nama Bayi</label>
+                <label class="detail-label">Jenis Permohonan</label>
+                <div class="detail-value">${escapeHtml(kategoriLabel[kategori])}</div>
+              </div>
+
+              <div class="detail-group">
+                <label class="detail-label">${labelNama}</label>
                 <div class="detail-value">${escapeHtml(data.nama_bayi || '-')}</div>
               </div>
-              
+
+              ${!isBayiBaru ? `
+              <div class="detail-group">
+                <label class="detail-label">NIK yang Bersangkutan</label>
+                <div class="detail-value">${escapeHtml(data.nik_subjek || '-')}</div>
+              </div>
+              ` : ''}
+
+              ${isHilang ? `
+              <div class="detail-group">
+                <label class="detail-label">Nomor Surat Keterangan Kehilangan</label>
+                <div class="detail-value">${escapeHtml(data.no_suket_kehilangan || '-')}</div>
+              </div>
+              ` : `
               <div class="detail-group">
                 <label class="detail-label">Jenis Kelamin</label>
                 <div class="detail-value">
-                  ${data.jenis_kelamin_display || 
-                    (data.jenis_kelamin === 'L' ? 'Laki-laki' : 
-                     data.jenis_kelamin === 'P' ? 'Perempuan' : 
+                  ${data.jenis_kelamin_display ||
+                    (data.jenis_kelamin === 'L' ? 'Laki-laki' :
+                     data.jenis_kelamin === 'P' ? 'Perempuan' :
                      escapeHtml(data.jenis_kelamin || '-'))}
                 </div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">Tempat Lahir</label>
                 <div class="detail-value">${escapeHtml(data.tempat_lahir || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">Tanggal Lahir</label>
                 <div class="detail-value">${escapeHtml(data.tanggal_lahir_formatted || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">Waktu Lahir</label>
                 <div class="detail-value">${escapeHtml(data.waktu_lahir_formatted || data.Waktu || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">Anak ke-</label>
                 <div class="detail-value">${escapeHtml(data.urutan_kelahiran || '-')}</div>
               </div>
+              `}
+
+              ${(kategori === 'pembaruan' || isHilang) ? `
+              <div class="detail-group">
+                <label class="detail-label">Nomor Akta Lahir Lama</label>
+                <div class="detail-value">${escapeHtml(data.nomor_akta_lama || '-')}</div>
+              </div>
+              ` : ''}
             </div>
-            
+
+            ${!isHilang ? `
             <div class="section-header">Data Orang Tua</div>
             <div class="detail-grid">
               <div class="detail-group">
                 <label class="detail-label">Nama Ayah</label>
                 <div class="detail-value">${escapeHtml(data.nama_ayah || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">NIK Ayah</label>
                 <div class="detail-value">${escapeHtml(data.nik_ayah || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">Nama Ibu</label>
                 <div class="detail-value">${escapeHtml(data.nama_ibu || '-')}</div>
               </div>
-              
+
               <div class="detail-group">
                 <label class="detail-label">NIK Ibu</label>
                 <div class="detail-value">${escapeHtml(data.nik_ibu || '-')}</div>
               </div>
             </div>
+            ` : ''}
           `;
         } else if (jenis === 'kematian') {
           content += `
@@ -1506,24 +1548,36 @@ foreach ($stats as $typeStats) {
             </div>
           `;
         } else if (jenis === 'kk') {
+          // Kategori layanan KK (label dari kk_kategori.php) menentukan blok data yang relevan.
+          const kategoriKk = <?= json_encode(siprima_kk_kategori_untuk_js(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+          const infoKk = kategoriKk[data.kategori_layanan] || kategoriKk.kk_baru;
+          const kkBaru = infoKk === kategoriKk.kk_baru;
           content += `
             <div class="section-header">Data Kartu Keluarga</div>
             <div class="detail-grid">
               <div class="detail-group">
-                <label class="detail-label">Nama Kepala Keluarga</label>
+                <label class="detail-label">Kategori Layanan</label>
+                <div class="detail-value">${escapeHtml(infoKk.label)}</div>
+              </div>
+
+              <div class="detail-group">
+                <label class="detail-label">${escapeHtml(infoKk.label_nama)}</label>
                 <div class="detail-value">${escapeHtml(data.nama_kepalaKeluarga || '-')}</div>
               </div>
               
-              <div class="detail-group">
+              ${kkBaru ? `<div class="detail-group">
                 <label class="detail-label">Dusun</label>
                 <div class="detail-value">${escapeHtml(data.dusun || '-')}</div>
-              </div>
+              </div>` : `<div class="detail-group">
+                <label class="detail-label">${escapeHtml(infoKk.label_nik)}</label>
+                <div class="detail-value">${escapeHtml(data.nik_subjek || '-')}</div>
+              </div>`}
             </div>
             
-            <div class="detail-group">
+            ${kkBaru ? `<div class="detail-group">
               <label class="detail-label">Anggota Keluarga</label>
-              <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(data.anggotaKeluarga || '-')}</div>
-            </div>
+              <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(data.anggotaKeluarga_text || data.anggotaKeluarga || '-')}</div>
+            </div>` : ''}
           `;
         } else if (jenis === 'pindah') {
           content += `
@@ -1971,7 +2025,8 @@ foreach ($stats as $typeStats) {
     const types = {
       'surat_keterangan_rs': 'Surat Keterangan RS',
       'surat_keterangan_kematian_rs': 'Surat Keterangan Kematian RS',
-      'formulir': 'Formulir',
+      'formulir': 'Formulir F-2.01 Kelahiran',
+      'formulir_kelahiran': 'Formulir F-2.01 Kelahiran',
       'formulir_f201_kematian': 'Formulir F-2.01 Kematian',
       'buku_nikah': 'Buku Nikah/SPTJM',
       'identitas_meninggal': 'Identitas Meninggal',
@@ -1981,6 +2036,10 @@ foreach ($stats as $typeStats) {
       'ktp_ibu': 'KTP Ibu',
       'akta_kelahiran': 'Akta Kelahiran',
       'kk_lama': 'KK Lama',
+      'kk_lama_atau_surat_kehilangan': 'KK / Surat Keterangan Hilang KK',
+      'suket_kehilangan_kk': 'Surat Keterangan Hilang KK',
+      'kk_ktp_hilang': 'KK / KTP / Surat Keterangan Hilang KTP',
+      'formulir_f106': 'Formulir F-1.06 SPTJM Perubahan Data',
       'surat_nikah': 'Surat Nikah',
       'lainnya': 'Dokumen Lainnya'
     };

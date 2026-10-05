@@ -60,7 +60,7 @@ $stats = $selected ?? ($data['total'] ?? kinerjaEmpty());
         <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
         <li><a href="whistleblowing.php">Whistleblowing</a></li>
         <li><a href="formulir.php">Formulir Kependudukan</a></li>
-        <li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
+        <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
         <li><a href="../logout.php">Logout</a></li>
     </ul></nav>
 </aside>

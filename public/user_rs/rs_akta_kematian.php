@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $qd->close();
     }
 
-    // File upload - MULTIPLE FILES dengan maksimal 1MB
+    // File upload - MULTIPLE FILES, maksimal 1MB SETELAH kompresi otomatis di sisi klien
     $uploadedFiles = [];
     $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
     $maxFileSize = 1 * 1024 * 1024; // 1MB
@@ -196,7 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Validasi ukuran file - MAKSIMAL 1MB
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
 
@@ -415,8 +415,9 @@ function esc($string) {
   <link rel="stylesheet" href="css/rs_akta_kematian.css">
   <link rel="icon" href="../assets/st sehati.png" type="image/png">
 
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-rs">
 
   <div class="layout">
 
@@ -660,16 +661,16 @@ function esc($string) {
             <!-- Keterangan / Pesan -->
             <div>
               <label class="field-label">Keterangan / Pesan untuk Operator <span style="color:red">*</span></label>
-              <textarea name="keterangan" required class="input" rows="3" placeholder="Contoh: Permohonan akta kematian, Kartu Keluarga baru, perubahan status" maxlength="100"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
-              <p class="helper" style="font-size: 12px;">Maksimal 100 karakter</p>
+              <textarea name="keterangan" required class="input" rows="3" placeholder="Contoh: Permohonan akta kematian, Kartu Keluarga baru, perubahan status" maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
+              <p class="helper" style="font-size: 12px;">Maksimal 500 karakter</p>
             </div>
 
             <!-- File Upload Multiple -->
             <div>
               <label class="field-label">Unggah Dokumen Pendukung <span style="color:red">*</span></label>
 
-              <div style="margin-bottom: 20px; padding: 15px; background: #eff6ff; border-radius: 8px; border-left: 4px solid #3b82f6;">
-                <h4 style="margin-top: 0; color: #1d4ed8; font-size: 16px;">Dokumen Wajib</h4>
+              <div class="f-doc-group">
+                <h4 class="f-doc-group__judul">Dokumen Wajib</h4>
                 <div id="wajibUploadContainer">
                   <div class="file-input-group" id="fileGroupWajib1">
                     <select name="doc_type[]" class="file-type-select" required>
@@ -680,7 +681,7 @@ function esc($string) {
                       <span id="fileNameWajib1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib1" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
 
                   <div class="file-input-group" id="fileGroupWajib2">
@@ -692,7 +693,7 @@ function esc($string) {
                       <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib2" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
 
                   <div class="file-input-group" id="fileGroupWajib3">
@@ -704,13 +705,13 @@ function esc($string) {
                       <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib3" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
                 </div>
               </div>
 
-              <div style="margin-bottom: 20px; padding: 15px; background: #f7fee7; border-radius: 8px; border-left: 4px solid #65a30d;">
-                <h4 style="margin-top: 0; color: #365314; font-size: 16px;">Dokumen Opsional (Jika Ada)</h4>
+              <div class="f-doc-group f-doc-group--opsional">
+                <h4 class="f-doc-group__judul">Dokumen Opsional (Jika Ada)</h4>
                 <div id="opsionalUploadContainer">
                   <div class="file-input-group" id="fileGroupOpsional1">
                     <select name="doc_type[]" class="file-type-select">
@@ -725,7 +726,7 @@ function esc($string) {
                       <span id="fileNameOpsional1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputOpsional1" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 1MB per file (Opsional)</div>
+                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
                   </div>
                 </div>
                 <button type="button" class="btn-secondary mt-2" onclick="addOptionalFileInput()">
@@ -947,7 +948,7 @@ function esc($string) {
         <span id="fileNameOpsional${fileCounter.opsional}" class="file-name">Belum ada file dipilih</span>
         <input type="file" id="fileInputOpsional${fileCounter.opsional}" name="dokumen[]" accept=".jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
       </div>
-      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 1MB per file (Opsional)</div>
+      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
       <button type="button" class="btn-remove" onclick="removeOptionalFileInput(${fileCounter.opsional})">Hapus</button>
     `;
     container.appendChild(newFileGroup);
@@ -963,7 +964,7 @@ function esc($string) {
           newFileNameSpan.textContent = file.name;
 
           if (file.size > MAX_FILE_SIZE) {
-            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
             this.value = '';
             newFileNameSpan.textContent = 'File terlalu besar, pilih file lain';
           } else {
@@ -971,7 +972,7 @@ function esc($string) {
           }
         } else {
           newFileNameSpan.textContent = 'Belum ada file dipilih';
-          newFileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+          newFileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
         }
       });
     }
@@ -1002,7 +1003,7 @@ function esc($string) {
             fileNameSpan.textContent = file.name;
             
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -1010,7 +1011,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
           }
         });
       }
@@ -1025,7 +1026,7 @@ function esc($string) {
             const file = this.files[0];
             fileNameSpan.textContent = file.name;
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -1033,7 +1034,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
           }
         });
       }
@@ -1092,7 +1093,7 @@ function esc($string) {
       if (input.files.length > 0) {
         const file = input.files[0];
         if (file.size > MAX_FILE_SIZE) {
-          errorMessages.push(`File "${file.name}" melebihi batas 1MB`);
+          errorMessages.push(`File "${file.name}" belum berhasil dikompres, pilih ulang file tersebut`);
           input.style.borderColor = '#ef4444';
           hasError = true;
         }
@@ -1146,6 +1147,6 @@ function esc($string) {
     }
   });
   </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

@@ -26,13 +26,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     catch (Throwable $e) { $koneksi->rollback(); $error = 'Password belum dapat diubah. Hubungi administrator.'; }
 }
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ganti Password Sementara — SIPRIMA</title></head><body><main>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ganti Password Sementara — SIPRIMA</title><link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1"><script src="assets/js/password_rules.js?v=20260922-1" defer></script></head><body><main>
 <h1>Ganti Password Sementara</h1>
 <?php if ($success): ?><p>Password berhasil diubah. <a href="login.php">Login kembali</a>.</p>
 <?php else: ?><p>Anda perlu mengganti password sementara sebelum menggunakan layanan.</p><p><?=htmlspecialchars($error, ENT_QUOTES, 'UTF-8')?></p><p><?=htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8')?></p>
-<form method="post"><?=csrf_input()?>
+<form method="post"><?=csrf_input()?><span data-password-rules-config="<?=htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8')?>" hidden></span>
 <p><label>Password sementara <input type="password" name="current_password" required autocomplete="current-password"></label></p>
-<p><label>Password baru <input type="password" name="new_password" required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
-<p><label>Konfirmasi password <input type="password" name="confirm_password" required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
+<p><label>Password baru <input type="password" id="newPassword" name="new_password" data-password-rules required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
+<p><label>Konfirmasi password <input type="password" id="confirmPassword" name="confirm_password" data-password-match="newPassword" required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
 <button type="submit">Simpan password</button></form><p><a href="logout.php">Keluar</a></p>
 <?php endif; ?></main></body></html>

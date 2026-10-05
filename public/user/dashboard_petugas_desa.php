@@ -159,7 +159,7 @@ if ($total_laporan_diajukan > 0) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard ADD - Adminduk Dari Desa</title>
-    <link rel="stylesheet" href="css/dashboard_petugas_desa.css?v=20260825-1">
+    <link rel="stylesheet" href="css/dashboard_petugas_desa.css?v=20261004-1">
     <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
 </head>
 <body class="petugas-desa-ui">
@@ -198,24 +198,48 @@ if ($total_laporan_diajukan > 0) {
                 <p>Selamat datang di Adminduk Dari Desa (ADD). Kelola semua permohonan dan laporan peristiwa di wilayah tugas Anda.</p>
             </div>
 
-            <aside class="privacy-warning" role="note" aria-labelledby="privacyWarningTitle">
-                <div class="privacy-warning__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" focusable="false">
-                        <path d="M12 3 4.5 6v5.2c0 4.7 3.1 8.4 7.5 9.8 4.4-1.4 7.5-5.1 7.5-9.8V6L12 3Z"></path>
-                        <path d="M9.5 11v-1a2.5 2.5 0 0 1 5 0v1"></path>
-                        <rect x="8.5" y="11" width="7" height="5.5" rx="1"></rect>
-                    </svg>
-                </div>
-                <div class="privacy-warning__content">
-                    <span class="privacy-warning__label">Peringatan Perlindungan Data Pribadi</span>
-                    <h2 id="privacyWarningTitle">Lindungi data pribadi masyarakat</h2>
-                    <p>
-                        Sesuai <strong>Undang-Undang Nomor 27 Tahun 2022 tentang Perlindungan Data Pribadi</strong>,
-                        dilarang menyebarkan atau menggunakan data pribadi untuk keuntungan pribadi maupun untuk
-                        tindakan yang dapat merugikan orang lain. Akses dan gunakan data hanya untuk kepentingan pelayanan resmi.
-                    </p>
-                </div>
-            </aside>
+            <div class="notice-row">
+                <aside class="privacy-warning" role="note" aria-labelledby="privacyWarningTitle">
+                    <div class="privacy-warning__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                            <path d="M12 3 4.5 6v5.2c0 4.7 3.1 8.4 7.5 9.8 4.4-1.4 7.5-5.1 7.5-9.8V6L12 3Z"></path>
+                            <path d="M9.5 11v-1a2.5 2.5 0 0 1 5 0v1"></path>
+                            <rect x="8.5" y="11" width="7" height="5.5" rx="1"></rect>
+                        </svg>
+                    </div>
+                    <div class="privacy-warning__content">
+                        <span class="privacy-warning__label">Peringatan Perlindungan Data Pribadi</span>
+                        <h2 id="privacyWarningTitle">Lindungi data pribadi masyarakat</h2>
+                        <p>
+                            Sesuai <strong>Undang-Undang Nomor 27 Tahun 2022 tentang Perlindungan Data Pribadi</strong>,
+                            dilarang menyebarkan atau menggunakan data pribadi untuk keuntungan pribadi maupun untuk
+                            tindakan yang dapat merugikan orang lain. Akses dan gunakan data hanya untuk kepentingan pelayanan resmi.
+                        </p>
+                    </div>
+                </aside>
+
+                <aside class="fraud-warning" role="note" aria-labelledby="fraudWarningTitle">
+                    <div class="fraud-warning__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                            <path d="M6 3h8l4 4v14H6V3Z"></path>
+                            <path d="M14 3v4h4"></path>
+                            <path d="m9 12 6 6"></path>
+                            <path d="m15 12-6 6"></path>
+                        </svg>
+                    </div>
+                    <div class="fraud-warning__content">
+                        <span class="fraud-warning__label">Peringatan Pemalsuan Data dan Dokumen</span>
+                        <h2 id="fraudWarningTitle">Jangan catatkan data yang tidak benar</h2>
+                        <p>
+                            Memalsukan dokumen atau mencatatkan keterangan yang tidak benar atas nama warga adalah
+                            tindak pidana, diatur dalam <strong>Pasal 93 Undang-Undang Administrasi Kependudukan</strong>
+                            serta <strong>Pasal 263 dan 266 KUHP</strong> tentang pemalsuan surat. Sebagai petugas, jangan
+                            meloloskan berkas yang Anda ragukan keasliannya. Pastikan data yang Anda masukkan sesuai
+                            dokumen asli warga.
+                        </p>
+                    </div>
+                </aside>
+            </div>
 
             <!-- Statistik Semua Permohonan -->
             <div class="stats-section">

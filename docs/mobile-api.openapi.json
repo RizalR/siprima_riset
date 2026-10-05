@@ -5574,7 +5574,19 @@
                     },
                     "file_size": {
                         "type": "integer",
-                        "maximum": 1048576
+                        "maximum": 499999
+                    },
+                    "original_file_size": {
+                        "type": "integer",
+                        "maximum": 5242880
+                    },
+                    "width": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "height": {
+                        "type": "integer",
+                        "minimum": 1
                     },
                     "expires_at": {
                         "type": "string",
@@ -5644,6 +5656,15 @@
                         "type": "boolean"
                     },
                     "max_file_bytes": {
+                        "type": "integer"
+                    },
+                    "max_stored_file_bytes": {
+                        "type": "integer"
+                    },
+                    "max_image_pixels": {
+                        "type": "integer"
+                    },
+                    "max_image_dimension": {
                         "type": "integer"
                     },
                     "mime_types": {

@@ -182,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // file upload - MULTIPLE FILES dengan maksimal 1MB
+    // file upload - MULTIPLE FILES, maksimal 1MB SETELAH kompresi otomatis di sisi klien
     $uploadedFiles = [];
     $maxFileSize = 1 * 1024 * 1024; // 1MB
     
@@ -397,8 +397,9 @@ function esc($string) {
   <title>Ajukan Kartu Keluarga (Petugas Desa)</title>
   <link rel="stylesheet" href="css/petugas_desa_kk.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body class="petugas-desa-ui">
+<body class="petugas-desa-ui tema-form tema-add">
 
   <div class="layout">
 
@@ -589,7 +590,7 @@ function esc($string) {
 
             <div>
               <label class="field-label">Keterangan / Pesan untuk Operator<span style="color:red">*</span></label>
-              <textarea name="keterangan" class="input" rows="3" required placeholder="Contoh: Permohonan perubahan alamat karena pindah rumah, penambahan anggota keluarga baru, dll."><?= esc($_POST['keterangan'] ?? '') ?></textarea>
+              <textarea name="keterangan" class="input" rows="3" required placeholder="Contoh: Permohonan perubahan alamat karena pindah rumah, penambahan anggota keluarga baru, dll." maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
             </div>
 
             <!-- File Upload Multiple -->
@@ -598,7 +599,7 @@ function esc($string) {
               
               <!-- Dokumen WAJIB -->
               <div class="wajib-container">
-                <h4 style="margin-top: 0; color: #1e40af; font-size: 16px;">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
@@ -614,7 +615,7 @@ function esc($string) {
                       <span id="fileNameWajib1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.jfif,.jpe,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Formulir F-1.01 Biodata Keluarga. Unduh formulir
                       <a href="https://siprima.gorontalokab.go.id/uploads/formulir/1766758287_694e978f1cc6b.pdf" target="_blank" rel="noopener noreferrer">klik disini</a>
@@ -633,7 +634,7 @@ function esc($string) {
                       <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.jfif,.jpe,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Pilih salah satu: KK Lama <strong>ATAU</strong> Surat Keterangan Hilang KK dari kepolisian
                     </p>
@@ -643,7 +644,7 @@ function esc($string) {
               
               <!-- Dokumen OPSIONAL -->
               <div class="opsional-container">
-                <h4 style="margin-top: 0; color: #365314; font-size: 16px;">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-check-circle"></i> Dokumen Pendukung Lainnya (Jika Ada)
                 </h4>
                 <div id="opsionalUploadContainer">
@@ -662,7 +663,7 @@ function esc($string) {
                       <span id="fileNameOpsional1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputOpsional1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 1MB per file (Opsional)</div>
+                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
                   </div>
                 </div>
                 
@@ -675,7 +676,7 @@ function esc($string) {
             </div>
 
             <div class="flex justify-between items-center mt-6 pt-4 border-t">
-              <a href="petugas_desa_ajukan_permohonan.php" class="btn-secondary">Kembali</a>
+              <a href="petugas_desa_kk_pilih_jenis.php" class="btn-secondary">Kembali</a>
               <button type="submit" class="btn-primary">Ajukan Permohonan</button>
             </div>
           </form>
@@ -847,7 +848,7 @@ function esc($string) {
         <span id="fileNameOpsional${fileCounter.opsional}" class="file-name">Belum ada file dipilih</span>
         <input type="file" id="fileInputOpsional${fileCounter.opsional}" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.jfif,.jpe,.png" class="file-input">
       </div>
-      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 1MB per file (Opsional)</div>
+      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
       <button type="button" class="btn-remove" onclick="removeOptionalFileInput(${fileCounter.opsional})">Hapus</button>
     `;
     container.appendChild(newFileGroup);
@@ -863,7 +864,7 @@ function esc($string) {
           newFileNameSpan.textContent = file.name;
           
           if (file.size > MAX_FILE_SIZE) {
-            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
             this.value = '';
             newFileNameSpan.textContent = 'File terlalu besar, pilih file lain';
           } else {
@@ -871,7 +872,7 @@ function esc($string) {
           }
         } else {
           newFileNameSpan.textContent = 'Belum ada file dipilih';
-          newFileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+          newFileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
         }
       });
     }
@@ -903,7 +904,7 @@ function esc($string) {
             fileNameSpan.textContent = file.name;
             
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -911,7 +912,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
           }
         });
       }
@@ -930,7 +931,7 @@ function esc($string) {
             fileNameSpan.textContent = file.name;
             
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -938,7 +939,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
           }
         });
       }
@@ -976,7 +977,7 @@ function esc($string) {
         }
         const file = input.files[0];
         if (file.size > MAX_FILE_SIZE) {
-          errorMessages.push(`File "${file.name}" melebihi batas 1MB`);
+          errorMessages.push(`File "${file.name}" belum berhasil dikompres, pilih ulang file tersebut`);
           hasError = true;
         }
       }
@@ -1039,7 +1040,7 @@ function esc($string) {
     }
   });
   </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

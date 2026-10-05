@@ -9,6 +9,8 @@ const {spawn, spawnSync} = require('node:child_process');
 const contract = require('./mobile_api_contract_test.js');
 const root = path.resolve(__dirname, '..');
 const php = process.env.PHP_BINARY || 'php';
+// Uploads re-encode through GD. Set PHP_TEST_GD=1 when the CLI php.ini does not load it.
+const phpArgs = process.env.PHP_TEST_GD === '1' ? ['-d', 'extension=gd'] : [];
 const mysqld = process.env.MYSQLD_BINARY;
 if (!mysqld) throw Error('Set MYSQLD_BINARY to an installed mysqld executable.');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'siprima-mobile-'));
@@ -16,7 +18,7 @@ const app = path.join(tmp, 'app');
 const children = [];
 let env;
 function run(binary, args, input='') {
-  const r = spawnSync(binary, args, {cwd:root, env, input, encoding:'utf8', maxBuffer:8*1024*1024});
+  const r = spawnSync(binary, binary===php?[...phpArgs,...args]:args, {cwd:root, env, input, encoding:'utf8', maxBuffer:8*1024*1024});
   if(r.status!==0) throw Error(r.stderr+'\n'+r.stdout);
   return r.stdout;
 }
@@ -28,7 +30,7 @@ async function ready(p) {
   throw Error('Server did not start');
 }
 function worker(command,input) {
-  return new Promise((resolve,reject)=>{const c=spawn(php,['tests/mobile_api_fixture.php',command],{cwd:root,env});let out='',err='';c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>err+=d);c.on('error',reject);c.on('exit',code=>code===0?resolve(JSON.parse(out)):reject(Error(err+out)));c.stdin.end(JSON.stringify(input));});
+  return new Promise((resolve,reject)=>{const c=spawn(php,[...phpArgs,'tests/mobile_api_fixture.php',command],{cwd:root,env});let out='',err='';c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>err+=d);c.on('error',reject);c.on('exit',code=>code===0?resolve(JSON.parse(out)):reject(Error(err+out)));c.stdin.end(JSON.stringify(input));});
 }
 (async()=>{
   const dbPort=await port(), httpPort=await port();
@@ -43,7 +45,7 @@ function worker(command,input) {
   for(let i=0;i<2;i++) assert.match(run(php,[path.join(app,'sql/mobile_api_migrate.php'),'--apply']),/PASS mobile API migration/);
   console.log('PASS DDL-only synthetic schema and repeatable mobile migration');
   const log=fs.openSync(path.join(tmp,'php.log'),'a');
-  const http=spawn(php,['-d','log_errors=1','-d','error_log='+path.join(tmp,'php-errors.log'),'-S','127.0.0.1:'+httpPort,'-t',path.join(app,'public'),path.join(app,'tools/mobile_dev_router.php')],{cwd:root,env,stdio:['ignore',log,log],windowsHide:true});children.push(http);await ready(httpPort);
+  const http=spawn(php,[...phpArgs,'-d','upload_max_filesize=5M','-d','post_max_size=6M','-d','log_errors=1','-d','error_log='+path.join(tmp,'php-errors.log'),'-S','127.0.0.1:'+httpPort,'-t',path.join(app,'public'),path.join(app,'tools/mobile_dev_router.php')],{cwd:root,env,stdio:['ignore',log,log],windowsHide:true});children.push(http);await ready(httpPort);
   const base='http://127.0.0.1:'+httpPort;
   async function request(url,{method='GET',body,token,headers={}}={}) {
     const multipart=body instanceof FormData;
@@ -91,7 +93,7 @@ function worker(command,input) {
   const absolute=await login(10);fixture('expire-session',{id:absolute.session_id,type:'absolute'});await denied('/auth/refresh',{method:'POST',body:{refresh_token:absolute.refresh_token}},401);
   const accessExpired=await login(10);fixture('expire-session',{id:accessExpired.session_id,type:'access'});await denied('/me',{token:accessExpired.access_token},401);await ok('/auth/refresh',{method:'POST',body:{refresh_token:accessExpired.refresh_token}});
   console.log('PASS simultaneous refresh replay, absolute deadline, and refresh after access expiry');
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from(fixture('image').base64,'base64');
   async function upload(code,type,token,bytes=png,name='fixture.png') {
     const f=new FormData();f.set('service_code',code);f.set('doc_type',type);f.set('file',new Blob([bytes],{type:'image/png'}),name);
     return request('/uploads',{method:'POST',body:f,token});
@@ -109,6 +111,19 @@ function worker(command,input) {
   }
   assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.from('<?php echo 1;'),'file.png')).status,422);
   assert.equal((await upload('kk','formulir_f101',citizen.access_token,png,'file.php')).status,422);
+  // Trailing zeroes after IEND keep the PNG decodable while hitting exactly the 5 MiB ceiling,
+  // so this is the size a phone camera photo lands at and used to be rejected outright.
+  const largePng=Buffer.concat([png,Buffer.alloc(5*1024*1024-png.length)]);
+  const compressed=await upload('kk','formulir_f101',citizen.access_token,largePng);
+  assert.equal(compressed.status,201,compressed.text);
+  contract.validateResponse('/uploads','POST',201,compressed.json);
+  assert.equal(compressed.json.data.original_file_size,5*1024*1024);
+  assert.ok(compressed.json.data.file_size>0&&compressed.json.data.file_size<500000);
+  const stored=path.join(app,'public/user/uploads/mobile',compressed.json.data.upload_ref+'.png');
+  assert.equal(fs.statSync(stored).size,compressed.json.data.file_size);
+  assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.concat([largePng,Buffer.from([0])]))).status,422);
+  assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.alloc(6*1024*1024))).status,413);
+  console.log('PASS 5 MiB upload, compressed persisted size, response contract and multipart limits');
   const refs=await uploads('kk',citizen.access_token);const kkFields=fields(await ok('/services/kk',{token:citizen.access_token}));
   const payload={service_code:'kk',fields:kkFields,uploads:refs};const createHeaders={'Idempotency-Key':'test-create-000000001'};
   await denied('/applications',{method:'POST',token:other.access_token,body:payload,headers:{'Idempotency-Key':'test-stolen-000000001'}},422);

@@ -1,5 +1,7 @@
 <?php
 // Keep these lists aligned with requiredDocs in the corresponding application forms.
+require_once __DIR__ . '/../../app/config/document_features.php';
+
 function asprima_requirements(array $account, string $message, ?array $request = null): array
 {
     $services = asprima_services($account);
@@ -22,8 +24,33 @@ function asprima_requirements(array $account, string $message, ?array $request =
     ];
     if ($account['kind']==='user') {
         $lists['kk'][]='Foto selfie pemohon.';
-        $lists['kelahiran'][]='Foto selfie pemohon memegang formulir.';
-        $lists['kematian'][]='Foto selfie pemohon memegang formulir.';
+        // Jalur pemohon umum: formulir KK dibuat sistem, jadi tidak perlu disiapkan pemohon.
+        if (FORMULIR_F101_AUTO_ENABLED) {
+            $lists['kk'] = array_values(array_filter(
+                $lists['kk'],
+                static fn($item) => stripos($item, 'Formulir F-1.01') !== 0
+            ));
+        }
+        // Jalur pemohon umum: formulir akta kelahiran dibuat sistem, jadi tidak perlu disiapkan.
+        if (FORMULIR_F201_AUTO_ENABLED) {
+            $lists['kelahiran'] = array_values(array_filter(
+                $lists['kelahiran'],
+                static fn($item) => stripos($item, 'Formulir F-2.01') !== 0
+            ));
+            $lists['kelahiran'][]='Foto selfie pemohon memegang KTP atau Kartu Keluarga.';
+        } else {
+            $lists['kelahiran'][]='Foto selfie pemohon memegang formulir.';
+        }
+        // Jalur pemohon umum: formulir akta kematian dibuat sistem, jadi tidak perlu disiapkan.
+        if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED) {
+            $lists['kematian'] = array_values(array_filter(
+                $lists['kematian'],
+                static fn($item) => stripos($item, 'Formulir F-2.01') !== 0
+            ));
+            $lists['kematian'][]='Foto selfie pemohon memegang KTP atau Kartu Keluarga.';
+        } else {
+            $lists['kematian'][]='Foto selfie pemohon memegang formulir.';
+        }
     }
     if ($account['kind']==='ahlak') $lists['kelahiran'][]='Kartu Keluarga lama.';
     if ($account['kind']==='rs') {

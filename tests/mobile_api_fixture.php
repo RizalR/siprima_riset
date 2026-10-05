@@ -41,6 +41,12 @@ if ($command==='setup') {
     result(['setup'=>true]);
 }
 switch($command) {
+    case 'image':
+        // A real decodable PNG with alpha: the upload path now re-encodes through GD, so a
+        // hand-written byte string that merely looks like a PNG is no longer a valid fixture.
+        $image=imagecreatetruecolor(4,4);imagealphablending($image,false);imagesavealpha($image,true);
+        imagefill($image,0,0,imagecolorallocatealpha($image,20,180,100,64));
+        ob_start();imagepng($image);$bytes=ob_get_clean();imagedestroy($image);result(['base64'=>base64_encode($bytes)]);
     case 'fault':
         $table=$input['kind']==='history'?'tb_permohonan_status_history':'tb_notifikasi';
         $name=$input['kind']==='history'?'mobile_test_history':'mobile_test_notification';

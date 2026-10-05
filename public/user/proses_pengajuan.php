@@ -14,6 +14,8 @@ require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
+require_once __DIR__ . '/../functions/kk_kategori.php';
 $notifikasi_candidates = [
     __DIR__ . '/../functions/notifikasi.php',
     dirname(__DIR__) . '/functions/notifikasi.php',
@@ -435,7 +437,10 @@ if (isset($_GET['detail_id']) && isset($_GET['table'])) {
                                     'download_url' => $document_url === null ? '' : $document_url . '&download=1',
                                     'type' => $file['type'] ?? 'lainnya',
                                     'original_name' => $file['original_name'] ?? basename($file_path),
-                                    'size' => $file['size'] ?? null
+                                    'size' => $file['size'] ?? null,
+                                    // Ditandai agar operator tahu dokumen mana yang dibuat sistem
+                                    // dan karenanya tanda tangannya perlu diverifikasi.
+                                    'generated' => !empty($file['generated'])
                                 ];
                             }
                         }
@@ -921,14 +926,30 @@ if (empty($allowed_kecamatan_names)) {
                         <div class="detail-card">
                             <h3>Informasi <?= getJenisLayanan($_GET['table']) ?></h3>
                             <?php if ($_GET['table'] === 'tb_kartukeluarga'): ?>
+                                <?php
+                                // Kategori layanan KK menentukan data mana yang perlu diverifikasi operator.
+                                $kategori_kk = siprima_kk_kategori_normalize($detail_data['kategori_layanan'] ?? null);
+                                $config_kk = siprima_kk_layanan_config($kategori_kk);
+                                ?>
                                 <div class="detail-row">
-                                    <div class="detail-label">Nama Kepala Keluarga</div>
+                                    <div class="detail-label">Jenis Permohonan</div>
+                                    <div class="detail-value"><?= esc(siprima_kk_kategori_label($kategori_kk)) ?></div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label"><?= esc($config_kk['label_nama'] ?? 'Nama Kepala Keluarga') ?></div>
                                     <div class="detail-value"><?= esc($detail_data['nama_kepalaKeluarga'] ?? '-') ?></div>
                                 </div>
+                                <?php if ($config_kk !== null): ?>
+                                <div class="detail-row">
+                                    <div class="detail-label"><?= esc($config_kk['label_nik']) ?></div>
+                                    <div class="detail-value"><?= esc($detail_data['nik_subjek'] ?? '-') ?></div>
+                                </div>
+                                <?php else: ?>
                                 <div class="detail-row">
                                     <div class="detail-label">Dusun/Alamat</div>
                                     <div class="detail-value"><?= esc($detail_data['dusun'] ?? '-') ?></div>
                                 </div>
+                                <?php endif; ?>
                                 <?php if (!empty($detail_data['anggotaKeluarga'])): 
                                     $anggota = json_decode($detail_data['anggotaKeluarga'], true);
                                     if (is_array($anggota) && !empty($anggota)): ?>
@@ -950,10 +971,39 @@ if (empty($allowed_kecamatan_names)) {
                                 <?php endif; ?>
                                 
                             <?php elseif ($_GET['table'] === 'tb_akta_kelahiran'): ?>
+                                <?php
+                                // Kategori permohonan menentukan data mana yang perlu diverifikasi operator.
+                                $kategori_akta = siprima_akta_kelahiran_jenis_normalize($detail_data['jenis_permohonan'] ?? null);
+                                $akta_hilang = $kategori_akta === 'hilang';
+                                $akta_bayi_baru = $kategori_akta === AKTA_KELAHIRAN_JENIS_DEFAULT;
+                                ?>
                                 <div class="detail-row">
-                                    <div class="detail-label">Nama Bayi</div>
+                                    <div class="detail-label">Jenis Permohonan</div>
+                                    <div class="detail-value"><?= esc(siprima_akta_kelahiran_jenis_label($kategori_akta)) ?></div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label"><?= $akta_bayi_baru ? 'Nama Bayi' : 'Nama yang Bersangkutan' ?></div>
                                     <div class="detail-value"><?= esc($detail_data['nama_bayi'] ?? '-') ?></div>
                                 </div>
+                                <?php if (!$akta_bayi_baru): ?>
+                                <div class="detail-row">
+                                    <div class="detail-label">NIK yang Bersangkutan</div>
+                                    <div class="detail-value"><?= esc($detail_data['nik_subjek'] ?? '-') ?></div>
+                                </div>
+                                <?php endif; ?>
+                                <?php if ($akta_hilang): ?>
+                                <div class="detail-row">
+                                    <div class="detail-label">Nomor Surat Keterangan Kehilangan</div>
+                                    <div class="detail-value"><?= esc($detail_data['no_suket_kehilangan'] ?? '-') ?></div>
+                                </div>
+                                <?php endif; ?>
+                                <?php if ($kategori_akta === 'pembaruan' || $akta_hilang): ?>
+                                <div class="detail-row">
+                                    <div class="detail-label">Nomor Akta Lahir Lama</div>
+                                    <div class="detail-value"><?= esc($detail_data['nomor_akta_lama'] ?? '-') ?></div>
+                                </div>
+                                <?php endif; ?>
+                                <?php if (!$akta_hilang): ?>
                                 <div class="detail-row">
                                     <div class="detail-label">Tanggal Lahir</div>
                                     <div class="detail-value"><?= formatDate($detail_data['tanggal_lahir'] ?? '') ?></div>
@@ -1008,6 +1058,7 @@ if (empty($allowed_kecamatan_names)) {
                                     <div class="detail-label">NIK Saksi 2</div>
                                     <div class="detail-value"><?= esc($detail_data['nik_saksi2'] ?? '-') ?></div>
                                 </div>
+                                <?php endif; ?>
                                 
                             <?php elseif ($_GET['table'] === 'tb_akta_kematian'): ?>
                                 <div class="detail-row">
@@ -1203,6 +1254,8 @@ if (empty($allowed_kecamatan_names)) {
                                     'formulir_f101' => 'Formulir F-1.01 Biodata Keluarga',
                                     'formulir_f103' => 'Formulir F-103 Pindah',
                                     'kk_lama_atau_surat_kehilangan' => 'KK Lama / Surat Kehilangan',
+                                    'suket_kehilangan_kk' => 'Surat Keterangan Hilang KK',
+                                    'formulir_f106' => 'Formulir F-1.06 SPTJM Perubahan Data',
                                     'formulir' => 'Formulir F-2.01 Kelahiran',
                                     'surat_keterangan' => 'Surat Keterangan Lahir',
                                     'buku_nikah' => 'Buku Nikah/Akta Kawin',
@@ -1240,6 +1293,12 @@ if (empty($allowed_kecamatan_names)) {
                                 <div class="dokumen-type">
                                     <?= esc($type_label) ?><?= $file_info ?>
                                 </div>
+                                <?php if (!empty($file['generated'])): ?>
+                                <?php // Dibuat server dari isian pemohon: inilah dokumen yang tanda tangannya wajib diverifikasi. ?>
+                                <div class="dokumen-type" style="margin-top:4px; color:#1d4ed8; font-weight:600;">
+                                    Dibuat sistem — verifikasi tanda tangan pemohon
+                                </div>
+                                <?php endif; ?>
                                 <div class="dokumen-actions">
                                     <?php if ($is_previewable): ?>
                                     <button class="btn-preview" onclick="event.stopPropagation(); previewDokumen('<?= esc($file['path']) ?>', '<?= $ext ?>')">

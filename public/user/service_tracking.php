@@ -72,7 +72,7 @@ function serviceTrackingTableForKind(string $kind): string
 {
     return ['kk' => 'tb_kartukeluarga', 'kelahiran' => 'tb_akta_kelahiran', 'kematian' => 'tb_akta_kematian',
         'pindah' => 'tb_pindah_alamat', 'pindah_online' => 'tb_pindah_online',
-        'Kartu Keluarga' => 'tb_kartukeluarga', 'Akta Kelahiran' => 'tb_akta_kelahiran',
+        'Kartu Keluarga' => 'tb_kartukeluarga', 'Cetak Biodata' => 'tb_kartukeluarga', 'Akta Kelahiran' => 'tb_akta_kelahiran',
         'Akta Kematian' => 'tb_akta_kematian', 'Pindah Alamat' => 'tb_pindah_alamat', 'Pindah Masuk' => 'tb_pindah_online',
         'KK KUA (PASUTRI)' => 'tb_kartukeluarga_kua', 'Akta Kelahiran (AHLAK)' => 'tb_akta_kelahiran_ahlak',
         'Akta Kelahiran RS (ST SEHATI)' => 'tb_akta_kelahiran_rs', 'Akta Kematian RS (ST SEHATI)' => 'tb_akta_kematian_rs'][$kind] ?? '';

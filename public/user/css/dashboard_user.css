@@ -244,6 +244,25 @@
             margin-bottom: 0;
         }
 
+        /* Dua peringatan hukum berdampingan: data pribadi dan pemalsuan dokumen */
+        .notice-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+            align-items: stretch;
+            margin-bottom: 40px;
+        }
+
+        /* Dua kartu peringatan hanya berdampingan di layar lebar. Di tablet dan
+           ponsel kartu kedua turun ke baris berikutnya, tidak dipaksa menyempit
+           di sebelah kanan. */
+        @media (max-width: 1024px) {
+            .notice-row {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+        }
+
         /* Peringatan Perlindungan Data Pribadi */
         .privacy-warning {
             display: flex;
@@ -256,8 +275,47 @@
             border-left: 5px solid #dc2626;
             border-radius: 12px;
             padding: 20px 24px;
-            margin-bottom: 40px;
             box-shadow: 0 4px 14px rgba(127, 29, 29, 0.08);
+        }
+
+        /* Peringatan Pemalsuan Data dan Dokumen. Warna amber dipakai agar
+           kedua kartu tidak tampak sebagai satu blok merah yang sama. */
+        .fraud-warning {
+            display: flex;
+            min-width: 0;
+            max-width: 100%;
+            align-items: flex-start;
+            gap: 16px;
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            border-left: 5px solid #d97706;
+            border-radius: 12px;
+            padding: 20px 24px;
+            box-shadow: 0 4px 14px rgba(120, 53, 15, 0.08);
+        }
+
+        .fraud-warning-icon {
+            flex: 0 0 auto;
+            font-size: 1.75rem;
+            line-height: 1;
+        }
+
+        .fraud-warning-content {
+            min-width: 0;
+        }
+
+        .fraud-warning-content h2 {
+            color: #92400e;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin: 0 0 8px;
+        }
+
+        .fraud-warning-content p {
+            color: #78350f;
+            font-size: 1rem;
+            line-height: 1.6;
+            margin: 0;
         }
 
         .privacy-warning-icon {
@@ -758,6 +816,11 @@
                 grid-template-columns: 1fr;
             }
 
+            .notice-row {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+
             .guide-card {
                 grid-template-columns: 1fr;
                 width: 100%;
@@ -766,6 +829,7 @@
             }
 
             .privacy-warning-content,
+            .fraud-warning-content,
             .guide-card-content,
             .guide-thumbnail-button,
             .guide-thumbnail-button img {
@@ -830,12 +894,14 @@
                 font-size: 1.5rem;
             }
 
-            .privacy-warning {
+            .privacy-warning,
+            .fraud-warning {
                 gap: 12px;
                 padding: 18px;
             }
 
-            .privacy-warning-icon {
+            .privacy-warning-icon,
+            .fraud-warning-icon {
                 font-size: 1.5rem;
             }
 

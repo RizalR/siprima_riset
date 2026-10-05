@@ -210,8 +210,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <style>
         
     </style>
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-kua">
 
 <div class="layout">
     <!-- Sidebar -->

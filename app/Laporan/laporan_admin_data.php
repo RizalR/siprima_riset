@@ -56,6 +56,7 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
     $jenis = trim((string)($_GET['jenis'] ?? ''));
     $jenisMap = [
         'Kartu Keluarga' => ['table' => 'tb_kartukeluarga', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
+        'Cetak Biodata' => ['table' => 'tb_kartukeluarga', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
         'KK KUA (PASUTRI)' => ['table' => 'tb_kartukeluarga_kua', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
         'Akta Kelahiran' => ['table' => 'tb_akta_kelahiran', 'pk' => 'id', 'judul' => 'nama_bayi', 'nik' => 'nik_pemohon'],
         'Akta Kelahiran (AHLAK)' => ['table' => 'tb_akta_kelahiran_ahlak', 'pk' => 'id', 'judul' => 'nama_bayi', 'nik' => 'nik_pemohon'],

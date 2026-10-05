@@ -1,6 +1,7 @@
 <?php
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
+require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
@@ -48,6 +49,25 @@ $nama_desa_user = $data_user['nama_desa'] ?? '';
 $errors = [];
 $success_message = '';
 
+// Kategori permohonan menentukan field dan dokumen wajib. Nilai dari URL/POST dinormalisasi;
+// kategori 'hilang' ditangani petugas_desa_akta_kelahiran_hilang.php.
+$jenis_permohonan = siprima_akta_kelahiran_jenis_normalize(
+    $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST['jenis'] ?? '') : ($_GET['jenis'] ?? '')
+);
+if (!in_array($jenis_permohonan, siprima_akta_kelahiran_jenis_form_kelahiran(), true)) {
+    $jenis_permohonan = AKTA_KELAHIRAN_JENIS_DEFAULT;
+}
+$butuh_nik_subjek = $jenis_permohonan !== AKTA_KELAHIRAN_JENIS_DEFAULT;
+$is_pembaruan = $jenis_permohonan === 'pembaruan';
+$label_nama_subjek = $butuh_nik_subjek ? 'Nama yang Bersangkutan' : 'Nama Bayi';
+$label_blok_data = $butuh_nik_subjek ? 'Data yang Bersangkutan' : 'Data Bayi';
+// Pembaruan akta tidak lagi memerlukan surat keterangan lahir dari faskes/kantor desa/nahkoda
+// karena akta lahir lama sudah menjadi buktinya.
+$doc_bukti_lahir = $is_pembaruan ? 'akta_lahir_lama' : 'surat_keterangan_lahir';
+$label_bukti_lahir = $is_pembaruan
+    ? 'Akta Lahir Lama'
+    : 'Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan';
+
 // KUNCI pilihan kecamatan dan desa sesuai user
 $selected_kecamatan = $user_kecamatan_id; // SELALU sesuai user
 $selected_desa = $user_desa_id; // SELALU sesuai user
@@ -84,13 +104,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nik_saksi2 = trim($_POST['nik_saksi2'] ?? '');
     $keterangan = trim($_POST['keterangan'] ?? '');
 
+    // Hanya diisi pada kategori yang membutuhkan; kategori lain tetap NULL di database.
+    $nik_subjek = $butuh_nik_subjek ? trim($_POST['nik_subjek'] ?? '') : null;
+    $nomor_akta_lama = $is_pembaruan ? trim($_POST['nomor_akta_lama'] ?? '') : null;
+
     // Validasi sederhana urutan_kelahiran jika diisi
     if ($urutan_kelahiran !== null && $urutan_kelahiran < 1) {
         $errors[] = 'Urutan kelahiran harus berupa angka lebih besar atau sama dengan 1.';
     }
 
     // basic validation
-    if (empty($nama_bayi)) $errors[] = 'Nama bayi wajib diisi.';
+    if (empty($nama_bayi)) $errors[] = $label_nama_subjek . ' wajib diisi.';
+    if ($butuh_nik_subjek) {
+        if ($nik_subjek === '') $errors[] = 'NIK yang bersangkutan wajib diisi.';
+        elseif (strlen($nik_subjek) !== 16) $errors[] = 'NIK yang bersangkutan harus 16 digit.';
+    }
+    if ($is_pembaruan && $nomor_akta_lama === '') $errors[] = 'Nomor akta lahir lama wajib diisi.';
     if (empty($tanggal_lahir)) $errors[] = 'Tanggal lahir wajib diisi.';
     if (empty($jenis_kelamin)) $errors[] = 'Jenis kelamin wajib diisi.';
     if (empty($nama_ayah)) $errors[] = 'Nama ayah wajib diisi.';
@@ -213,12 +242,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // END BAGIAN BARU: Buat folder penyimpanan
         // ================================================
 
-        // File upload - MULTIPLE FILES dengan maksimal 1MB
+        // File upload - MULTIPLE FILES, maksimal 1MB SETELAH kompresi otomatis di sisi klien
         $uploadedFiles = [];
         $maxFileSize = 1 * 1024 * 1024; // 1MB
         
         // Dokumen wajib berdasarkan persyaratan
-        $requiredDocs = ['formulir_kelahiran', 'surat_keterangan_lahir', 'buku_nikah']; // Wajib
+        $requiredDocs = ['formulir_kelahiran', $doc_bukti_lahir, 'buku_nikah']; // Wajib
         $uploadedDocTypes = [];
         
         if (isset($_FILES['dokumen']) && is_array($_FILES['dokumen']['name'])) {
@@ -289,6 +318,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         switch ($docType) {
                             case 'formulir_kelahiran': $docName = 'Formulir F-2.01 Kelahiran'; break;
                             case 'surat_keterangan_lahir': $docName = 'Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan'; break;
+                            case 'akta_lahir_lama': $docName = 'Akta Lahir Lama'; break;
                             case 'buku_nikah': $docName = 'Buku Nikah/Akta kawin/SPTJM Perkawinan'; break;
                         }
                         if ($docName) {
@@ -310,6 +340,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         break;
                     case 'surat_keterangan_lahir':
                         $missingNames[] = 'Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan';
+                        break;
+                    case 'akta_lahir_lama':
+                        $missingNames[] = 'Akta Lahir Lama';
                         break;
                     case 'buku_nikah':
                         $missingNames[] = 'Buku Nikah/Akta kawin/SPTJM Perkawinan';
@@ -342,13 +375,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  nama_kecamatan, nama_desa, nama_ayah, nik_ayah, nama_ibu, nik_ibu, 
                  nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
                  nama_bayi, tempat_lahir, jenis_kelamin, tanggal_lahir, urutan_kelahiran, 
-                 Waktu, dokumen, keterangan, status, nama_folder, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                 Waktu, dokumen, keterangan, status, nama_folder,
+                 jenis_permohonan, nik_subjek, nomor_akta_lama, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
 
             if (!$stmt) {
                 $errors[] = 'Prepare statement error: ' . $koneksi->error;
             } else {
-                $stmt->bind_param("iiissssssssssssssssssisssss",
+                $stmt->bind_param("iiissssssssssssssssssissssssss",
                     $user_id,           // i (integer)
                     $id_kecamatan,      // i (integer)
                     $id_desa,           // i (integer)
@@ -375,7 +409,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $dokumenJson,       // s (string - JSON)
                     $keterangan,        // s (string)
                     $status,            // s (string)
-                    $folder_name        // s (string) - nama folder baru
+                    $folder_name,       // s (string) - nama folder baru
+                    $jenis_permohonan,  // s (string) - kategori permohonan
+                    $nik_subjek,        // s (string|null) - NIK orang yang aktanya diajukan
+                    $nomor_akta_lama    // s (string|null) - nomor akta lama pada pembaruan akta
                 );
                 
                 if ($stmt->execute()) {
@@ -459,8 +496,9 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
   <title>Ajukan Akta Kelahiran (Petugas Desa)</title>
   <link rel="stylesheet" href="css/petugas_desa_akta_kelahiran.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body class="petugas-desa-ui">
+<body class="petugas-desa-ui tema-form tema-add">
 
   <div class="layout">
 
@@ -536,6 +574,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
 
           <form method="POST" action="/user/petugas_desa_akta_kelahiran.php" enctype="multipart/form-data" class="space-y-4" id="aktaForm">
 <?php echo csrf_input(); ?>
+            <input type="hidden" name="jenis" value="<?= esc($jenis_permohonan) ?>">
 
             <!-- Data Pemohon (otomatis terisi) -->
             <div class="form-grid-2">
@@ -597,14 +636,32 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             </div>
 
             <!-- Data Bayi -->
-            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">Data Bayi</h3>
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;"><?= esc($label_blok_data) ?></h3>
+
+            <?php if ($butuh_nik_subjek): ?>
+            <div class="form-grid-2">
+              <div>
+                <label class="field-label">NIK yang Bersangkutan <span style="color:red">*</span></label>
+                <input type="text" name="nik_subjek" value="<?= esc($_POST['nik_subjek'] ?? '') ?>"
+                       required class="input" placeholder="16 digit NIK" maxlength="16" pattern="[0-9]{16}" title="Harus 16 digit angka">
+                <p class="helper">NIK yang sudah tercatat di Kartu Keluarga.</p>
+              </div>
+              <?php if ($is_pembaruan): ?>
+              <div>
+                <label class="field-label">Nomor Akta Lahir Lama <span style="color:red">*</span></label>
+                <input type="text" name="nomor_akta_lama" value="<?= esc($_POST['nomor_akta_lama'] ?? '') ?>"
+                       required class="input" placeholder="Nomor pada akta lahir lama" maxlength="100">
+              </div>
+              <?php endif; ?>
+            </div>
+            <?php endif; ?>
 
             <div class="form-grid-2">
               <div>
-                <label class="field-label">Nama Bayi <span style="color:red">*</span></label>
+                <label class="field-label"><?= esc($label_nama_subjek) ?> <span style="color:red">*</span></label>
                 <input type="text" name="nama_bayi" value="<?= esc($_POST['nama_bayi'] ?? '') ?>" 
                        required class="input" 
-                       placeholder="Nama lengkap bayi">
+                       placeholder="<?= $butuh_nik_subjek ? 'Nama lengkap sesuai dokumen' : 'Nama lengkap bayi' ?>">
               </div>
 
               <div>
@@ -732,7 +789,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             <div>
               <label class="field-label">Keterangan / Pesan untuk Operator</label>
               <textarea name="keterangan" class="input" rows="3" 
-                        required placeholder="Contoh: Permohonan akta kelahiran pertama"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
+                        required placeholder="Contoh: Permohonan akta kelahiran pertama" maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
             </div>
 
             <!-- File Upload Multiple -->
@@ -741,7 +798,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
               
               <!-- Dokumen WAJIB -->
               <div class="wajib-container">
-                <h4 style="margin-top: 0; color: #1e40af; font-size: 16px;">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
@@ -757,7 +814,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                       <span id="fileNameWajib1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Unduh Formulir F-2.01 Kelahiran
                       <a href="https://siprima.gorontalokab.go.id/uploads/formulir/1766758549_694e9895d9914.pdf" target="_blank" rel="noopener noreferrer">klik disini</a>
@@ -769,14 +826,14 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     <input type="hidden" name="file_index[]" value="1">
                     <select name="doc_type[]" class="file-type-select" required>
                       <option value="">Pilih Jenis Dokumen</option>
-                      <option value="surat_keterangan_lahir" selected>Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan</option>
+                      <option value="<?= esc($doc_bukti_lahir) ?>" selected><?= esc($label_bukti_lahir) ?></option>
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib2">Pilih File</label>
                       <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Surat keterangan kelahiran dari Puskesmas, Rumah Sakit, atau Desa/Kelurahan
                     </p>
@@ -794,7 +851,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                       <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Buku nikah, akta kawin, atau SPTJM perkawinan
                     </p>
@@ -813,7 +870,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                       <span id="fileNameWajib4" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib4" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib4">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib4">Maksimal 5 MB per file, dikompres otomatis</div>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Unggah Kartu Keluarga (KK) atau Suket Kehilangan KK
                     </p>
@@ -823,7 +880,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
               
               <!-- Dokumen OPSIONAL -->
               <div class="opsional-container">
-                <h4 style="margin-top: 0; color: #365314; font-size: 16px;">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-check-circle"></i> Dokumen Pendukung Lainnya (Jika Ada)
                 </h4>
                 <div id="opsionalUploadContainer">
@@ -840,7 +897,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                       <span id="fileNameOpsional1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputOpsional1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 1MB per file (Opsional)</div>
+                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
                   </div>
                 </div>
                 
@@ -853,7 +910,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             </div>
 
             <div class="flex justify-between items-center mt-6 pt-4 border-t">
-              <a href="/user/petugas_desa_ajukan_permohonan.php" class="btn-secondary">Kembali</a>
+              <a href="/user/petugas_desa_akta_kelahiran_pilih_jenis.php" class="btn-secondary">Kembali</a>
               <button type="submit" class="btn-primary">Ajukan Permohonan Akta Kelahiran</button>
             </div>
           </form>
@@ -978,7 +1035,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
         <span id="fileNameOpsional${fileCounter.opsional}" class="file-name">Belum ada file dipilih</span>
         <input type="file" id="fileInputOpsional${fileCounter.opsional}" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input">
       </div>
-      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 1MB per file (Opsional)</div>
+      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
       <button type="button" class="btn-remove" onclick="removeOptionalFileInput(${fileCounter.opsional})">Hapus</button>
     `;
     container.appendChild(newFileGroup);
@@ -1002,7 +1059,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
           }
         } else {
           newFileNameSpan.textContent = 'Belum ada file dipilih';
-          newFileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+          newFileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
         }
       });
     }
@@ -1042,7 +1099,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
           }
         });
       }
@@ -1069,7 +1126,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
           }
         });
       }
@@ -1089,6 +1146,16 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       hasError = true;
     }
     
+    // NIK yang bersangkutan hanya ada pada kategori selain bayi baru lahir.
+    const nikSubjekInput = document.querySelector('input[name="nik_subjek"]');
+    if (nikSubjekInput && !/^\d{16}$/.test(nikSubjekInput.value)) {
+      errorMessages.push('NIK yang bersangkutan harus 16 digit angka');
+      hasError = true;
+      nikSubjekInput.style.borderColor = '#ef4444';
+    } else if (nikSubjekInput) {
+      nikSubjekInput.style.borderColor = '#d1d5db';
+    }
+
     // Validasi NIK ayah harus 16 digit
     const nikAyahInput = document.querySelector('input[name="nik_ayah"]');
     if (nikAyahInput && (!nikAyahInput.value || !/^\d{16}$/.test(nikAyahInput.value))) {
@@ -1181,7 +1248,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
     }
     
     if (!suratInput.files.length) {
-      errorMessages.push('Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan wajib diupload');
+      errorMessages.push(<?= json_encode($label_bukti_lahir . ' wajib diupload', JSON_UNESCAPED_UNICODE) ?>);
       hasError = true;
       suratInput.style.borderColor = '#ef4444';
     } else {
@@ -1225,7 +1292,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       }
       alert(message);
     } else {
-      const confirmSubmit = confirm('Apakah Anda yakin data sudah benar dan siap mengajukan permohonan akta kelahiran?\n\nPastikan Anda telah mengupload:\n1. Formulir F-2.01 Kelahiran\n2. Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan\n3. Buku Nikah/Akta kawin/SPTJM Perkawinan\n4. Kartu Keluarga (KK) atau Suket Kehilangan KK.');
+      const confirmSubmit = confirm('Apakah Anda yakin data sudah benar dan siap mengajukan permohonan akta kelahiran?\n\nPastikan Anda telah mengupload:\n1. Formulir F-2.01 Kelahiran\n2. <?= esc($label_bukti_lahir) ?>\n3. Buku Nikah/Akta kawin/SPTJM Perkawinan\n4. Kartu Keluarga (KK) atau Suket Kehilangan KK.');
       if (!confirmSubmit) {
         e.preventDefault();
       }
@@ -1234,7 +1301,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
   </script>
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 <script src="../assets/js/baby-names.js?v=20260909-2"></script>
 <script src="js/baby-name-handoff.js?v=20260909-2" data-account="<?= (int)$_SESSION['id_user'] ?>" data-method="<?= ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 'GET' : 'POST' ?>" data-catalog="../assets/data/baby-names.json?v=20260909-2"></script>

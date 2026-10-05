@@ -6,6 +6,7 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/service_tracking.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
+require_once __DIR__ . '/../functions/formulir_f101.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
@@ -311,6 +312,9 @@ $required_fields = [
     'jenis_peristiwa' => '',
     'nama_subjek' => '',
     'nik_subjek' => '',
+    'jenis_permohonan' => '',
+    'no_suket_kehilangan' => '',
+    'nomor_akta_lama' => '',
     'tempat_lahir_mati' => '',
     'tanggal_lahir_mati_formatted' => '',
     'tanggal_diajukan' => isset($data['created_at']) ? date('d-m-Y H:i', strtotime($data['created_at'])) : '-'
@@ -320,6 +324,33 @@ foreach ($required_fields as $field => $default) {
     if (!isset($data[$field]) || $data[$field] === null || $data[$field] === '') {
         $data[$field] = $default;
     }
+}
+
+// Versi terbaca manusia dari daftar anggota. Nilai `anggotaKeluarga` sengaja TIDAK diubah:
+// layanan pindah alamat dan pindah masuk ikut membacanya lewat endpoint yang sama.
+$data['anggotaKeluarga_text'] = '-';
+$daftarAnggota = json_decode((string)($data['anggotaKeluarga'] ?? ''), true);
+if (is_array($daftarAnggota) && $daftarAnggota) {
+    $labelOpsional = function_exists('siprima_f101_field_opsional') ? siprima_f101_field_opsional() : [];
+    $barisAnggota = [];
+    foreach ($daftarAnggota as $i => $anggota) {
+        if (!is_array($anggota)) continue;
+        $nik = trim((string)($anggota['nik'] ?? ''));
+        $hubungan = trim((string)($anggota['hubungan'] ?? ''));
+        $baris = ($i + 1) . '. ' . trim((string)($anggota['nama'] ?? '-'))
+            . ' (NIK: ' . ($nik === '' ? '-' : $nik) . ')'
+            . ' - ' . ($hubungan === '' ? '-' : $hubungan);
+        $perubahan = [];
+        foreach ($labelOpsional as $key => $label) {
+            $nilai = trim((string)($anggota[$key] ?? ''));
+            if ($nilai !== '') $perubahan[] = $label . ': ' . $nilai;
+        }
+        if ($perubahan) $baris .= "
+     Perubahan — " . implode(', ', $perubahan);
+        $barisAnggota[] = $baris;
+    }
+    if ($barisAnggota) $data['anggotaKeluarga_text'] = implode("
+", $barisAnggota);
 }
 
 // Fallback untuk data pemohon

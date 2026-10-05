@@ -29,7 +29,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Reset Password — SIPRIMA</title>
     <link rel="stylesheet" href="assets/css/password_reset.css">
+    <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
     <script src="assets/js/security_password.js" defer></script>
+    <script src="assets/js/password_rules.js?v=20260922-1" defer></script>
 </head>
 <body>
 <main class="reset-page">
@@ -51,14 +53,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             <form method="post" autocomplete="off">
                 <?=csrf_input()?>
                 <input type="hidden" name="reset_token" id="resetToken" value="">
+                <span data-password-rules-config="<?=htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8')?>" hidden></span>
                 <div class="field">
                     <label for="newPassword">Password baru</label>
-                    <div class="password-input"><input id="newPassword" type="password" name="new_password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="passwordHelp"><button class="password-toggle" type="button" data-password-target="newPassword" aria-controls="newPassword" aria-label="Tampilkan password baru" aria-pressed="false" hidden>Lihat</button></div>
+                    <div class="password-input"><input id="newPassword" type="password" name="new_password" data-password-rules required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="passwordHelp"><button class="password-toggle" type="button" data-password-target="newPassword" aria-controls="newPassword" aria-label="Tampilkan password baru" aria-pressed="false" hidden>Lihat</button></div>
                 </div>
                 <aside class="password-help" id="passwordHelp"><strong>Gunakan kombinasi yang aman</strong><p><?=htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8')?></p></aside>
                 <div class="field">
                     <label for="confirmPassword">Konfirmasi password</label>
-                    <div class="password-input"><input id="confirmPassword" type="password" name="confirm_password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="confirmHelp"><button class="password-toggle" type="button" data-password-target="confirmPassword" aria-controls="confirmPassword" aria-label="Tampilkan konfirmasi password" aria-pressed="false" hidden>Lihat</button></div>
+                    <div class="password-input"><input id="confirmPassword" type="password" name="confirm_password" data-password-match="newPassword" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="confirmHelp"><button class="password-toggle" type="button" data-password-target="confirmPassword" aria-controls="confirmPassword" aria-label="Tampilkan konfirmasi password" aria-pressed="false" hidden>Lihat</button></div>
                     <p class="field-note" id="confirmHelp">Ketik ulang password baru Anda.</p>
                 </div>
                 <button class="primary-button" type="submit">Simpan password baru <span aria-hidden="true">→</span></button>

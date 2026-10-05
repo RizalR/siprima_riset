@@ -446,7 +446,7 @@ $csrf_input_html = function_exists('csrf_input')
                 <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
                 <li><a href="whistleblowing.php">Whistleblowing</a></li>
                 <li><a href="formulir.php">Formulir Kependudukan</a></li>
-                <li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
+                <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
                 <li class="logout-item">
                     <button id="logoutBtn" class="sidebar-btn">Logout</button>
                 </li>

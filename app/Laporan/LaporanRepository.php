@@ -197,6 +197,14 @@ final class LaporanRepository
                    (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1) AS nama_rs,
                    u.id_kua AS requester_id_kua
             FROM tb_kartukeluarga kk LEFT JOIN tb_users u ON kk.id_user = u.id
+            WHERE kk.kategori_layanan <> 'cetak_biodata'
+            UNION ALL
+            SELECT kk.id, 'Cetak Biodata', kk.status, kk.created_at, kk.updated_at,
+                   kk.nama_kepalaKeluarga, kk.nik_pemohon, kk.nama_kecamatan, kk.nama_desa,
+                   u.nama, LOWER(TRIM(COALESCE(u.role, ''))),
+                   (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1), u.id_kua
+            FROM tb_kartukeluarga kk LEFT JOIN tb_users u ON kk.id_user = u.id
+            WHERE kk.kategori_layanan = 'cetak_biodata'
             UNION ALL
             SELECT kk.id, 'KK KUA (PASUTRI)', kk.status, kk.created_at, kk.updated_at,
                    kk.nama_kepalaKeluarga, kk.nik_pemohon, kk.nama_kecamatan, kk.nama_desa,

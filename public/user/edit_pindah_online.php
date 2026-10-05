@@ -333,7 +333,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Validasi ukuran file
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
 
@@ -556,8 +556,9 @@ $csrf_token_value = csrf_token();
     <link rel="stylesheet" href="css/edit_pindah_online.css">
     <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-line">
 
 <div class="layout">
     <!-- SIDEBAR -->
@@ -788,8 +789,8 @@ $csrf_token_value = csrf_token();
                         <h3 class="section-title">Dokumen Pendukung</h3>
                         
                         <!-- Info dokumen -->
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li><strong>Dokumen WAJIB:</strong> 
                                     <ol>
@@ -868,7 +869,7 @@ $csrf_token_value = csrf_token();
                                         <span class="file-name">Belum ada file dipilih</span>
                                     </div>
                                 </div>
-                                <div class="file-size-warning">Maksimal 1MB per file</div>
+                                <div class="file-size-warning">Maksimal 5 MB per file, dikompres otomatis</div>
                             </div>
                         </div>
                         
@@ -886,7 +887,7 @@ $csrf_token_value = csrf_token();
                         <h3 class="section-title">Keterangan</h3>
                         <div class="form-group">
                             <label>Keterangan Tambahan</label>
-                            <textarea name="keterangan" class="form-control" rows="3"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                            <textarea name="keterangan" class="form-control" rows="3" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -1138,7 +1139,7 @@ function addFileInput() {
                 <span class="file-name">Belum ada file dipilih</span>
             </div>
         </div>
-        <div class="file-size-warning">Maksimal 1MB per file</div>
+        <div class="file-size-warning">Maksimal 5 MB per file, dikompres otomatis</div>
         <button type="button" class="btn-remove" onclick="removeFileInput(${fileCounter})">Hapus</button>
     `;
     container.appendChild(newFileGroup);
@@ -1474,7 +1475,7 @@ document.getElementById('kecamatanSelectTujuan').addEventListener('change', func
     getDesaByKecamatan(this.value);
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

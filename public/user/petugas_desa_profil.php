@@ -104,8 +104,9 @@ $csrf_token_value = function_exists('csrf_token') ? csrf_token() : '';
   <!-- CSS eksternal -->
   <link rel="stylesheet" href="css/petugas_desa_profil.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body class="petugas-desa-ui">
+<body class="petugas-desa-ui tema-form tema-add">
 
   <div class="layout">
     <!-- Sidebar -->

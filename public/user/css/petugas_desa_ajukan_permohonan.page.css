@@ -410,3 +410,69 @@ body {
     font-size: 18px;
   }
 }
+
+/* Mobile: menu layanan dan sub menunya tampil sebagai grid ikon + judul; judul panjang diganti .judul-mobile. */
+.service-card .judul-mobile {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .service-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .service-grid--sub {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .service-card {
+    height: auto;
+    padding: 16px 8px;
+    border-top-width: 3px;
+    justify-content: flex-start;
+  }
+
+  .service-card:hover {
+    transform: none;
+  }
+
+  .service-card:active {
+    transform: scale(0.97);
+  }
+
+  .service-card .icon {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+
+  .service-card h3 {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+
+  .service-grid--sub .service-card .icon {
+    font-size: 38px;
+  }
+
+  .service-grid--sub .service-card h3 {
+    font-size: 14px;
+  }
+
+  .service-card p,
+  .service-card .btn-select,
+  .service-card .judul-lengkap {
+    display: none;
+  }
+
+  .service-card .judul-mobile {
+    display: inline;
+  }
+
+  /* Kartu terakhir yang sendirian di grid 2 kolom dibuat selebar grid. */
+  .service-grid--sub .service-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

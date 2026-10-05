@@ -515,8 +515,9 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
     <style>
         
     </style>
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-rs">
 
 <div class="layout">
     <!-- Sidebar -->
@@ -712,14 +713,14 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                     <h3 class="section-header">Keterangan</h3>
                     <div>
                         <label class="field-label">Keterangan / Pesan <span class="required">*</span></label>
-                        <textarea name="keterangan" required class="input" rows="3" placeholder="Contoh: Permohonan akta kematian" maxlength="100"><?= esc($data['keterangan']) ?></textarea>
-                        <p class="helper" style="font-size: 12px;">Maksimal 100 karakter</p>
+                        <textarea name="keterangan" required class="input" rows="3" placeholder="Contoh: Permohonan akta kematian" maxlength="500"><?= esc($data['keterangan']) ?></textarea>
+                        <p class="helper" style="font-size: 12px;">Maksimal 500 karakter</p>
                     </div>
 
                     <!-- Dokumen Pendukung -->
                     <h3 class="section-header">Dokumen Pendukung</h3>
-                    <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #dbeafe;">
-                        <p style="margin: 0 0 10px 0; color: #1e40af; font-weight: 600;">Petunjuk:</p>
+                    <div class="f-doc-group">
+                        <p class="f-doc-group__judul">Petunjuk:</p>
                         <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                             <li>Dokumen yang <strong>wajib</strong> diunggah:
                                 <ol style="margin: 5px 0 0 0; padding-left: 20px;">
@@ -756,7 +757,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="surat_keterangan_kematian_rs_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="surat_keterangan_kematian_rs" name="surat_keterangan_kematian_rs" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- 2. Formulir F-2.01 Kematian -->
@@ -777,7 +778,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="formulir_f201_kematian_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="formulir_f201_kematian" name="formulir_f201_kematian" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- 3. Identitas Meninggal -->
@@ -798,7 +799,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="identitas_meninggal_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="identitas_meninggal" name="identitas_meninggal" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- Dokumen Tambahan Standar -->
@@ -822,7 +823,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="kk_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="kk" name="kk" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- KTP Ayah -->
@@ -843,7 +844,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="ktp_ayah_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="ktp_ayah" name="ktp_ayah" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- KTP Ibu -->
@@ -864,7 +865,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                             <span id="ktp_ibu_name" class="file-name">Belum ada file dipilih</span>
                             <input type="file" id="ktp_ibu" name="ktp_ibu" accept=".jpg,.jpeg,.png" class="file-input">
                         </div>
-                        <div class="file-info">Maksimal 1MB per file</div>
+                        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
 
                     <!-- Dokumen Tambahan Lainnya -->
@@ -911,7 +912,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
 <div id="previewModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; justify-content: center; align-items: center;">
     <div style="background: white; border-radius: 8px; padding: 20px; max-width: 90%; max-height: 90%; overflow: auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-            <h3 style="margin: 0; color: #2c5282;">Preview Dokumen</h3>
+            <h3 class="f-doc-group__judul">Preview Dokumen</h3>
             <button onclick="closePreview()" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #666;">×</button>
         </div>
         <div id="previewContent"></div>
@@ -1234,7 +1235,7 @@ function addDokumenTambahan() {
             <span id="dokumen_tambahan_name_${dokumenTambahanCounter}" class="file-name">Belum ada file dipilih</span>
             <input type="file" id="dokumen_tambahan_${dokumenTambahanCounter}" name="dokumen_tambahan[]" accept=".jpg,.jpeg,.png" required class="file-input">
         </div>
-        <div class="file-info">Maksimal 1MB per file</div>
+        <div class="file-info">Maksimal 5 MB per file, dikompres otomatis</div>
     `;
     
     container.appendChild(newItem);
@@ -1301,6 +1302,6 @@ function removeExistingDokumenTambahan(button, index) {
     }
 }
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

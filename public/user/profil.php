@@ -102,8 +102,9 @@ if (isset($_SESSION['success_message'])) {
   <link rel="stylesheet" href="css/profil.css">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-line">
 
   <div class="layout">
     <!-- Sidebar SAMA dengan ajukan_permohonan.php -->

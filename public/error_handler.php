@@ -16,6 +16,10 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0); // Don't display errors to users
 ini_set('log_errors', 1); // Log errors to file
 
+// Log pertama ditulis sebelum .env dimuat; tanpa ini PHP memakai UTC bila php.ini tidak mengatur
+// date.timezone. loadEnv() tetap menerapkan APP_TIMEZONE sesudahnya.
+date_default_timezone_set('Asia/Makassar');
+
 // Create logs directory if not exists
 if (!is_dir(ERROR_LOG_DIR)) {
     mkdir(ERROR_LOG_DIR, 0750, true);

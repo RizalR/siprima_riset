@@ -277,7 +277,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Validasi ukuran file
         if ($fileSize > $maxFileSize) {
-            $errors[] = "File KK Lama Suami: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+            $errors[] = "File KK Lama Suami: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
         }
         
         if (empty($errors)) {
@@ -338,7 +338,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Validasi ukuran file
         if ($fileSize > $maxFileSize) {
-            $errors[] = "File KK Lama Istri: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+            $errors[] = "File KK Lama Istri: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
         }
         
         if (empty($errors)) {
@@ -406,7 +406,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Validasi ukuran file
                 if ($fileSize > $maxFileSize) {
-                    $errors[] = "File {$fileName}: Ukuran maksimal 1MB. File Anda: " . formatFileSize($fileSize);
+                    $errors[] = "File {$fileName}: Ukuran setelah kompresi maksimal 1MB. File Anda: " . formatFileSize($fileSize);
                     continue;
                 }
                 
@@ -582,8 +582,9 @@ function checked($value, $compare) {
     <link rel="icon" href="../assets/PASUTRI.png" type="image/png">
     <link rel="stylesheet" href="css/edit_kua_kartukeluarga.css">
     
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-kua">
 
 <div class="layout">
     <aside class="sidebar">
@@ -826,8 +827,8 @@ function checked($value, $compare) {
                         <h3 class="section-title">Dokumen Pendukung</h3>
                         
                         <!-- Info dokumen -->
-                        <div style="background: #f0f9ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #dbeafe;">
-                            <p style="margin: 0 0 10px 0; color: #1e40af;"><strong>Petunjuk:</strong></p>
+                        <div class="f-doc-group">
+                            <p class="f-doc-group__judul"><strong>Petunjuk:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
                                 <li>Dokumen wajib: <strong>KK Lama Suami, KK Lama Istri, KTP Suami, KTP Istri, F-1.01 Halaman 1, F-1.01 Halaman 2, Buku Nikah</strong></li>
                                 <li>Jika <strong>Alamat Beda</strong>, wajib tambah <strong>Formulir F-1.03 Pindah</strong></li>
@@ -978,7 +979,7 @@ function checked($value, $compare) {
                         <div class="form-group">
                             <label>Keterangan Tambahan</label>
                             <textarea name="keterangan" class="form-control" rows="3" 
-                                      placeholder="Tambahkan keterangan jika diperlukan"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
+                                      placeholder="Tambahkan keterangan jika diperlukan" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -1393,6 +1394,6 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
     }
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 </body>
 </html>

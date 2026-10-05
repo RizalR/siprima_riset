@@ -1,6 +1,8 @@
 <?php
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
+require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
+require_once __DIR__ . '/../../app/config/document_features.php';
 include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
@@ -29,6 +31,12 @@ if (!$data_user) {
 
 $errors = [];
 $success_message = '';
+
+// Saat formulir dibuat sistem tidak ada lagi kertas yang dipegang; selfie beralih ke KTP/KK
+// dan tetap wajib sebagai bukti bahwa pemohon adalah orang yang bersangkutan.
+$labelSelfie = FORMULIR_F201_KEMATIAN_AUTO_ENABLED
+    ? 'Foto Selfie Pemohon Memegang KTP/Kartu Keluarga'
+    : 'Foto Selfie Pemohon Memegang Formulir';
 
 // Untuk mempertahankan pilihan setelah submit gagal
 $selected_kecamatan = isset($_POST['id_kecamatan']) ? (int)$_POST['id_kecamatan'] : '';
@@ -82,11 +90,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($nik_ibu && strlen($nik_ibu) !== 16) {
         $errors[] = 'NIK Ibu harus 16 digit.';
     }
-    if ($nik_saksi1 && strlen($nik_saksi1) !== 16) {
+
+    // Saksi 1 dan Saksi 2 wajib diisi (nama + NIK). UI sudah menandainya wajib sejak awal
+    // (required + asterisk merah); validasi ini menutup celah karena backend sebelumnya hanya
+    // mengecek panjang NIK bila diisi, tidak pernah mengecek keberadaannya.
+    if (!$nama_saksi1) $errors[] = 'Nama Saksi 1 wajib diisi.';
+    if (!$nik_saksi1) {
+        $errors[] = 'NIK Saksi 1 wajib diisi.';
+    } elseif (strlen($nik_saksi1) !== 16) {
         $errors[] = 'NIK Saksi 1 harus 16 digit.';
     }
-    if ($nik_saksi2 && strlen($nik_saksi2) !== 16) {
+    if (!$nama_saksi2) $errors[] = 'Nama Saksi 2 wajib diisi.';
+    if (!$nik_saksi2) {
+        $errors[] = 'NIK Saksi 2 wajib diisi.';
+    } elseif (strlen($nik_saksi2) !== 16) {
         $errors[] = 'NIK Saksi 2 harus 16 digit.';
+    }
+
+    // Formulir F-2.01 dibuat sistem: pernyataan dan tanda tangan wajib.
+    // Pemeriksaan murah saja di sini; render dikerjakan setelah upload selesai.
+    $f201k_signature = null;
+    $formulir_dibuat_at = null;
+    if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED) {
+        if (empty($_POST['pernyataan_benar'])) {
+            $errors[] = 'Centang pernyataan kebenaran data sebelum mengirim permohonan.';
+        }
+        $pesan_ttd = siprima_formulir_validate_signature((string)($_POST['ttd_pemohon'] ?? ''), $f201k_signature);
+        if ($pesan_ttd !== '') $errors[] = $pesan_ttd;
     }
 
     // Ambil nama kecamatan/desa untuk nama folder
@@ -107,10 +137,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($rd) $nama_desa = $rd['nama_desa'];
     }
 
-    // file upload - MULTIPLE FILES dengan maksimal 1MB
+    // file upload - MULTIPLE FILES, maksimal 1MB SETELAH kompresi otomatis di sisi klien
     $uploadedFiles = [];
     $maxFileSize = 1 * 1024 * 1024; // 1MB
-    $requiredDocs = ['formulir_f201', 'surat_kematian', 'identitas_meninggal', 'foto_selfie']; // Dokumen wajib
+    // Saat formulir dibuat sistem, pemohon tidak lagi mengunggah blanko F-2.01.
+    $requiredDocs = FORMULIR_F201_KEMATIAN_AUTO_ENABLED
+        ? ['surat_kematian', 'identitas_meninggal', 'foto_selfie']
+        : ['formulir_f201', 'surat_kematian', 'identitas_meninggal', 'foto_selfie']; // Dokumen wajib
     $uploadedDocTypes = [];
     
     // Buat nama folder unik
@@ -130,6 +163,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fileName = basename($_FILES['dokumen']['name'][$i]);
                 $fileSize = $_FILES['dokumen']['size'][$i];
                 $docType = $_POST['doc_type'][$i] ?? 'lainnya';
+
+                // doc_type berasal dari klien. Saat formulir dibuat sistem, unggahan bertipe
+                // 'formulir_f201' harus ditolak tegas agar tidak ada dua dokumen yang tampak resmi
+                // dan operator tetap tahu mana yang tanda tangannya wajib diverifikasi.
+                if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED && $docType === 'formulir_f201') {
+                    $errors[] = 'Jenis dokumen tidak valid.';
+                    continue;
+                }
 
                 $fileType = '';
                 $ext = '';
@@ -193,10 +234,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($doc === 'identitas_meninggal') {
                 $missingNames[] = 'KK/KTP/Surat Kehilangan KK/KTP yang meninggal';
             } elseif ($doc === 'foto_selfie') {
-                $missingNames[] = 'Foto Selfie Pemohon Memegang Formulir';
+                $missingNames[] = $labelSelfie;
             }
         }
         $errors[] = 'Dokumen wajib belum diupload: ' . implode(', ', $missingNames);
+    }
+
+    // Formulir dibuat setelah seluruh unggahan final, tetapi sebelum INSERT: berkas ditulis ke
+    // $uploadDir sehingga ikut terhapus oleh pembersihan atomik di bawah bila terjadi kegagalan apa pun.
+    if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED && empty($errors)) {
+        try {
+            $formulir_dibuat_at = date('Y-m-d H:i:s');
+            $formulirJpeg = siprima_f201_kematian_render(
+                siprima_f201_kematian_data($_POST, $data_user, $nama_kecamatan, $nama_desa, $formulir_dibuat_at),
+                (string)$f201k_signature
+            );
+
+            $formulirName = 'formulir_f201_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
+            // $uploadDir hanya diset di dalam loop unggahan; bangun ulang dari $folderName sebagai
+            // jaga-jaga bila entah bagaimana loop tidak pernah membuatnya.
+            if (!isset($uploadDir)) $uploadDir = __DIR__ . '/uploads/akta_kematian/' . $folderName;
+            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+            if (file_put_contents($uploadDir . '/' . $formulirName, $formulirJpeg) === false) {
+                throw new RuntimeException('Formulir gagal ditulis ke folder permohonan.');
+            }
+
+            // Formulir selalu dokumen pertama, sama seperti sebelum fitur ini ada.
+            array_unshift($uploadedFiles, [
+                'path' => 'uploads/akta_kematian/' . $folderName . '/' . $formulirName,
+                'type' => 'formulir_f201',
+                'original_name' => 'Formulir F-2.01 Kematian (dibuat sistem)',
+                'generated' => true,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Formulir F-2.01 Kematian render error: ' . $e->getMessage());
+            $errors[] = 'Formulir belum dapat dibuat. Silakan ulangi tanda tangan Anda lalu coba lagi.';
+        }
     }
 
     if (!empty($errors) && isset($uploadDir) && is_dir($uploadDir)) {
@@ -230,13 +303,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              nama_kecamatan, nama_desa, dusun, Nama_meninggal, Nik_meninggal, 
              tanggal_kematian, Tempat, Nama_Ayah, Nik_ayah, Nama_Ibu, Nik_ibu,
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
-             dokumen, keterangan, nama_folder, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-        
+             dokumen, keterangan, nama_folder, status, formulir_dibuat_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
         } else {
-            $stmt->bind_param("iiisssssssssssssssssssssss",
+            // 27 parameter, urut sama dengan daftar kolom di atas.
+            $stmt->bind_param("iiissssssssssssssssssssssss",
                 $user_id,           // i
                 $id_kecamatan,      // i
                 $id_desa,           // i
@@ -262,7 +336,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $dokumenJson,       // s
                 $keterangan,        // s
                 $folderName,        // s
-                $status             // s
+                $status,            // s
+                $formulir_dibuat_at // s (string|null)
             );
             
             if ($stmt->execute()) {
@@ -328,8 +403,9 @@ function esc($string) {
   <link rel="stylesheet" href="css/akta_kematian.css?v=20260824-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-line">
 
   <div class="layout">
 
@@ -551,17 +627,59 @@ function esc($string) {
             <!-- Keterangan / Pesan -->
             <div>
               <label class="field-label">Keterangan / Pesan untuk Operator <span style="color: red">*</span></label>
-              <textarea name="keterangan" class="input" rows="3" placeholder="Contoh: Permohonan akta kematian dan Kartu Keluarga baru, serta perubahan status ke cerai mati, dll."><?= esc($_POST['keterangan'] ?? '') ?></textarea>
+              <textarea name="keterangan" class="input" rows="3" placeholder="Contoh: Permohonan akta kematian dan Kartu Keluarga baru, serta perubahan status ke cerai mati, dll." maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
             </div>
+
+            <?php if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED): ?>
+            <!-- Pernyataan & tanda tangan: menggantikan blanko F-2.01 yang dulu ditulis tangan -->
+            <div id="blokFormulir" style="margin-top: 30px; padding: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <h3 style="margin-top: 0; margin-bottom: 6px; color: #1f2937;">Pernyataan dan Tanda Tangan</h3>
+              <p class="helper" style="margin-top: 0;">
+                Formulir F-2.01 dibuat otomatis oleh sistem dari isian di atas. Anda tidak perlu lagi
+                mengunduh, menulis tangan, mencetak, atau memotret formulir.
+              </p>
+
+              <label style="display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; cursor: pointer;">
+                <input type="checkbox" id="pernyataanBenar" name="pernyataan_benar" value="1" required
+                       style="margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0;"
+                       <?= !empty($_POST['pernyataan_benar']) ? 'checked' : '' ?>>
+                <span>
+                  Saya menyatakan bahwa seluruh data yang saya isi di atas adalah benar dan saya
+                  bertanggung jawab sepenuhnya atas kebenaran data tersebut.
+                  <span style="color:red">*</span>
+                </span>
+              </label>
+
+              <div id="areaTtd" style="opacity: .5; pointer-events: none;">
+                <label class="field-label">Tanda Tangan Pemohon <span style="color:red">*</span></label>
+                <p class="helper" style="margin-top: 0;">Tanda tangani di dalam kotak menggunakan jari atau tetikus.</p>
+                <canvas id="kanvasTtd" width="600" height="200"
+                        style="width: 100%; max-width: 600px; height: auto; aspect-ratio: 3 / 1; background: #fff; border: 2px dashed #94a3b8; border-radius: 8px; touch-action: none; display: block;"></canvas>
+                <input type="hidden" id="ttdPemohon" name="ttd_pemohon" value="<?= esc($_POST['ttd_pemohon'] ?? '') ?>">
+                <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+                  <button type="button" id="btnHapusTtd" class="btn-secondary">Hapus Tanda Tangan</button>
+                  <button type="button" id="btnPratinjauFormulir" class="btn-secondary">Lihat Pratinjau Formulir</button>
+                </div>
+              </div>
+
+              <div id="kotakPratinjau" style="display: none; margin-top: 16px;">
+                <p class="helper" style="margin-top: 0;">Pratinjau formulir yang akan dikirim:</p>
+                <img id="gambarPratinjau" alt="Pratinjau formulir F-2.01"
+                     style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px;">
+              </div>
+              <div id="pesanPratinjau" style="display: none; margin-top: 12px; padding: 12px; background: #fef2f2; border-left: 4px solid #ef4444; border-radius: 6px; color: #991b1b;"></div>
+            </div>
+            <?php endif; ?>
 
             <!-- File Upload Multiple -->
             <div>
               <label class="field-label">Unggah Dokumen Pendukung <span style="color:red">*</span></label>
-              <div style="margin-bottom: 20px; padding: 15px; background: #eff6ff; border-radius: 8px; border-left: 4px solid #3b82f6;">
-                <h4 style="margin-top: 0; color: #1d4ed8; font-size: 16px;">
+              <div class="f-doc-group">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
+                  <?php if (!FORMULIR_F201_KEMATIAN_AUTO_ENABLED): ?>
                   <div class="file-input-group" id="fileGroupWajib1">
                     <select name="doc_type[]" class="file-type-select" required>
                       <option value="formulir_f201" selected>Formulir F-2.01 Kematian</option>
@@ -571,8 +689,9 @@ function esc($string) {
                       <span id="fileNameWajib1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
+                  <?php endif; ?>
 
                   <div class="file-input-group" id="fileGroupWajib2">
                     <select name="doc_type[]" class="file-type-select" required>
@@ -583,7 +702,7 @@ function esc($string) {
                       <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
 
                   <div class="file-input-group" id="fileGroupWajib3">
@@ -595,25 +714,25 @@ function esc($string) {
                       <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
 
                   <div class="file-input-group" id="fileGroupWajib4">
                     <select name="doc_type[]" class="file-type-select" required>
-                      <option value="foto_selfie" selected>Foto Selfie Pemohon Memegang Formulir</option>
+                      <option value="foto_selfie" selected><?= esc($labelSelfie) ?></option>
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib4">Upload Foto Selfie</label>
                       <span id="fileNameWajib4" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputWajib4" name="dokumen[]" accept="image/jpeg,image/png" required class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib4">Maksimal 1MB per file</div>
+                    <div class="file-size-warning" id="fileSizeWajib4">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
                 </div>
               </div>
 
-              <div style="margin-bottom: 20px; padding: 15px; background: #f7fee7; border-radius: 8px; border-left: 4px solid #65a30d;">
-                <h4 style="margin-top: 0; color: #365314; font-size: 16px;">
+              <div class="f-doc-group f-doc-group--opsional">
+                <h4 class="f-doc-group__judul">
                   <i class="fas fa-check-circle"></i> Dokumen Opsional (Jika Ada)
                 </h4>
                 <div id="opsionalUploadContainer">
@@ -631,7 +750,7 @@ function esc($string) {
                       <span id="fileNameOpsional1" class="file-name">Belum ada file dipilih</span>
                       <input type="file" id="fileInputOpsional1" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input">
                     </div>
-                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 1MB per file (Opsional)</div>
+                    <div class="file-size-warning" id="fileSizeOpsional1">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
                   </div>
                 </div>
                 <button type="button" class="btn-secondary mt-2" onclick="addOptionalFileInput()">
@@ -639,13 +758,18 @@ function esc($string) {
                 </button>
               </div>
               
-              <p class="helper"><strong>Dokumen wajib:</strong> 
+              <p class="helper"><strong>Dokumen wajib:</strong>
               <ol>
+                <?php if (!FORMULIR_F201_KEMATIAN_AUTO_ENABLED): ?>
                 <li>Formulir F-2.01 Kematian</li>
+                <?php endif; ?>
                 <li>Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan</li>
                 <li>KK/KTP/Surat Kehilangan KK/KTP yang meninggal</li>
-                <li>Foto Selfie Pemohon Memegang Formulir</li>
+                <li><?= esc($labelSelfie) ?></li>
               </ol>
+              <?php if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED): ?>
+              <strong>Formulir F-2.01 dibuat otomatis oleh sistem</strong> dari isian Anda, jadi tidak perlu diunggah.<br>
+              <?php endif; ?>
               <strong>Format:</strong> JPG, JPEG, JFIF, JPE, PNG. <strong>Maksimal 5 MB per file; gambar dikompresi menjadi kurang dari 500 KB.</strong></p>
             </div>
 
@@ -823,7 +947,7 @@ function esc($string) {
         <span id="fileNameOpsional${fileCounter.opsional}" class="file-name">Belum ada file dipilih</span>
         <input type="file" id="fileInputOpsional${fileCounter.opsional}" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input">
       </div>
-      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 1MB per file (Opsional)</div>
+      <div class="file-size-warning" id="fileSizeOpsional${fileCounter.opsional}">Maksimal 5 MB per file (Opsional, dikompres otomatis)</div>
       <button type="button" class="btn-remove" onclick="removeOptionalFileInput(${fileCounter.opsional})">Hapus</button>
     `;
     container.appendChild(newFileGroup);
@@ -839,7 +963,7 @@ function esc($string) {
           newFileNameSpan.textContent = file.name;
           
           if (file.size > MAX_FILE_SIZE) {
-            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+            newFileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
             this.value = '';
             newFileNameSpan.textContent = 'File terlalu besar, pilih file lain';
           } else {
@@ -847,7 +971,7 @@ function esc($string) {
           }
         } else {
           newFileNameSpan.textContent = 'Belum ada file dipilih';
-          newFileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+          newFileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
         }
       });
     }
@@ -878,7 +1002,7 @@ function esc($string) {
             fileNameSpan.textContent = file.name;
             
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -886,7 +1010,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
           }
         });
       }
@@ -902,7 +1026,7 @@ function esc($string) {
             const file = this.files[0];
             fileNameSpan.textContent = file.name;
             if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (melebihi 1MB)</span>`;
+              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
               this.value = '';
               fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
             } else {
@@ -910,7 +1034,7 @@ function esc($string) {
             }
           } else {
             fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 1MB per file (Opsional)';
+            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file (Opsional, dikompres otomatis)';
           }
         });
       }
@@ -927,7 +1051,7 @@ function esc($string) {
       if (input.files.length > 0) {
         const file = input.files[0];
         if (file.size > MAX_FILE_SIZE) {
-          errorMessages.push(`File "${file.name}" melebihi batas 1MB`);
+          errorMessages.push(`File "${file.name}" belum berhasil dikompres, pilih ulang file tersebut`);
           hasError = true;
         }
       }
@@ -938,7 +1062,8 @@ function esc($string) {
     const identitasInput = document.getElementById('fileInputWajib3');
     const selfieInput = document.getElementById('fileInputWajib4');
 
-    if (!formulirInput.files.length) {
+    // formulirInput tidak ada saat formulir dibuat sistem.
+    if (formulirInput && !formulirInput.files.length) {
       errorMessages.push('Formulir F-2.01 Kematian wajib diupload');
       hasError = true;
     }
@@ -951,10 +1076,22 @@ function esc($string) {
       hasError = true;
     }
     if (!selfieInput.files.length) {
-      errorMessages.push('Foto Selfie Pemohon Memegang Formulir wajib diupload');
+      errorMessages.push(<?= json_encode($labelSelfie . ' wajib diupload', JSON_UNESCAPED_UNICODE) ?>);
       hasError = true;
     }
-    
+
+    // Pernyataan dan tanda tangan hanya ada saat formulir dibuat sistem.
+    const cekPernyataan = document.getElementById('pernyataanBenar');
+    if (cekPernyataan && !cekPernyataan.checked) {
+      errorMessages.push('Centang pernyataan kebenaran data terlebih dahulu');
+      hasError = true;
+    }
+    const inputTtd = document.getElementById('ttdPemohon');
+    if (inputTtd && !inputTtd.value) {
+      errorMessages.push('Tanda tangan pemohon wajib diisi');
+      hasError = true;
+    }
+
     // Validasi required fields
     const requiredFields = this.querySelectorAll('[required]');
     requiredFields.forEach(field => {
@@ -984,6 +1121,9 @@ function esc($string) {
   });
   </script>
 <script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<?php if (FORMULIR_F201_KEMATIAN_AUTO_ENABLED): ?>
+<script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="aktaKematianForm" data-pratinjau="pratinjau_formulir_kematian.php"></script>
+<?php endif; ?>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

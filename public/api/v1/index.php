@@ -25,8 +25,8 @@ set_exception_handler(static function (Throwable $e) use ($requestId): void {
 require_once __DIR__.'/../../../app/Api/Router.php';
 require_once __DIR__.'/../../../app/config/env_loader.php';
 loadEnv(__DIR__.'/../../../app/config/.env');
-// loadEnv() menerapkan APP_TIMEZONE milik website (saat ini Asia/Jakarta) dan menimpa
-// baris di atas. Kontrak API menjanjikan WITA, jadi tegaskan ulang setelah env dimuat.
+// loadEnv() menerapkan APP_TIMEZONE milik website dan menimpa baris di atas.
+// Kontrak API menjanjikan WITA, jadi tegaskan ulang setelah env dimuat.
 date_default_timezone_set('Asia/Makassar');
 if (getenv('MOBILE_API_ENABLED')!=='true') Siprima\Api\fail(503,'API_NOT_ENABLED','API mobile belum diaktifkan.');
 $https=(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off') || (int)($_SERVER['SERVER_PORT']??0)===443;
@@ -46,7 +46,11 @@ if (in_array($method,['POST','PATCH'],true)) {
     if (in_array($path,['/uploads','/auth/register-village-officer'],true) && $contentType!=='multipart/form-data')
         Siprima\Api\fail(415,'UNSUPPORTED_MEDIA_TYPE','Endpoint ini membutuhkan multipart/form-data.');
     if ($contentType==='multipart/form-data' && $method==='POST' && in_array($path,['/uploads','/auth/register-village-officer'],true)) {
-        if ((int)($_SERVER['CONTENT_LENGTH']??0)>2097152) Siprima\Api\fail(413,'PAYLOAD_TOO_LARGE','Permintaan maksimal 2 MB.');
+        // Image uploads carry a 5 MB file plus multipart overhead; the ADD assignment letter
+        // is a 1 MB PDF and keeps the tighter envelope.
+        $bodyLimit=$path==='/uploads'?6291456:2097152;
+        if ((int)($_SERVER['CONTENT_LENGTH']??0)>$bodyLimit)
+            Siprima\Api\fail(413,'PAYLOAD_TOO_LARGE',$path==='/uploads'?'Permintaan unggahan gambar maksimal 6 MB; berkas maksimal 5 MB.':'Permintaan maksimal 2 MB.');
         $input=$_POST;$files=$_FILES;
     } else {
         if ($contentType!=='application/json') Siprima\Api\fail(415,'UNSUPPORTED_MEDIA_TYPE','Gunakan application/json atau multipart pada endpoint unggahan.');

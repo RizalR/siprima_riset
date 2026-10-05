@@ -546,8 +546,9 @@ foreach ($dokumen_data as $doc) {
     <link rel="stylesheet" href="css/edit_lapor_peristiwa.css">
     <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
     <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
-<body>
+<body class="tema-form tema-line">
 
 <div class="layout">
     <!-- SIDEBAR -->
@@ -742,7 +743,7 @@ foreach ($dokumen_data as $doc) {
                         <div class="form-group">
                             <label>Keterangan Tambahan</label>
                             <textarea name="keterangan" class="form-control" rows="3" 
-                                      placeholder="Berikan penjelasan tambahan mengenai peristiwa yang dilaporkan"><?= esc($laporan['keterangan'] ?? '') ?></textarea>
+                                      placeholder="Berikan penjelasan tambahan mengenai peristiwa yang dilaporkan" maxlength="500"><?= esc($laporan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -1402,7 +1403,7 @@ document.getElementById('editPeristiwaForm').addEventListener('submit', function
     }
 });
 </script>
-<script src="/assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

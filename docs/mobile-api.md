@@ -92,7 +92,8 @@ Respons gagal:
 
 - Gunakan `Content-Type: application/json`, kecuali dua endpoint multipart. Aksi tanpa isian tetap mengirim `{}`.
 - `Authorization: Bearer <access_token>` wajib untuk endpoint privat. Cookie website tidak menjadi autentikasi API dan tidak menggantikan token.
-- Body JSON maksimal 256 KB; request multipart maksimal 2 MB. Server hosting dapat mempunyai batas lebih kecil, sehingga sesuaikan `post_max_size` dan `upload_max_filesize`.
+- Body JSON maksimal 256 KB; request multipart maksimal 6 MB pada `POST /uploads` dan 2 MB pada pendaftaran ADD. Server hosting dapat mempunyai batas lebih kecil, sehingga sesuaikan `post_max_size` dan `upload_max_filesize`.
+- `POST /uploads` membutuhkan ekstensi PHP **GD** dan **EXIF** pada runtime web. Tanpa keduanya endpoint menjawab 503 `IMAGE_PROCESSOR_UNAVAILABLE`, sehingga verifikasi ketersediaannya sebelum mengaktifkan API pada lingkungan tujuan.
 - Daftar berisi `data.items` dan `data.pagination` (`page`, `per_page`, `total`). Default 20 item, maksimal 100; page maksimal 10.000.
 - Daftar permohonan menerima `service_code`, `status`, dan `q` (pencarian nama subjek, maksimal 100 karakter). Filter selalu berada dalam lingkup akun.
 - Field bebas seperti role, id_user, nama tabel, status operator untuk layanan umum, atau path ditolak. Validasi final selalu di server.
@@ -171,11 +172,15 @@ Nilai contoh bukan data untuk dikirim ke produksi. Ganti ID wilayah dan semua re
 | Pindah masuk | formulir_pindah, kk_ktp, foto_pemohon | formulir_pindah, kk_ktp, foto_pemohon |
 | Peristiwa | foto_selfie | Tidak membuat laporan baru |
 
-Kelahiran juga mewajibkan salah satu `kk` atau `suket_kehilangan_kk`; hal ini tersedia sebagai `required_document_groups`. Berkas persyaratan hanya JPG/PNG valid maksimal 1 MB per berkas, dengan pemeriksaan MIME aktual, isi gambar, ukuran, dan ekstensi. Surat tugas pendaftaran ADD memakai PDF valid maksimal 1 MB melalui endpoint pendaftaran, bukan `/uploads`.
+Kelahiran juga mewajibkan salah satu `kk` atau `suket_kehilangan_kk`; hal ini tersedia sebagai `required_document_groups`. Berkas persyaratan hanya JPG/PNG valid maksimal 5 MB per berkas, dengan pemeriksaan MIME aktual, isi gambar, ukuran, dan ekstensi. Surat tugas pendaftaran ADD memakai PDF valid maksimal 1 MB melalui endpoint pendaftaran, bukan `/uploads`.
 
-Batas ukuran dan daftar MIME bukan angka tetap di klien: bacalah `max_file_bytes` dan `mime_types` dari `GET /services/{service_code}`. Server memakai konstanta yang sama (`Siprima\Api\Uploads::MAX_BYTES` dan `::MIME_TYPES`) untuk mengumumkan dan menegakkan batas, sehingga keduanya tidak dapat berbeda.
+Batas ukuran dan daftar MIME bukan angka tetap di klien: bacalah `max_file_bytes` dan `mime_types` dari `GET /services/{service_code}`. Server memakai konstanta yang sama (`Siprima\Api\Uploads::MAX_IMAGE_BYTES` dan `::MIME_TYPES`) untuk mengumumkan dan menegakkan batas, sehingga keduanya tidak dapat berbeda.
 
-**Wajib bagi klien Android:** kamera ponsel menghasilkan foto 3–8 MB, jauh di atas batas 1 MB. Kompres dan perkecil gambar di perangkat sebelum mengunggah — sasaran praktis: sisi terpanjang sekitar 1600 px dan kualitas JPEG sekitar 80, lalu periksa ulang ukuran hasilnya terhadap `max_file_bytes` sebelum request dikirim. Tanpa langkah ini mayoritas pengajuan akan gagal di 422 `INVALID_UPLOAD` pada tahap unggah persyaratan.
+**Kompresi gambar di server.** Gambar persyaratan diproses ulang sebelum disimpan: apa pun yang diterima, hasil simpan selalu di bawah 500.000 byte. JPG tetap JPG dengan orientasi EXIF diterapkan, PNG tetap PNG dengan transparansi dipertahankan. Tidak ada pemotongan atau penghapusan latar; ukuran diprioritaskan, sehingga kualitas JPEG dan resolusi dapat turun secara proporsional. Katalog mengumumkan `max_file_bytes` (batas kiriman), `max_stored_file_bytes` (batas hasil simpan), `max_image_pixels`, dan `max_image_dimension`. Respons `POST /uploads` mengembalikan `file_size` hasil simpan beserta `original_file_size`, `width`, dan `height`.
+
+**Catatan bagi klien Android:** kamera ponsel menghasilkan foto 3–8 MB. Foto sampai 5 MB dapat dikirim apa adanya dan server yang mengecilkannya; di atas itu tetap ditolak 422 `INVALID_UPLOAD`. Mengompres di perangkat masih dianjurkan untuk menghemat kuota dan waktu unggah pengguna, tetapi bukan lagi syarat agar pengajuan berhasil. Gambar melebihi 24 megapiksel atau sisi 16.000 piksel ditolak dengan `IMAGE_DIMENSIONS_TOO_LARGE`; runtime tanpa GD/EXIF menjawab 503 `IMAGE_PROCESSOR_UNAVAILABLE`.
+
+Envelope multipart `POST /uploads` dibatasi 6 MB agar muat berkas 5 MB beserta overhead; endpoint pendaftaran ADD tetap 2 MB.
 
 Terdapat batas 50 unggahan sementara per akun dan maksimal 30 referensi per kiriman. Unggahan milik akun lain, kedaluwarsa, atau sudah dipakai ditolak. Penyimpanan berkas berada di `public/user/uploads/mobile` dan ditolak akses HTTP langsung; metadata berkas memakai format JSON yang dapat dibaca endpoint dokumen website. Cron juga menangani file mobile yatim tanpa metadata yang berumur lebih dari 48 jam, untuk memulihkan kasus proses terhenti setelah pemindahan berkas tetapi sebelum pencatatan SQL.
 

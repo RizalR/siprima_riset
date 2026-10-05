@@ -144,6 +144,7 @@ if (isset($koneksi)) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - SI PRIMA</title>
     <link rel="stylesheet" href="assets/css/register.css">
+    <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
     <style>
         .error-message {
             display: none;
@@ -265,16 +266,17 @@ if (isset($koneksi)) {
             <input type="email" id="email" name="email" value="<?= htmlspecialchars($formData['email']) ?>" required>
             <div id="emailError" class="error-message">Format email tidak valid</div>
 
+            <span data-password-rules-config="<?= htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8') ?>" hidden></span>
             <label>Password</label>
             <div class="password-wrapper">
-                <input type="password" id="password" name="password" required>
+                <input type="password" id="password" name="password" required data-password-rules>
                 <span id="togglePassword" class="toggle">👁️</span>
             </div>
             <div id="passwordError" class="error-message"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
 
             <label>Konfirmasi Password</label>
             <div class="password-wrapper">
-                <input type="password" id="confirm_password" name="confirm_password" required>
+                <input type="password" id="confirm_password" name="confirm_password" required data-password-match="password">
                 <span id="toggleConfirmPassword" class="toggle">👁️</span>
             </div>
             <div id="confirmError" class="error-message">Konfirmasi password tidak cocok</div>
@@ -624,5 +626,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<script src="assets/js/password_rules.js?v=20260922-1" defer></script>
 </body>
 </html>
