@@ -7,6 +7,7 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
+require_once __DIR__ . '/anggota_kk_kartu.php';
 
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
     header('Location: ../login.php?error=session_expired');
@@ -29,7 +30,7 @@ if ($resubmitted_col_check && $resubmitted_col_check->num_rows > 0) {
 // Batas akses horizontal: permohonan hanya bisa dibuka pemiliknya sendiri.
 $stmt = $koneksi->prepare("SELECT
     id, nama_pemohon, nik_pemohon, nama_kecamatan, nama_desa,
-    nama_kepalaKeluarga, nik_subjek, keterangan,
+    nama_kepalaKeluarga, nik_subjek, keterangan, anggotaKeluarga,
     dokumen, status, alasan, nama_folder, kategori_layanan
     FROM tb_kartukeluarga
     WHERE id = ? AND id_user = ?");
@@ -74,7 +75,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nik_subjek = trim((string)($_POST['nik_subjek'] ?? ''));
     $keterangan = trim((string)($_POST['keterangan'] ?? ''));
 
-    $errors = siprima_kk_layanan_validasi($config, $nama_subjek, $nik_subjek, $keterangan);
+    // Perubahan data: nama & NIK diambil dari orang pertama, daftar lengkap disimpan di anggotaKeluarga.
+    $anggota_json = null;
+    if (!empty($config['anggota'])) {
+        $errors = siprima_kk_perubahan_validasi($_POST, $keterangan, $daftar_perubahan);
+        $nama_subjek = (string)($daftar_perubahan[0]['nama'] ?? '');
+        $nik_subjek = (string)($daftar_perubahan[0]['nik'] ?? '');
+        if (!$errors) $anggota_json = json_encode($daftar_perubahan);
+    } elseif (!empty($config['daftar_biodata'])) {
+        // Cetak biodata bisa untuk beberapa orang; orang pertama mengisi kolom nama & NIK subjek.
+        $errors = siprima_kk_biodata_validasi($_POST, $daftar_biodata);
+        $nama_subjek = (string)($daftar_biodata[0]['nama'] ?? '');
+        $nik_subjek = (string)($daftar_biodata[0]['nik'] ?? '');
+        if (!$errors) $anggota_json = json_encode($daftar_biodata);
+    }
+    if (empty($errors)) $errors = siprima_kk_layanan_validasi($config, $nama_subjek, $nik_subjek, $keterangan);
 
     // nama_folder berasal dari DB, tetapi tetap dicek agar unggahan tidak pernah keluar dari uploads/kk/.
     $folder_name = (string)($permohonan['nama_folder'] ?? '');
@@ -110,6 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             nama_kepalaKeluarga = ?,
             nik_subjek = ?,
             keterangan = ?,
+            anggotaKeluarga = COALESCE(?, anggotaKeluarga),
             dokumen = ?,
             status = 'diajukan',
             alasan = NULL,
@@ -121,10 +137,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Terjadi gangguan sistem saat memperbarui permohonan. Silakan coba lagi.';
         } else {
             $stmt->bind_param(
-                'ssssii', // 4 string sesuai daftar SET lalu WHERE id, id_user
+                'sssssii', // 5 string sesuai daftar SET lalu WHERE id, id_user
                 $nama_subjek,
                 $nik_subjek,
                 $keterangan,
+                $anggota_json,
                 $dokumen_json,
                 $permohonan_id,
                 $user_id
@@ -181,7 +198,7 @@ $link_f106 = $kategori === 'perubahan_data' ? siprima_kk_link_f106($koneksi) : '
   <link rel="stylesheet" href="css/edit_permohonan_akta_kelahiran.css">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
-  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261009-1">
 </head>
 <body class="tema-form tema-line">
 
@@ -250,6 +267,58 @@ $link_f106 = $kategori === 'perubahan_data' ? siprima_kk_link_f106($koneksi) : '
 
             <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">Data yang Diajukan</h3>
 
+            <?php if (!empty($config['anggota'])): ?>
+            <?php
+            // Perubahan data: kartu diisi dari isian yang gagal disimpan, lalu dari data tersimpan;
+            // berkas lama tanpa daftar per orang memakai nama & NIK yang tersimpan.
+            $pengaturan_kartu = ['nik_wajib' => true, 'terbuka' => true, 'tambahan' => siprima_kk_perubahan_field_tambahan()];
+            $daftar_awal = siprima_f101_anggota_dari_post($_POST, array_keys($pengaturan_kartu['tambahan']));
+            if (!$daftar_awal) {
+                $daftar_awal = json_decode((string)($permohonan['anggotaKeluarga'] ?? ''), true);
+                if (!is_array($daftar_awal) || !$daftar_awal) {
+                    $daftar_awal = [['nama' => $permohonan['nama_kepalaKeluarga'] ?? '', 'nik' => $permohonan['nik_subjek'] ?? '']];
+                }
+            }
+            ?>
+            <p class="helper">
+              Isi nama dan NIK orang yang datanya diubah, lalu isi hanya data yang berubah. Yang dibiarkan
+              kosong berarti tidak ada perubahan. Jika lebih dari satu orang, tekan <strong>Tambah Orang yang Datanya Diubah</strong>.
+            </p>
+            <div id="anggotaWadah" style="margin-top:10px;">
+              <?php foreach ($daftar_awal as $i => $a): ?>
+                <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1, $pengaturan_kartu); ?>
+              <?php endforeach; ?>
+            </div>
+            <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null, $pengaturan_kartu); ?></template>
+            <button type="button" id="btnTambahAnggota" class="btn-secondary mt-2">
+              + Tambah Orang yang Datanya Diubah
+            </button>
+            <p id="pesanAnggota" class="helper" style="display:none; color:#b45309;"></p>
+            <?php elseif (!empty($config['daftar_biodata'])): ?>
+            <?php
+            // Urutan sumber: isian yang gagal dikirim, daftar tersimpan, lalu kolom tunggal permohonan lama.
+            $daftar_awal = siprima_f101_anggota_dari_post($_POST);
+            if (!$daftar_awal) {
+                $daftar_awal = json_decode((string)($permohonan['anggotaKeluarga'] ?? ''), true);
+                if (!is_array($daftar_awal) || !$daftar_awal) {
+                    $daftar_awal = [['nama' => $permohonan['nama_kepalaKeluarga'] ?? '', 'nik' => $permohonan['nik_subjek'] ?? '']];
+                }
+            }
+            ?>
+            <p class="helper">
+              Isi nama dan NIK pemilik biodata. Jika lebih dari satu orang, tekan <strong>Tambah Orang</strong>.
+            </p>
+            <div id="anggotaWadah" style="margin-top:10px;">
+              <?php foreach ($daftar_awal as $i => $a): ?>
+                <?php siprima_kk_kartu_biodata(is_array($a) ? $a : [], $i + 1); ?>
+              <?php endforeach; ?>
+            </div>
+            <template id="anggotaTemplate"><?php siprima_kk_kartu_biodata([], null); ?></template>
+            <button type="button" id="btnTambahAnggota" class="btn-secondary mt-2">
+              + Tambah Orang
+            </button>
+            <p id="pesanAnggota" class="helper" style="display:none; color:#b45309;"></p>
+            <?php else: ?>
             <div class="form-grid-2">
               <div>
                 <label class="field-label"><?= esc($config['label_nama']) ?> <span style="color:red">*</span></label>
@@ -260,6 +329,7 @@ $link_f106 = $kategori === 'perubahan_data' ? siprima_kk_link_f106($koneksi) : '
                 <input type="text" name="nik_subjek" value="<?= esc($permohonan['nik_subjek'] ?? '') ?>" required class="input" placeholder="16 digit NIK" maxlength="16" pattern="[0-9]{16}" inputmode="numeric" title="Harus 16 digit angka">
               </div>
             </div>
+            <?php endif; ?>
 
             <div>
               <label class="field-label"><?= $config['keterangan_wajib'] ? 'Data yang Diubah <span style="color:red">*</span>' : 'Keterangan (Opsional)' ?></label>
@@ -444,6 +514,7 @@ $link_f106 = $kategori === 'perubahan_data' ? siprima_kk_link_f106($koneksi) : '
     }
   });
   </script>
+<?php if (!empty($config['anggota']) || !empty($config['daftar_biodata'])): ?><script src="../assets/js/anggota_kk.js?v=20261009-1"></script><?php endif; ?>
 
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>

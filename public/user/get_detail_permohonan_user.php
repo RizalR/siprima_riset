@@ -7,6 +7,7 @@ require_once __DIR__ . '/service_tracking.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/formulir_f101.php';
+require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
@@ -328,30 +329,7 @@ foreach ($required_fields as $field => $default) {
 
 // Versi terbaca manusia dari daftar anggota. Nilai `anggotaKeluarga` sengaja TIDAK diubah:
 // layanan pindah alamat dan pindah masuk ikut membacanya lewat endpoint yang sama.
-$data['anggotaKeluarga_text'] = '-';
-$daftarAnggota = json_decode((string)($data['anggotaKeluarga'] ?? ''), true);
-if (is_array($daftarAnggota) && $daftarAnggota) {
-    $labelOpsional = function_exists('siprima_f101_field_opsional') ? siprima_f101_field_opsional() : [];
-    $barisAnggota = [];
-    foreach ($daftarAnggota as $i => $anggota) {
-        if (!is_array($anggota)) continue;
-        $nik = trim((string)($anggota['nik'] ?? ''));
-        $hubungan = trim((string)($anggota['hubungan'] ?? ''));
-        $baris = ($i + 1) . '. ' . trim((string)($anggota['nama'] ?? '-'))
-            . ' (NIK: ' . ($nik === '' ? '-' : $nik) . ')'
-            . ' - ' . ($hubungan === '' ? '-' : $hubungan);
-        $perubahan = [];
-        foreach ($labelOpsional as $key => $label) {
-            $nilai = trim((string)($anggota[$key] ?? ''));
-            if ($nilai !== '') $perubahan[] = $label . ': ' . $nilai;
-        }
-        if ($perubahan) $baris .= "
-     Perubahan — " . implode(', ', $perubahan);
-        $barisAnggota[] = $baris;
-    }
-    if ($barisAnggota) $data['anggotaKeluarga_text'] = implode("
-", $barisAnggota);
-}
+$data['anggotaKeluarga_text'] = siprima_kk_anggota_teks($data['anggotaKeluarga'] ?? '');
 
 // Fallback untuk data pemohon
 if (empty($data['nama_pemohon_full']) && isset($data['nama_pemohon'])) {

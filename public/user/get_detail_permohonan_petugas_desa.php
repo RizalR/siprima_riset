@@ -7,6 +7,8 @@ require_once __DIR__ . '/service_tracking.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
+require_once __DIR__ . '/../functions/formulir_f101.php';
+require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
 // Set timezone ke WITA (untuk Indonesia Tengah)
@@ -357,6 +359,9 @@ foreach ($required_fields as $field => $default) {
         $data[$field] = $default;
     }
 }
+
+// Versi terbaca manusia dari daftar anggota; nilai `anggotaKeluarga` tetap dikirim apa adanya.
+$data['anggotaKeluarga_text'] = siprima_kk_anggota_teks($data['anggotaKeluarga'] ?? '');
 
 // Fallback untuk data pemohon
 if (empty($data['nama_pemohon_full']) && isset($data['nama_pemohon'])) {

@@ -26,6 +26,7 @@ try {
     $result = $db->query('SELECT payload, revision FROM tb_document_features WHERE id=1');
     if (!$result || !($row = $result->fetch_assoc())) throw new RuntimeException('Pengaturan belum tersedia. Jalankan migrasi sql/20260923_document_features.sql.');
     $settings = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+    $settings = document_features_lengkapi(is_array($settings) ? $settings : []);
     document_features_validate($settings);
     $loaded = true;
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {

@@ -1,0 +1,145 @@
+/* Halaman FAQ (faq.php dan petugas_desa_faq.php). Kerangka halaman memakai CSS shell masing-masing;
+   berkas ini hanya mengatur isi FAQ. Warna aksen mengikuti pintu: biru untuk pemohon umum, hijau untuk ADD. */
+.faq {
+    --faq-aksen: #1f6fb2;
+    --faq-aksen-lembut: #e8f1fa;
+    --faq-tinta: #1f2a37;
+    --faq-redup: #5b6675;
+    --faq-garis: #dbe2ea;
+    --faq-kartu: #ffffff;
+    max-width: 860px;
+    color: var(--faq-tinta);
+    display: grid;
+    gap: 28px;
+    line-height: 1.6;
+}
+.petugas-desa-ui .faq {
+    --faq-aksen: #176b4d;
+    --faq-aksen-lembut: #e6f2ec;
+}
+.faq, .faq * { box-sizing: border-box; }
+.faq > *, .faq-bagian > * { min-width: 0; }
+.faq p { margin: 0; }
+.faq ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+.faq-kepala { display: grid; gap: 14px; }
+.faq-lead { color: var(--faq-redup); max-width: 65ch; }
+.faq-cari { display: grid; gap: 6px; max-width: 520px; }
+.faq-cari__label { font-size: 13px; font-weight: 600; }
+.faq-cari input {
+    width: 100%;
+    font: inherit;
+    padding: 11px 14px;
+    border: 1px solid var(--faq-garis);
+    border-radius: 8px;
+    background: var(--faq-kartu);
+    color: var(--faq-tinta);
+}
+.faq-cari input:focus { outline: 3px solid var(--faq-aksen-lembut); border-color: var(--faq-aksen); }
+.faq-lompat { display: flex; flex-wrap: wrap; gap: 8px; }
+.faq-lompat a {
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--faq-garis);
+    background: var(--faq-kartu);
+    color: var(--faq-aksen);
+    text-decoration: none;
+}
+.faq-lompat a:hover, .faq-lompat a:focus-visible { border-color: var(--faq-aksen); }
+
+.faq-bagian { display: grid; gap: 0; scroll-margin-top: 16px; }
+.faq-bagian h2 {
+    font-size: 19px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    color: var(--faq-tinta);
+}
+.faq-item {
+    background: var(--faq-kartu);
+    border: 1px solid var(--faq-garis);
+    border-bottom-width: 0;
+    scroll-margin-top: 16px;
+}
+.faq-bagian h2 + .faq-item { border-radius: 10px 10px 0 0; }
+.faq-item:last-of-type { border-bottom-width: 1px; border-radius: 0 0 10px 10px; }
+.faq-bagian h2 + .faq-item:last-of-type { border-radius: 10px; }
+.faq-item summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 14px 44px 14px 16px;
+    font-weight: 600;
+    position: relative;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after {
+    content: "+";
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--faq-aksen);
+}
+.faq-item[open] summary::after { content: "\2212"; }
+.faq-item summary:focus-visible { outline: 3px solid var(--faq-aksen); outline-offset: -3px; }
+.faq-item[open] summary { color: var(--faq-aksen); }
+.faq-jawab { padding: 0 16px 16px; display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.faq-sub { font-weight: 600; margin-top: 4px !important; }
+.faq-dasar {
+    font-size: 13px;
+    color: var(--faq-redup);
+    border-left: 3px solid var(--faq-aksen-lembut);
+    padding-left: 10px;
+}
+.faq-sumber { font-size: 13px; color: var(--faq-redup); margin-top: 12px !important; }
+.faq-kosong {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--faq-aksen-lembut);
+}
+.faq-kontak {
+    background: var(--faq-aksen-lembut);
+    border-radius: 10px;
+    padding: 18px;
+    gap: 10px;
+}
+.faq [hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+    .faq { gap: 22px; }
+    .faq-bagian h2 { font-size: 17px; }
+    .faq-item summary { padding: 13px 40px 13px 14px; }
+    .faq-jawab { padding: 0 14px 14px; }
+}
+
+/* Modal logout halaman pemohon umum: formulir_user.css tidak memuatnya (halaman Formulir menyuntikkan
+   gaya ini lewat JS), jadi nilainya disalin di sini. */
+.faq-umum .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+.faq-umum .modal-overlay.show { display: flex; }
+.faq-umum .modal-box {
+    background: #fff;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 400px;
+    padding: 30px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+.faq-umum .modal-box h3 { margin: 0 0 15px; color: #2c3e50; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.faq-umum .modal-box p { margin-bottom: 25px; color: #555; }
+.faq-umum .modal-actions { display: flex; gap: 15px; justify-content: flex-end; }
+.faq-umum .btn-save, .faq-umum .btn-cancel { color: #fff; border: none; padding: 10px 25px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+.faq-umum .btn-save { background: #3498db; }
+.faq-umum .btn-save:hover { background: #2980b9; }
+.faq-umum .btn-cancel { background: #95a5a6; }
+.faq-umum .btn-cancel:hover { background: #7f8c8d; }

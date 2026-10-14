@@ -422,6 +422,81 @@
   background: var(--form-surface-mati);
 }
 
+/* --- Kartu anggota KK (user/anggota_kk_kartu.php) ------------------------
+   Kartunya sendiri sudah berbingkai, jadi kolom di dalamnya tidak dijadikan
+   kartu lagi. Grid dibuat lebih rapat supaya satu orang tidak memenuhi layar. */
+.tema-form .anggota-kartu .form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* :not([class]) menaikkan bobot di atas aturan "form div:not([class]):has(...)". */
+.tema-form .anggota-kartu .form-grid-2 > div:not([class]) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.tema-form .anggota-kartu .field-label {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.tema-form .anggota-kartu .anggota-inti {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .tema-form .anggota-kartu .anggota-inti {
+    grid-template-columns: 2fr 1.4fr 1fr;
+  }
+
+  /* Kartu cetak biodata hanya berisi nama + NIK. */
+  .tema-form .anggota-kartu .anggota-inti--biodata {
+    grid-template-columns: 2fr 1.4fr;
+  }
+}
+
+@media (min-width: 992px) {
+  .tema-form .anggota-kartu .anggota-ubah .form-grid-2 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tema-form .btn-lipat-anggota {
+  padding: 4px 10px;
+  border: 1px solid var(--form-border-strong);
+  border-radius: 6px;
+  background: var(--form-surface);
+  color: var(--form-label);
+  cursor: pointer;
+}
+
+.tema-form .anggota-ringkas {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--form-hint);
+}
+
+.tema-form .anggota-kartu.terlipat .anggota-ringkas {
+  display: block;
+}
+
+.tema-form .anggota-kartu.terlipat .anggota-badan {
+  display: none;
+}
+
+.tema-form .anggota-kartu.terlipat .anggota-kepala {
+  margin-bottom: 0 !important;
+}
+
 /* --- Layar kecil --------------------------------------------------------- */
 @media (max-width: 480px) {
   /* 16px mencegah iOS memperbesar halaman sendiri saat kolom difokuskan. */

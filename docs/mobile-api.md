@@ -1,8 +1,8 @@
 # API Android SIPRIMA
 
-Versi kontrak: 1.0.0. Implementasi lokal diselesaikan 14 September 2026 berdasarkan [brief Android](../../build_app_android_SIPRIMA.md).
+Versi kontrak: 1.0.0. Implementasi lokal diselesaikan 14 September 2026 berdasarkan [brief Android](../../android/build_app_android_SIPRIMA.md).
 
-API menyediakan **30 operasi** untuk masyarakat dan petugas desa/ADD. Backend tetap menulis tabel layanan website. Tidak ada scraping HTML atau koneksi Android langsung ke MySQL.
+API menyediakan **31 operasi** untuk masyarakat dan petugas desa/ADD. Backend tetap menulis tabel layanan website. Tidak ada scraping HTML atau koneksi Android langsung ke MySQL.
 
 Artefak utama:
 
@@ -34,7 +34,7 @@ Base URL: `{public_url}/api/v1`. Nilai `public_url` bisa berada di root domain a
 | GET | `/service-availability` | Jam/event WITA dan waktu server; publik, dibatasi rate limit |
 | GET | `/references/{type}` | `kecamatan` atau `desa`; untuk desa wajib query `kecamatan_id` |
 | GET, POST | `/applications` | Daftar/pencarian/filter dan pembuatan permohonan |
-| GET, PATCH | `/applications/{application_ref}` | Detail dan perbaikan sesuai izin serta revision |
+| GET, PATCH | `/applications/{application_ref}` | Detail (termasuk `region` berisi nama kecamatan/desa) dan perbaikan sesuai izin serta revision |
 | POST | `/applications/{application_ref}/resubmit` | Mengajukan kembali permohonan ditolak tanpa mengganti data |
 | PATCH | `/applications/{application_ref}/status` | Khusus ADD untuk laporan peristiwa dalam wilayah tugas |
 | POST | `/uploads` | Multipart satu berkas sementara milik akun dan layanan |
@@ -44,8 +44,9 @@ Base URL: `{public_url}/api/v1`. Nilai `public_url` bisa berada di root domain a
 | GET | `/documents/{document_ref}/download` | Berkas berotorisasi, respons biner |
 | POST | `/applications/{application_ref}/receipt` | Konfirmasi sudah/belum masuk setelah masa cek email |
 | POST | `/applications/{application_ref}/feedback` | Rating aplikasi, rating pelayanan, dan pesan |
-| GET | `/notifications` | Notifikasi akun dengan pagination |
+| GET | `/notifications` | Notifikasi akun dengan pagination, ditambah `unread_count` (seluruh notifikasi belum dibaca) untuk badge |
 | PATCH | `/notifications/{notification_ref}` | Menandai dibaca dengan `{"read":true}` |
+| POST | `/forms/{form_code}/preview` | Pratinjau halaman pertama formulir digital (`f101`) tanpa menyimpan apa pun |
 
 Endpoint `whistleblowing-publications.php` yang sudah ada tidak diubah dan tetap memakai kontraknya sendiri. Kanal RS/KUA/AHLAK, operator, admin mobile, push notification, ASPRIMA, dan nama bayi di luar rilis API ini.
 
@@ -63,6 +64,35 @@ Endpoint `whistleblowing-publications.php` yang sudah ada tidak diubah dan tetap
 Temuan kode website: halaman ADD laporan peristiwa merupakan halaman penanganan laporan warga, bukan formulir pembuatan laporan baru. Karena itu katalog ADD mengembalikan `can_create=false` untuk peristiwa; endpoint `/status` menyediakan tindakan tersebut. ADD tidak mendapat akses semua permohonan warga untuk lima layanan lainnya.
 
 API menggunakan ID wilayah sebagai dasar otorisasi. Rekaman legacy yang hanya mempunyai nama wilayah tanpa ID konsisten perlu diperiksa/dibenahi oleh pengelola sebelum pilot; API tidak menyamakan nama bebas dengan bukti penugasan.
+
+### Kategori layanan (diselaraskan dengan website, 9 Oktober 2026)
+
+Layanan `kk` dan `kelahiran` mempunyai kategori seperti di website. Semua kategori tetap disimpan di tabel yang sama dan dibedakan oleh satu kolom:
+
+| service_code | Isian kategori | Kategori (bawaan dicetak tebal) |
+|---|---|---|
+| `kk` | `kategori_layanan` | **`kk_baru`**, `kk_hilang`, `cetak_biodata`, `perubahan_data` |
+| `kelahiran` | `jenis_permohonan` | **`baru_belum_nik`**, `baru_sudah_nik`, `pembaruan`, `hilang` |
+
+- `GET /services/{code}` mengembalikan `category_field`, `default_category`, dan `categories`. Tiap entri `categories` memuat `label`, `fields`, `required_fields`, `field_schema`, `required_documents`, `optional_documents`, dan `required_document_groups` milik kategori itu. Isian dan dokumen di tingkat atas adalah milik kategori bawaan.
+- Kirim kategori sebagai isian biasa, misalnya `"fields":{"kategori_layanan":"cetak_biodata",...}`. Tanpa isian itu, server memakai kategori bawaan, sehingga klien lama tetap membuat KK Baru / akta bayi baru lahir seperti sebelumnya.
+- Kategori tidak dapat diubah lewat PATCH (422). Ajukan permohonan baru untuk kategori lain.
+- `POST /uploads` menerima `doc_type` dari kategori mana pun pada layanan itu. Kecocokan dokumen dengan kategori diperiksa saat dilampirkan ke permohonan (422 `INVALID_UPLOAD` / `MISSING_DOCUMENTS`).
+- `anggotaKeluarga` pada `kk` divalidasi dengan validator website yang sama. `field_schema.anggotaKeluarga` memuat `item_fields`, `item_required`, `item_enums`, dan `item_labels` (label isian per orang dari website, misalnya `gol_darah` → "Golongan Darah"):
+  - `kk_baru`: nama wajib; NIK opsional; `hubungan` dari daftar tetap (Kepala Keluarga, Suami, Istri, Anak, Mertua, Orang Tua, Famili, Lainnya; huruf besar-kecil disesuaikan server); delapan data F-1.01 opsional.
+  - `cetak_biodata`: nama dan NIK wajib per orang, NIK tidak boleh kembar, maksimal 50 orang.
+  - `perubahan_data`: nama dan NIK wajib, ditambah data yang berubah (data F-1.01, `nama_ayah`, `nama_ibu`); tiap orang wajib punya minimal satu perubahan kecuali `keterangan` diisi.
+  - Untuk `cetak_biodata` dan `perubahan_data`, orang pertama disalin server ke `nama_kepalaKeluarga`/`nik_subjek`.
+- **Formulir digital F-1.01 (10 Oktober 2026).** Mengikuti sakelar Admin → Manajemen Formulir Digital per persona: `formulir_f101` untuk masyarakat dan `formulir_f101_add` untuk ADD. Bila aktif untuk persona itu, kategori `kk_baru`:
+  - membawa `digital_form` (`code`, `doc_type`, `title`, `statement`, `preview`) dan isian wajib `jenis_permohonan` (pilihan di `field_schema.jenis_permohonan.enum`);
+  - tidak lagi meminta maupun menerima unggahan `formulir_f101`;
+  - mewajibkan `"digital_form":{"signature":"data:image/png;base64,…","agreed":true}` pada `POST /applications` dan `PATCH` perbaikan. Tanda tangan divalidasi dengan validator website (PNG 50–2000 × 20–1000 piksel, harus ada goresan); jaga di bawah ±150 KB karena body JSON dibatasi 256 KB.
+  - Server menyusun halaman F-1.01 dengan fungsi website yang sama seperti `kk.php`, menyimpannya sebagai dokumen `formulir_f101` (`generated`) di depan daftar dokumen, dan mengisi `formulir_dibuat_at`. Perbaikan menandatangani ulang dan mengganti halaman lama.
+  - `POST /forms/f101/preview` dengan `{"fields":{…},"digital_form":{"signature":"…"}}` mengembalikan `{"image":"data:image/jpeg;base64,…","pages":N}` untuk halaman pertama; dibatasi 1 per 2 detik dan 60 per jam per akun, dan 404 bila fitur nonaktif.
+  - `digital_form` untuk kategori/layanan lain ditolak (422 `UNKNOWN_FIELDS`). F-2.01 kelahiran/kematian masih diunggah sebagai foto dari Android.
+  - Prasyarat: migrasi website `20260920_formulir_f101_kartu_keluarga.sql` (kolom `jenis_permohonan`, `formulir_dibuat_at`) dan font `app/data/fonts` di server.
+- `anggotaKeluarga` pada `pindah`/`pindah_online` tidak berubah (tiga isian teks bebas).
+- Prasyarat: migrasi website `20260921_kategori_permohonan_akta_kelahiran.sql` dan `20260927_kategori_layanan_kartu_keluarga.sql` harus sudah terpasang; `mobile_api_migrate.php --check` memeriksanya.
 
 `application_ref` berbentuk `kk-123`, `kelahiran-123`, dan seterusnya. Angka yang sama pada dua tabel menghasilkan referensi berbeda. Referensi adalah pengenal, bukan token izin. Nama tabel dan path berkas tidak diterima sebagai input bebas.
 

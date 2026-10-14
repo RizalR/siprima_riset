@@ -20,6 +20,7 @@ $_userSidebarPageMap = [
   'profil.php' => 'profil',
   'formulir_user.php' => 'formulir',
   'whistleblowing.php' => 'whistleblowing',
+  'faq.php' => 'faq',
 ];
 $_userSidebarActive = (string)($userSidebarActive ?? ($_userSidebarPageMap[$_userSidebarPage] ?? ''));
 $_userSidebarItems = [
@@ -29,6 +30,7 @@ $_userSidebarItems = [
   'profil' => ['Profil', 'profil.php'],
   'formulir' => ['Formulir Kependudukan', 'formulir_user.php'],
   'whistleblowing' => ['Whistleblowing', 'whistleblowing.php'],
+  'faq' => ['FAQ & Panduan', 'faq.php'],
 ];
 ?>
 <aside class="sidebar user-sidebar" aria-label="Navigasi akun masyarakat">

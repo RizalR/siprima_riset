@@ -6,6 +6,8 @@ service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
+require_once __DIR__ . '/../../app/config/document_features.php';
 
 $has_resubmitted_at = false;
 $resubmitted_col_check = $koneksi->query("SHOW COLUMNS FROM tb_akta_kematian LIKE 'resubmitted_at'");
@@ -194,6 +196,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
+    // Pernyataan dan tanda tangan WAJIB diulang setiap kali data diubah: tanda tangan hanya
+    // berlaku untuk versi dokumen yang ditandatanganinya.
+    $f201k_signature = null;
+    $formulir_dibuat_at = null;
+    if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED) {
+        if (empty($_POST['pernyataan_benar'])) {
+            $errors[] = 'Centang pernyataan kebenaran data sebelum mengajukan kembali.';
+        }
+        $pesan_ttd = siprima_formulir_validate_signature((string)($_POST['ttd_pemohon'] ?? ''), $f201k_signature);
+        if ($pesan_ttd !== '') $errors[] = $pesan_ttd;
+    }
+
     // ================================================
     // BAGIAN PERBAIKAN: GUNAKAN FOLDER YANG SAMA
     // ================================================
@@ -223,11 +237,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $dokumen_baru = [];
     $uploadedDocTypes = [];
     
+    // Saat formulir dibuat sistem, formulir lama tidak pernah dipertahankan: ia selalu dibuat ulang
+    // (blok render sebelum UPDATE). Path-nya dicatat untuk dihapus SETELAH UPDATE sukses.
+    $formulirLamaPaths = [];
+    if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED) {
+        foreach ($dokumen_data as $doc) {
+            if (($doc['type'] ?? '') === 'formulir_kematian' && !empty($doc['path'])) {
+                $formulirLamaPaths[] = (string)$doc['path'];
+            }
+        }
+    }
+
     // 1. Tambahkan dokumen lama yang dipilih (jika ada)
     if (isset($_POST['existing_docs']) && is_array($_POST['existing_docs'])) {
         foreach ($_POST['existing_docs'] as $doc_index) {
             if (isset($dokumen_data[$doc_index])) {
                 $doc = $dokumen_data[$doc_index];
+                if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && ($doc['type'] ?? '') === 'formulir_kematian') continue;
                 $dokumen_baru[] = $doc;
                 $uploadedDocTypes[] = $doc['type'];
             }
@@ -256,6 +282,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Ambil doc_type dari array yang sesuai
                 $docType = isset($doc_types[$i]) ? $doc_types[$i] : 'lainnya';
+
+                // Pemalsuan: tolak tegas bila klien tetap mengirim unggahan formulir manual.
+                if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && $docType === 'formulir_kematian') {
+                    $errors[] = 'Jenis dokumen tidak valid.';
+                    continue;
+                }
                 
                 // Validasi tipe file
                 if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif']) || 
@@ -302,7 +334,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
     // 3. Validasi dokumen wajib untuk akta kematian
-    $requiredDocs = ['formulir_kematian', 'surat_keterangan_kematian', 'kk_ktp_meninggal'];
+    $requiredDocs = FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED
+        ? ['surat_keterangan_kematian', 'kk_ktp_meninggal']
+        : ['formulir_kematian', 'surat_keterangan_kematian', 'kk_ktp_meninggal'];
     $docTypesInNewData = array_column($dokumen_baru, 'type');
     
     $missingRequired = array_diff($requiredDocs, $docTypesInNewData);
@@ -322,6 +356,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         $errors[] = 'Dokumen wajib belum diupload: ' . implode(', ', $missingNames);
+    }
+    
+    // Formulir dibuat setelah seluruh unggahan/validasi final, sebelum UPDATE: kegagalan render
+    // mencegah penyimpanan data (dokumen dan baris DB tidak pernah saling bertentangan).
+    $formulirBaruName = null;
+    if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && empty($errors)) {
+        try {
+            $formulir_dibuat_at = date('Y-m-d H:i:s');
+            $formulirJpeg = siprima_f201_kematian_render(
+                siprima_f201_kematian_data(
+                    $_POST,
+                    ['nama' => $nama_pemohon, 'nik' => $nik_pemohon],
+                    (string)$nama_kecamatan_db,
+                    (string)$nama_desa_db,
+                    $formulir_dibuat_at
+                ),
+                (string)$f201k_signature
+            );
+
+            $formulirBaruName = 'formulir_kematian_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
+            if (file_put_contents($user_folder_path . $formulirBaruName, $formulirJpeg) === false) {
+                $formulirBaruName = null;
+                throw new RuntimeException('Formulir gagal ditulis ke folder permohonan.');
+            }
+
+            array_unshift($dokumen_baru, [
+                'path' => 'uploads/akta_kematian/' . $folder_name . '/' . $formulirBaruName,
+                'type' => 'formulir_kematian',
+                'original_name' => 'Formulir F-2.01 Kematian (dibuat sistem)',
+                'generated' => true,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Formulir F-2.01 Kematian render error (edit petugas desa): ' . $e->getMessage());
+            $errors[] = 'Formulir belum dapat dibuat. Silakan ulangi tanda tangan lalu coba lagi.';
+        }
     }
     
     // Jika tidak ada error, update data
@@ -355,6 +424,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             nik_saksi2 = ?,
             keterangan = ?,
             dokumen = ?,
+            formulir_dibuat_at = ?,
             status = 'diajukan',
             alasan = NULL,
             {$tanggal_submit_clause}
@@ -362,8 +432,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $dokumen_json = json_encode($dokumen_baru);
         
-        // Perbaiki bind_param - sesuaikan dengan jumlah parameter
-        $stmt->bind_param('ssssiisssssssssssssssssii', 
+        // 26 parameter, urut sama dengan daftar SET di atas lalu WHERE id, id_user.
+        $stmt->bind_param('ssssiissssssssssssssssssii',
             $nama_pemohon,
             $nik_pemohon,
             $no_hp,
@@ -387,11 +457,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $nik_saksi2,
             $keterangan,
             $dokumen_json,
+            $formulir_dibuat_at,
             $permohonan_id,
             $user_id
         );
         
         if ($stmt->execute()) {
+            // Formulir lama dibuang hanya setelah data baru benar-benar tersimpan.
+            $akar = realpath($base_upload_dir);
+            foreach ($formulirLamaPaths as $pathLama) {
+                $lama = realpath($user_folder_path . basename($pathLama));
+                if ($lama !== false && $akar !== false
+                    && strncmp($lama, $akar . DIRECTORY_SEPARATOR, strlen($akar) + 1) === 0
+                    && basename($lama) !== $formulirBaruName
+                    && is_file($lama)) {
+                    @unlink($lama);
+                }
+            }
             logPermohonanStatusHistory(
                 $koneksi,
                 'tb_akta_kematian',
@@ -410,6 +492,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Gagal memperbarui data: " . $stmt->error;
         }
         $stmt->close();
+    }
+
+    // Formulir yang baru dirender tidak jadi dipakai: jangan tinggalkan berkas yatim.
+    if (!empty($errors) && $formulirBaruName !== null && is_file($user_folder_path . $formulirBaruName)) {
+        @unlink($user_folder_path . $formulirBaruName);
     }
 }
 
@@ -733,6 +820,10 @@ foreach ($dokumen_data as $doc) {
                         </div>
                     </div>
 
+                    <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+                    <?php $formulirTtdNama = 'F-2.01 Kematian'; $formulirTtdEdit = true; include __DIR__ . '/petugas_desa_formulir_ttd.php'; ?>
+                    <?php endif; ?>
+
                     <!-- Dokumen yang sudah ada -->
                     <?php if (!empty($dokumen_data)): ?>
                     <div class="form-section">
@@ -761,7 +852,11 @@ foreach ($dokumen_data as $doc) {
                                     <span class="doc-name"><?= esc($doc['original_name'] ?? 'Dokumen') ?></span>
                                 </div>
                                 <div class="doc-actions">
+                                    <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && $doc_type === 'formulir_kematian'): ?>
+                                    <span class="helper" style="font-size: 12px;">Dibuat ulang otomatis</span>
+                                    <?php else: ?>
                                     <input type="checkbox" name="existing_docs[]" value="<?= $index ?>" checked class="doc-checkbox">
+                                    <?php endif; ?>
                                     <?php if (isset($doc['path']) && file_exists(getAbsoluteFilePath($doc['path']))): ?>
                                     <button type="button" class="btn-preview" onclick="previewDocument('<?= htmlspecialchars(siprima_document_token_url(__DIR__, (string)$doc['path']) ?? '', ENT_QUOTES, 'UTF-8') ?>')">
                                         <i class="fas fa-eye"></i> Lihat
@@ -784,7 +879,11 @@ foreach ($dokumen_data as $doc) {
                         <div class="f-doc-group">
                             <p class="f-doc-group__judul"><strong>Petunjuk Dokumen Wajib:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
+                                <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+                                <li><strong>Formulir F-2.01 Kematian</strong> dibuat otomatis oleh sistem, tidak perlu diunggah</li>
+                                <?php else: ?>
                                 <li><strong>Formulir F-2.01 Kematian</strong> (diisi lengkap dan ditandatangani)</li>
+                                <?php endif; ?>
                                 <li><strong>Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan</strong></li>
                                 <li><strong>KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal</strong></li>
                             </ul>
@@ -797,7 +896,9 @@ foreach ($dokumen_data as $doc) {
                                 <input type="hidden" name="file_index_new[]" value="0">
                                 <select name="doc_type_new[]" class="dokumen-type-select">
                                     <option value="">Pilih Jenis Dokumen</option>
+                                    <?php if (!FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
                                     <option value="formulir_kematian">Formulir F-2.01 Kematian</option>
+                                    <?php endif; ?>
                                     <option value="surat_keterangan_kematian">Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan</option>
                                     <option value="kk_ktp_meninggal">KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal</option>
                                     <option value="ktp_ayah">KTP Ayah</option>
@@ -822,7 +923,7 @@ foreach ($dokumen_data as $doc) {
                         </button>
                         
                         <p style="margin-top: 10px; color: #6b7280; font-size: 14px;">
-                            <strong>Dokumen wajib:</strong> Formulir F-2.01 Kematian, Surat Keterangan Kematian, dan KK/KTP yang meninggal. 
+                            <strong>Dokumen wajib:</strong> <?= FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED ? 'Surat Keterangan Kematian dan KK/KTP yang meninggal (formulir F-2.01 dibuat sistem).' : 'Formulir F-2.01 Kematian, Surat Keterangan Kematian, dan KK/KTP yang meninggal.' ?> 
                             <br><strong>Format:</strong> JPG, JPEG, JFIF, JPE, PNG. <strong>Maksimal 5 MB per file; gambar dikompresi menjadi kurang dari 500 KB.</strong>
                         </p>
                     </div>
@@ -960,7 +1061,9 @@ function addFileInput() {
         <input type="hidden" name="file_index_new[]" value="${dokumenCounter - 1}">
         <select name="doc_type_new[]" class="dokumen-type-select">
             <option value="">Pilih Jenis Dokumen</option>
+            <?php if (!FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
             <option value="formulir_kematian">Formulir F-2.01 Kematian</option>
+            <?php endif; ?>
             <option value="surat_keterangan_kematian">Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan</option>
             <option value="kk_ktp_meninggal">KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal</option>
             <option value="ktp_ayah">KTP Ayah</option>
@@ -1108,6 +1211,7 @@ document.getElementById('editAktaKematianForm').addEventListener('submit', funct
     const fileInputs = document.querySelectorAll('input[type="file"]');
     let totalUploadSize = 0;
 
+    const FORMULIR_OTOMATIS = <?= FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED ? 'true' : 'false' ?>;
     let hasFormulir = false;
     let hasSuratKematian = false;
     let hasKKKTP = false;
@@ -1158,7 +1262,19 @@ document.getElementById('editAktaKematianForm').addEventListener('submit', funct
         isValid = false;
     }
     
-    if (!hasFormulir) {
+    // Saat formulir dibuat sistem, cukup pastikan pernyataan dicentang dan tanda tangan diisi.
+    if (FORMULIR_OTOMATIS) {
+        const cekPernyataan = document.getElementById('pernyataanBenar');
+        if (cekPernyataan && !cekPernyataan.checked) {
+            errorMessages.push('Centang pernyataan kebenaran data terlebih dahulu');
+            isValid = false;
+        }
+        const inputTtd = document.getElementById('ttdPemohon');
+        if (inputTtd && !inputTtd.value) {
+            errorMessages.push('Tanda tangan petugas wajib diisi');
+            isValid = false;
+        }
+    } else if (!hasFormulir) {
         errorMessages.push('Formulir F-2.01 Kematian wajib diupload atau dipilih dari dokumen yang ada');
         isValid = false;
     }
@@ -1273,6 +1389,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+<script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="editAktaKematianForm" data-pratinjau="pratinjau_formulir_kematian.php"></script>
+<?php endif; ?>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

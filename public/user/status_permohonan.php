@@ -571,6 +571,18 @@ foreach ($stats as $typeStats) {
       </header>
 
       <section class="content">
+        <?php
+        // Pesan sukses dari halaman ajuan/edit (redirect ke sini). Dibaca sekali lalu dihapus agar
+        // tidak muncul lagi di halaman lain.
+        $flash_success = $_SESSION['success_message'] ?? '';
+        unset($_SESSION['success_message']);
+        ?>
+        <?php if ($flash_success !== ''): ?>
+          <div role="status" style="margin-bottom:20px;padding:14px 18px;border:1px solid #22c55e;border-left:5px solid #16a34a;border-radius:10px;background:#f0fdf4;color:#14532d;display:flex;gap:12px;align-items:flex-start;">
+            <div style="font-size:22px;line-height:1;">✅</div>
+            <div style="line-height:1.5;"><?= htmlspecialchars((string)$flash_success, ENT_QUOTES, 'UTF-8') ?></div>
+          </div>
+        <?php endif; ?>
         <?php if ($email_delivery_pending_count > 0): ?>
           <div style="margin-bottom:20px;padding:16px 18px;border:1px solid #f59e0b;border-left:5px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#78350f;display:flex;gap:12px;align-items:flex-start;">
             <div style="font-size:24px;line-height:1;">⚠️</div>
@@ -1574,8 +1586,8 @@ foreach ($stats as $typeStats) {
               </div>`}
             </div>
             
-            ${kkBaru ? `<div class="detail-group">
-              <label class="detail-label">Anggota Keluarga</label>
+            ${kkBaru || infoKk === kategoriKk.perubahan_data || (infoKk === kategoriKk.cetak_biodata && data.anggotaKeluarga) ? `<div class="detail-group">
+              <label class="detail-label">${kkBaru ? 'Anggota Keluarga' : (infoKk === kategoriKk.cetak_biodata ? 'Daftar Pemilik Biodata' : 'Data yang Diubah')}</label>
               <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(data.anggotaKeluarga_text || data.anggotaKeluarga || '-')}</div>
             </div>` : ''}
           `;

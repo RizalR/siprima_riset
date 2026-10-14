@@ -60,7 +60,7 @@ final class Uploads
         $service=Catalog::get(text($input,'service_code',32),$u['role']);
         if (!$service['can_create']) fail(403,'ACTION_FORBIDDEN','Kanal ini tidak membuat laporan peristiwa baru.');
         $type=text($input,'doc_type',64);
-        if (!in_array($type,array_merge($service['required_documents'],$service['optional_documents']),true)) fail(422,'VALIDATION_ERROR','Jenis dokumen tidak sesuai katalog.',['doc_type'=>'Pilih jenis dokumen layanan.']);
+        if (!in_array($type,Catalog::documentTypes($service),true)) fail(422,'VALIDATION_ERROR','Jenis dokumen tidak sesuai katalog.',['doc_type'=>'Pilih jenis dokumen layanan.']);
         $f=$files['file']??[]; [$mime,$ext]=self::validateFile($f);
         $processed=ImageCompression::process($f['tmp_name'],$mime);
         $id=bin2hex(random_bytes(16)); $name=$id.'.'.$ext; self::directory(self::root());

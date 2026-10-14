@@ -4,7 +4,8 @@
 // Tidak pernah menulis ke disk dan tidak pernah menyentuh database permohonan.
 // Hanya HALAMAN PERTAMA yang dikembalikan; jumlah halaman dikirim lewat header X-Total-Halaman.
 require_once '../error_handler.php';
-include '../../app/middleware/user_only.php';
+// Dipakai pemohon umum, petugas desa (ADD), dan akun instansi (KUA, AHLAK, ST SEHATI; ber-role user).
+include '../../app/middleware/user_or_petugas_desa.php';
 service_hours_guard_submission();
 require_once __DIR__ . '/../functions/formulir_f101.php';
 require_once __DIR__ . '/../../app/config/document_features.php';
@@ -23,7 +24,9 @@ function pratinjau_kk_gagal(int $status, array $pesan): void
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     pratinjau_kk_gagal(405, ['Metode tidak diizinkan.']);
 }
-if (!FORMULIR_F101_AUTO_ENABLED) {
+// Tiap pintu (umum, ADD, KUA, AHLAK, ST SEHATI) punya sakelar masing-masing.
+$fiturAktif = document_features_formulir_aktif('f101');
+if (!$fiturAktif) {
     pratinjau_kk_gagal(404, ['Pratinjau formulir belum tersedia.']);
 }
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -48,7 +51,7 @@ $kuota['jumlah'] = (int)($kuota['jumlah'] ?? 0) + 1;
 $_SESSION['f101_preview'] = $kuota;
 
 $user_id = (int)$_SESSION['id_user'];
-$stmt_user = $koneksi->prepare("SELECT nama, nik FROM tb_users WHERE id = ?");
+$stmt_user = $koneksi->prepare("SELECT nama, nik, id_kecamatan, id_desa FROM tb_users WHERE id = ?");
 $stmt_user->bind_param("i", $user_id);
 $stmt_user->execute();
 $data_user = $stmt_user->get_result()->fetch_assoc();
@@ -61,10 +64,28 @@ $errors = [];
 
 // Isian inti disyaratkan sama seperti di kk.php agar pratinjau tidak memperlihatkan
 // dokumen yang nantinya ditolak saat dikirim.
-$dusun = trim($_POST['dusun'] ?? '');
-$nama_kepalaKeluarga = trim($_POST['nama_kepalaKeluarga'] ?? '');
+// Halaman edit KUA memakai field nama_kepalakeluarga (huruf kecil).
+$postKk = $_POST;
+if (!isset($postKk['nama_kepalaKeluarga']) && isset($_POST['nama_kepalakeluarga'])) {
+    $postKk['nama_kepalaKeluarga'] = $_POST['nama_kepalakeluarga'];
+}
+$dusun = trim($postKk['dusun'] ?? '');
+$nama_kepalaKeluarga = trim($postKk['nama_kepalaKeluarga'] ?? '');
 $id_kecamatan = isset($_POST['id_kecamatan']) ? (int)$_POST['id_kecamatan'] : 0;
 $id_desa = isset($_POST['id_desa']) ? (int)$_POST['id_desa'] : 0;
+// Petugas desa terkunci pada wilayah tugasnya, sama seperti di halaman ajuan/edit ADD.
+if (($_SESSION['role'] ?? '') === 'petugas_desa') {
+    $id_kecamatan = (int)($data_user['id_kecamatan'] ?? 0);
+    $id_desa = (int)($data_user['id_desa'] ?? 0);
+} elseif (!empty($_SESSION['id_kua'])) {
+    // Akun KUA terkunci pada kecamatan KUA-nya, sama seperti halaman ajuan/edit KUA.
+    $qkua = $koneksi->prepare("SELECT id_kecamatan FROM tb_kua WHERE id_kua = ?");
+    $idKua = (int)$_SESSION['id_kua'];
+    $qkua->bind_param("i", $idKua);
+    $qkua->execute();
+    $id_kecamatan = (int)($qkua->get_result()->fetch_assoc()['id_kecamatan'] ?? 0);
+    $qkua->close();
+}
 
 if ($dusun === '') $errors[] = 'Alamat/Dusun wajib diisi.';
 if ($nama_kepalaKeluarga === '') $errors[] = 'Nama Kepala Keluarga wajib diisi.';
@@ -107,7 +128,7 @@ $qd->close();
 $halaman = [];
 try {
     $halaman = siprima_f101_render(
-        siprima_f101_data_kartu_keluarga($_POST, (array)$fields, (array)$anggota, $data_user,
+        siprima_f101_data_kartu_keluarga($postKk, (array)$fields, (array)$anggota, $data_user,
             $nama_kecamatan, $nama_desa, date('Y-m-d H:i:s')),
         (string)$ttd
     );

@@ -5,6 +5,8 @@ $count=0;
 function check($ok,$label) { global $count; if (!$ok) throw new RuntimeException($label); $count++; }
 foreach (['status_permohonan.php','petugas_desa_status_permohonan.php','ajukan_permohonan.php','petugas_desa_edit_kk.php','rs_status_permohonan.php','ahlak_ajukan_permohonan.php','kua_edit_kk.php'] as $page) check(!asprima_widget_allowed(['id_user'=>1,'role'=>'user'],$page),'No widget: '.$page);
 foreach (['dashboard_user.php','dashboard_petugas_desa.php','rs_dashboard_user.php','kua_dashboard_user.php','ahlak_dashboard_user.php'] as $page) check(asprima_widget_allowed(['id_user'=>1,'role'=>'user'],$page),'Dashboard enabled');
+foreach (['faq.php','petugas_desa_faq.php'] as $page) check(asprima_widget_allowed(['id_user'=>1,'role'=>'user'],$page),'FAQ enabled: '.$page);
+foreach (['user','desa','rs','kua','ahlak'] as $kind) check(array_keys(asprima_requirement_lists(['kind'=>$kind]))===['kk','kelahiran','kematian','pindah','pindah_online'],'Requirement lists: '.$kind);
 check(!asprima_widget_allowed(['id_user'=>1,'role'=>'operator'],'dashboard_user.php'),'Operator denied');
 check(!asprima_widget_allowed([],'dashboard_user.php'),'Anonymous denied');
 $user=['id'=>7,'kind'=>'user'];

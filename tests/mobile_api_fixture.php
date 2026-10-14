@@ -28,7 +28,8 @@ if ($command==='setup') {
     $db->query("CREATE TABLE tb_password_reset (user_id INT PRIMARY KEY,requested_by INT NOT NULL,request_id CHAR(32) UNIQUE,token_hash CHAR(64) UNIQUE,password_snapshot VARCHAR(255),expires_at DATETIME,email_status VARCHAR(16),telegram_status VARCHAR(16),consumed_at DATETIME NULL,created_at DATETIME) ENGINE=InnoDB");
     foreach(['20260907_service_tracking.sql','2026-07-16_create_permohonan_komentar.sql','2026-07-16_create_permohonan_dokumen_hasil.sql',
         '2026-07-20_create_email_delivery_confirmation.sql','2026-07-21_add_tindak_lanjut_dokumen_email.sql','2026-08-21_create_permohonan_feedback.sql',
-        '20260910_feedback_service_rating.sql','2026-07-20_add_notifikasi_permohonan_target.sql','20260906_service_settings.sql'] as $file) migration($db,file_get_contents(__DIR__.'/../sql/'.$file));
+        '20260910_feedback_service_rating.sql','2026-07-20_add_notifikasi_permohonan_target.sql','20260906_service_settings.sql',
+        '20260921_kategori_permohonan_akta_kelahiran.sql','20260927_kategori_layanan_kartu_keluarga.sql','20260920_formulir_f101_kartu_keluarga.sql'] as $file) migration($db,file_get_contents(__DIR__.'/../sql/'.$file));
     $hash=password_hash('Fixture9!Secret',PASSWORD_BCRYPT,['cost'=>4]);
     foreach([1=>'user',2=>'user',3=>'petugas_desa',4=>'petugas_desa',5=>'operator',6=>'admin',7=>'user',8=>'user',9=>'user',10=>'user',11=>'user',12=>'user'] as $id=>$role) {
         Siprima\Api\insert($db,'tb_users',['id'=>$id,'nama'=>'Synthetic '.$id,'nik'=>str_pad((string)$id,16,'0',STR_PAD_LEFT),'email'=>'user'.$id.'@example.invalid','no_hp'=>'081234567890','alamat'=>'Synthetic address','password'=>$hash,'role'=>$role,'is_active'=>$id===8?0:1,'id_kecamatan'=>1,'id_desa'=>$id===4?2:1,'id_rs'=>$id===7?1:null]);
@@ -47,6 +48,11 @@ switch($command) {
         $image=imagecreatetruecolor(4,4);imagealphablending($image,false);imagesavealpha($image,true);
         imagefill($image,0,0,imagecolorallocatealpha($image,20,180,100,64));
         ob_start();imagepng($image);$bytes=ob_get_clean();imagedestroy($image);result(['base64'=>base64_encode($bytes)]);
+    case 'signature':
+        // Canvas-sized PNG like the app's signature pad: a dark stroke, or blank when ink is false.
+        $image=imagecreatetruecolor(1000,360);imagefill($image,0,0,imagecolorallocate($image,255,255,255));
+        if($input['ink']??true){imagesetthickness($image,8);imageline($image,80,260,900,90,imagecolorallocate($image,20,20,20));}
+        ob_start();imagepng($image);$bytes=ob_get_clean();result(['data_url'=>'data:image/png;base64,'.base64_encode($bytes)]);
     case 'fault':
         $table=$input['kind']==='history'?'tb_permohonan_status_history':'tb_notifikasi';
         $name=$input['kind']==='history'?'mobile_test_history':'mobile_test_notification';
@@ -64,7 +70,8 @@ switch($command) {
         result(['applications'=>(int)$db->query('SELECT COUNT(*) n FROM tb_kartukeluarga')->fetch_assoc()['n'],
             'temporary_uploads'=>(int)$db->query('SELECT COUNT(*) n FROM tb_mobile_uploads WHERE application_ref IS NULL')->fetch_assoc()['n'],
             'outbox_pending'=>(int)$db->query('SELECT COUNT(*) n FROM tb_mobile_outbox WHERE delivered_at IS NULL')->fetch_assoc()['n'],
-            'notifications'=>(int)$db->query('SELECT COUNT(*) n FROM tb_notifikasi')->fetch_assoc()['n']]);
+            'notifications'=>(int)$db->query('SELECT COUNT(*) n FROM tb_notifikasi')->fetch_assoc()['n'],
+            'form_pages'=>count(glob(Siprima\Api\Uploads::root().'/formulir_f101_*.jpg')?:[])]);
     case 'status':
         [$s,$id]=Siprima\Api\Applications::parse($input['ref'],'user');
         Siprima\Api\execute($db,"UPDATE `{$s['table']}` SET status=?,updated_at=DATE_SUB(NOW(),INTERVAL 1 HOUR) WHERE `{$s['id_column']}`=?",[$input['status'],$id]);result(true);

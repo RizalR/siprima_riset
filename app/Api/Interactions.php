@@ -144,7 +144,8 @@ final class Interactions
             foreach(Catalog::all($u['role']) as $s) if($s['table']===($n['source_table']??null) && !empty($n['permohonan_id'])) $n['application_ref']=$s['code'].'-'.$n['permohonan_id'];
             unset($n['source_table'],$n['permohonan_id'],$n['dibaca']);
         }unset($n);
-        return ['items'=>$items,'pagination'=>['page'=>$p,'per_page'=>$size,'total'=>(int)one($this->db,'SELECT COUNT(*) AS n FROM tb_notifikasi WHERE user_id=?',[$u['id']])['n']]];
+        return ['items'=>$items,'pagination'=>['page'=>$p,'per_page'=>$size,'total'=>(int)one($this->db,'SELECT COUNT(*) AS n FROM tb_notifikasi WHERE user_id=?',[$u['id']])['n']],
+            'unread_count'=>(int)one($this->db,'SELECT COUNT(*) AS n FROM tb_notifikasi WHERE user_id=? AND dibaca=0',[$u['id']])['n']];
     }
 
     public function readNotification(array $u,string $ref,array $input): array

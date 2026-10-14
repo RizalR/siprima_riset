@@ -186,6 +186,18 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
       </header>
 
       <section class="content">
+        <?php
+        // Pesan sukses dari halaman ajuan/edit (redirect ke sini). Dibaca sekali lalu dihapus agar
+        // tidak muncul lagi di halaman lain.
+        $flash_success = $_SESSION['success_message'] ?? '';
+        unset($_SESSION['success_message']);
+        ?>
+        <?php if ($flash_success !== ''): ?>
+          <div role="status" style="margin-bottom:20px;padding:14px 18px;border:1px solid #22c55e;border-left:5px solid #16a34a;border-radius:10px;background:#f0fdf4;color:#14532d;display:flex;gap:12px;align-items:flex-start;">
+            <div style="font-size:22px;line-height:1;">✅</div>
+            <div style="line-height:1.5;"><?= htmlspecialchars((string)$flash_success, ENT_QUOTES, 'UTF-8') ?></div>
+          </div>
+        <?php endif; ?>
         <!-- Stats Cards -->
         <div class="stats-grid">
           <?php

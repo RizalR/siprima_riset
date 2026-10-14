@@ -4,9 +4,22 @@ namespace Siprima\Api;
 
 require_once __DIR__.'/../config/service_hours.php';
 require_once __DIR__.'/Uploads.php';
+require_once __DIR__.'/../../public/functions/formulir_f101.php';
+require_once __DIR__.'/../../public/functions/kk_kategori.php';
+require_once __DIR__.'/../../public/functions/akta_kelahiran_kategori.php';
+require_once __DIR__.'/../config/document_features.php';
 
 final class Catalog
 {
+    // Formulir F-1.01 yang disusun server dari isian dan tanda tangan, seperti kk.php. Pernyataan sama dengan web.
+    private const F101_FORM = ['code'=>'f101','doc_type'=>'formulir_f101','title'=>'Formulir F-1.01 Biodata Keluarga',
+        'statement'=>'Demikian formulir ini saya isi dengan sesungguhnya. Apabila keterangan tersebut tidak sesuai dengan keadaan sebenarnya, saya bersedia dikenakan sanksi sesuai ketentuan peraturan perundang-undangan yang berlaku.',
+        'preview'=>true];
+
+    /** Sakelar Admin -> Manajemen Formulir Digital per pintu: petugas desa (ADD) terpisah dari pemohon umum. */
+    public static function digitalForm(string $role): bool
+    { return $role==='petugas_desa' ? \FORMULIR_F101_ADD_AUTO_ENABLED : \FORMULIR_F101_AUTO_ENABLED; }
+
     public static function all(string $role): array
     {
         $add=$role==='petugas_desa';
@@ -42,7 +55,94 @@ final class Catalog
                 'max_image_pixels'=>Uploads::MAX_IMAGE_PIXELS, 'max_image_dimension'=>Uploads::MAX_IMAGE_DIMENSION,
                 'mime_types'=>Uploads::MIME_TYPES];
         }
+        // Formulir digital (kk.php): pemohon memilih jenis permohonan dan menandatangani, server menyusun
+        // F-1.01, sehingga unggahan formulir_f101 tidak lagi diminta maupun diterima. Hanya kategori bawaan
+        // (KK Baru) yang memakai F-1.01; kategori lain menimpa isian dan dokumennya sendiri di bawah.
+        $digital=self::digitalForm($role);
+        if ($digital) {
+            $out['kk']['fields']=array_merge(array_diff($out['kk']['fields'],['keterangan']),['jenis_permohonan','keterangan']);
+            $out['kk']['required_fields'][]='jenis_permohonan';
+            foreach (['required_documents','optional_documents'] as $k) $out['kk'][$k]=array_values(array_diff($out['kk'][$k],['formulir_f101']));
+        }
+        // Kategori mengikuti website: tabel yang sama, dibedakan kolom kategori. Kategori bawaan memakai
+        // definisi di atas, sehingga klien yang belum mengirim kategori tetap berperilaku seperti dulu.
+        $out['kk']=self::withCategories($out['kk'],'kategori_layanan',\KK_KATEGORI_DEFAULT,\siprima_kk_kategori_options(),[
+            'kk_hilang'=>['fields'=>['nama_kepalaKeluarga','nik_subjek'],'required_fields'=>['nama_kepalaKeluarga','nik_subjek']]+self::kkDocuments('kk_hilang'),
+            'cetak_biodata'=>['fields'=>['anggotaKeluarga'],'required_fields'=>['anggotaKeluarga']]+self::kkDocuments('cetak_biodata'),
+            'perubahan_data'=>['fields'=>['anggotaKeluarga'],'required_fields'=>['anggotaKeluarga']]+self::kkDocuments('perubahan_data'),
+        ]);
+        // Hanya di kategori, bukan tingkat atas: resolve() menggabungkan tingkat atas ke setiap kategori.
+        if ($digital) $out['kk']['categories'][\KK_KATEGORI_DEFAULT]['digital_form']=self::F101_FORM;
+        $birth=$out['kelahiran']; $proof=$add?'surat_keterangan_lahir':'surat_keterangan';
+        $out['kelahiran']=self::withCategories($birth,'jenis_permohonan',\AKTA_KELAHIRAN_JENIS_DEFAULT,\siprima_akta_kelahiran_jenis_options(),[
+            'baru_sudah_nik'=>['add_fields'=>['nik_subjek'],'add_required'=>['nik_subjek']],
+            // Akta lama menggantikan surat keterangan lahir sebagai bukti, sama seperti form website.
+            'pembaruan'=>['add_fields'=>['nik_subjek','nomor_akta_lama'],'add_required'=>['nik_subjek','nomor_akta_lama'],
+                'required_documents'=>array_map(static fn($d)=>$d===$proof?($add?'akta_lahir_lama':'akta_lama'):$d,$birth['required_documents'])],
+            'hilang'=>['fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','nomor_akta_lama'],'required_fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','keterangan'],
+                'required_documents'=>['suket_kehilangan_polisi','foto_selfie'],'optional_documents'=>['kk','lainnya'],'required_document_groups'=>[]],
+        ]);
         return $out;
+    }
+
+    // Dokumen kategori KK diambil dari konfigurasi website agar kedua kanal memakai daftar yang sama.
+    private static function kkDocuments(string $category): array
+    {
+        $required=array_keys(\siprima_kk_layanan_config($category)['wajib']);
+        return ['required_documents'=>$required,'optional_documents'=>array_values(array_diff(['lainnya'],$required)),'required_document_groups'=>[]];
+    }
+
+    /**
+     * Menambahkan daftar kategori ke layanan. Override 'fields'/'required_fields' mengganti isian kategori
+     * bawaan, sedangkan 'add_fields'/'add_required' menambahkannya. Wilayah dan keterangan selalu ada.
+     */
+    private static function withCategories(array $s, string $field, string $default, array $labels, array $overrides): array
+    {
+        $s['category_field']=$field; $s['default_category']=$default; $s['categories']=[];
+        foreach ($labels as $code=>$label) {
+            $o=$overrides[$code]??[];
+            $c=['label'=>$label,
+                'fields'=>isset($o['fields'])?array_merge(['id_kecamatan','id_desa'],$o['fields'],['keterangan']):array_merge($s['fields'],$o['add_fields']??[]),
+                'required_fields'=>isset($o['required_fields'])?array_merge(['id_kecamatan','id_desa'],$o['required_fields']):array_merge($s['required_fields'],$o['add_required']??[])];
+            foreach (['required_documents','optional_documents','required_document_groups'] as $k) $c[$k]=$o[$k]??$s[$k];
+            $c['fields'][]=$field;
+            $s['categories'][$code]=$c;
+        }
+        $s['fields'][]=$field;
+        return $s;
+    }
+
+    /** Layanan dengan isian dan dokumen milik satu kategori. Kosong berarti kategori bawaan. */
+    public static function resolve(array $s, ?string $category): array
+    {
+        if (empty($s['categories'])) return $s;
+        $category=($category===null || $category==='')?$s['default_category']:$category;
+        $c=$s['categories'][$category]??fail(422,'VALIDATION_ERROR','Kategori layanan tidak dikenali.',[$s['category_field']=>'Pilih kategori dari katalog.']);
+        unset($c['label']);
+        return array_merge($s,$c,['category'=>$category]);
+    }
+
+    public static function categoryOf(array $s, array $fields): ?string
+    { return empty($s['categories'])?null:text($fields,$s['category_field'],32,false); }
+
+    /** Satu varian per kategori (atau layanan itu sendiri bila tanpa kategori). */
+    public static function variants(array $s): array
+    { return empty($s['categories'])?[$s]:array_map(static fn($code)=>self::resolve($s,(string)$code),array_keys($s['categories'])); }
+
+    // Kolom yang dapat ditulis layanan pada kategori mana pun, termasuk nama/NIK yang disalin dari orang pertama.
+    public static function storedFields(array $s): array
+    {
+        $fields=array_merge(...array_map(static fn($v)=>$v['fields'],self::variants($s)));
+        if ($s['code']==='kk') array_push($fields,'nama_kepalaKeluarga','nik_subjek');
+        return array_values(array_unique($fields));
+    }
+
+    // Jenis dokumen yang boleh diunggah sebelum kategori diketahui; pengecekan per kategori terjadi saat dilampirkan.
+    public static function documentTypes(array $s): array
+    {
+        $types=[];
+        foreach (self::variants($s) as $v) $types=array_merge($types,$v['required_documents'],$v['optional_documents'],...$v['required_document_groups']);
+        return array_values(array_unique($types));
     }
 
     public static function get(string $code, string $role): array
@@ -50,9 +150,22 @@ final class Catalog
 
     public static function metadata(array $service): array
     {
-        unset($service['table'],$service['id_column'],$service['subject']);
-        $service['field_schema']=self::fieldSchema($service);
+        foreach ($service['categories']??[] as $code=>$c) $service['categories'][$code]['field_schema']=self::fieldSchema(self::resolve($service,(string)$code));
+        $service['field_schema']=self::fieldSchema(self::resolve($service,null));
+        unset($service['table'],$service['id_column'],$service['subject'],$service['category']);
         return $service;
+    }
+
+    // Isian per orang pada daftar anggota. KK mengikuti kartu anggota website; pindah tetap tiga isian bebas.
+    private static function memberFields(array $service): array
+    {
+        if ($service['code']!=='kk') return ['nama','nik','hubungan'];
+        $base=array_merge(['nama','nik','hubungan'],array_keys(\siprima_f101_field_opsional()));
+        return match ($service['category']) {
+            'cetak_biodata'=>['nama','nik'],
+            'perubahan_data'=>array_merge($base,array_keys(\siprima_kk_perubahan_field_tambahan())),
+            default=>$base,
+        };
     }
 
     public static function fieldSchema(array $service): array
@@ -66,20 +179,34 @@ final class Catalog
             if ($f==='waktu') $schema['pattern']='^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$';
             if ($f==='jenis_kelamin') $schema['enum']=['L','P'];
             if ($f==='jenis_peristiwa') $schema['enum']=['lahir','mati','rentan_adminduk'];
-            if ($f==='anggotaKeluarga') $schema=['type'=>'array','min_items'=>1,'max_items'=>50,'required'=>true,'item_fields'=>['nama','nik','hubungan']];
+            // Pilihan yang tampil di kk.php; validate() tetap menerima daftar lengkap seperti validator web.
+            if ($f==='jenis_permohonan' && $service['code']==='kk') $schema['enum']=\siprima_f101_jenis_permohonan_pilihan();
+            if ($f===($service['category_field']??null)) $schema=['type'=>'string','enum'=>array_keys($service['categories']),'required'=>false,'default'=>$service['default_category']];
+            if ($f==='anggotaKeluarga') {
+                $category=$service['category']??null; $items=self::memberFields($service); $enums=[];
+                if ($service['code']==='kk') foreach (['hubungan'=>'siprima_f101_hubungan_options']+\siprima_f101_enum_sources() as $k=>$fn) if (in_array($k,$items,true)) $enums[$k]=('\\'.$fn)();
+                $schema=['type'=>'array','min_items'=>1,'max_items'=>50,'required'=>true,'item_fields'=>$items,
+                    'item_required'=>in_array($category,['cetak_biodata','perubahan_data'],true)?['nama','nik']:['nama'],'item_enums'=>(object)$enums,
+                    // Label isian per orang dari website, agar klien tidak menyalin teks label.
+                    'item_labels'=>(object)array_intersect_key(['nama'=>'Nama','nik'=>'NIK','hubungan'=>'Hubungan Keluarga']+\siprima_f101_field_opsional()+\siprima_kk_perubahan_field_tambahan(),array_flip($items))];
+            }
             $out[$f]=$schema;
         }
         return $out;
     }
 
     private static function maxLength(string $f): int
-    { return (str_starts_with($f,'nik_') || $f==='no_kk') ? 16 : (in_array($f,['alamat_asal','alamat_tujuan','alasan_pindah','keterangan'],true)?255:100); }
+    { return (str_starts_with($f,'nik_') || $f==='no_kk') ? 16 : ($f==='jenis_permohonan' ? 32 : (in_array($f,['alamat_asal','alamat_tujuan','alasan_pindah','keterangan'],true)?255:100)); }
 
     public static function validate(array $input, array $service): array
     {
         only($input,$service['fields']); $out=[];
+        $people=$service['code']==='kk' && in_array('anggotaKeluarga',$service['fields'],true);
         foreach ($service['fields'] as $field) {
             $required=in_array($field,$service['required_fields'],true);
+            if ($field===($service['category_field']??null)) { $out[$field]=$service['category']; continue; }
+            // Daftar per orang divalidasi setelah keterangan terbaca, memakai validator website.
+            if ($field==='anggotaKeluarga' && $people) continue;
             if ($field==='anggotaKeluarga') {
                 $members=$input[$field]??null;
                 if (!is_array($members) || !array_is_list($members) || !$members || count($members)>50) fail(422,'VALIDATION_ERROR','Isi 1–50 anggota keluarga.',[$field=>'Daftar anggota tidak valid.']);
@@ -103,9 +230,45 @@ final class Catalog
                 if (!$d || $d->format('Y-m-d')!==$v || (in_array($service['code'],['peristiwa','kematian'],true) && $v>date('Y-m-d'))) fail(422,'VALIDATION_ERROR','Tanggal tidak valid.',[$field=>'Gunakan tanggal yang valid.']);
             }
             if ($v!=='' && $field==='waktu' && !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/D',$v)) fail(422,'VALIDATION_ERROR','Waktu tidak valid.',[$field=>'Gunakan HH:MM.']);
-            if (($field==='jenis_kelamin' && !in_array($v,['L','P'],true)) || ($field==='jenis_peristiwa' && !in_array($v,['lahir','mati','rentan_adminduk'],true))) fail(422,'VALIDATION_ERROR','Pilihan tidak valid.',[$field=>'Pilih nilai dari katalog.']);
+            if (($field==='jenis_kelamin' && !in_array($v,['L','P'],true)) || ($field==='jenis_peristiwa' && !in_array($v,['lahir','mati','rentan_adminduk'],true))
+                || ($field==='jenis_permohonan' && $service['code']==='kk' && !in_array($v,\siprima_f101_jenis_permohonan_options(),true))) fail(422,'VALIDATION_ERROR','Pilihan tidak valid.',[$field=>'Pilih nilai dari katalog.']);
             $out[$field]=$v;
         }
+        return $people?self::people($input,$service,$out):$out;
+    }
+
+    // Nilai lama/klien yang hanya beda huruf besar-kecil dipetakan ke pilihan baku website.
+    private static function relation(string $v): string
+    {
+        foreach (\siprima_f101_hubungan_options() as $option) if (strcasecmp($v,$option)===0) return $option;
+        return $v;
+    }
+
+    /**
+     * Daftar orang pada layanan KK: isian diubah ke bentuk POST website lalu divalidasi dengan validator
+     * yang sama (pilihan hubungan, data opsional F-1.01, aturan kategori). Untuk cetak biodata dan
+     * perubahan data, orang pertama disalin ke nama_kepalaKeluarga/nik_subjek seperti website.
+     */
+    private static function people(array $input, array $service, array $out): array
+    {
+        $field='anggotaKeluarga'; $members=$input[$field]??null; $keys=self::memberFields($service);
+        if (!is_array($members) || !array_is_list($members) || !$members || count($members)>\SIPRIMA_F101_MAX_ANGGOTA) fail(422,'VALIDATION_ERROR','Isi 1–50 orang.',[$field=>'Daftar orang tidak valid.']);
+        $post=[];
+        foreach ($keys as $k) $post['anggota_'.$k]=[];
+        foreach ($members as $i=>$m) {
+            if (!is_array($m)) fail(422,'VALIDATION_ERROR','Data orang tidak valid.',["$field.$i"=>'Objek diperlukan.']);
+            only($m,$keys);
+            // Validator KK Baru website melewati baris tanpa nama; API tetap mewajibkannya.
+            foreach ($keys as $k) { $v=text($m,$k,100,$k==='nama'); $post['anggota_'.$k][]=$k==='hubungan'?self::relation($v):$v; }
+        }
+        $errors=match ($service['category']) {
+            'cetak_biodata'=>\siprima_kk_biodata_validasi($post,$list),
+            'perubahan_data'=>\siprima_kk_perubahan_validasi($post,$out['keterangan']??'',$list),
+            default=>\siprima_f101_validate_anggota($post,$list),
+        };
+        if ($errors) fail(422,'VALIDATION_ERROR',$errors[0],[$field=>implode(' ',$errors)]);
+        $out[$field]=$list;
+        if ($service['category']!==\KK_KATEGORI_DEFAULT) { $out['nama_kepalaKeluarga']=$list[0]['nama']; $out['nik_subjek']=$list[0]['nik']; }
         return $out;
     }
 

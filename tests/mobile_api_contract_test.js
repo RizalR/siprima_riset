@@ -42,8 +42,8 @@ function checkDocument() {
     if(['post','patch'].includes(method))assert.ok(op.requestBody,p+' body');
     assert.ok(op.responses['503']);
   }
-  assert.equal(operations,30);
-  console.log('PASS OpenAPI local references, path parameters, operation IDs and 30 operations');
+  assert.equal(operations,31);
+  console.log('PASS OpenAPI local references, path parameters, operation IDs and 31 operations');
 }
 if(require.main===module)checkDocument();
 module.exports={validateResponse,checkDocument};

@@ -20,18 +20,26 @@ const SIPRIMA_F101_TINGGI_TTD = 320;
 
 function siprima_f101_jenis_permohonan_options(): array
 {
-    return ['Perubahan Data', 'Penambahan Anggota Keluarga', 'KK Hilang/Rusak', 'Pisah KK', 'Lainnya'];
+    return ['Buat KK Baru Suami Istri', 'Perubahan Data', 'Penambahan Anggota Keluarga', 'KK Hilang/Rusak', 'Pisah KK', 'Lainnya'];
 }
 
 // Pilihan yang tampil di dropdown. "Perubahan Data" dan "KK Hilang/Rusak" kini punya kategori layanan
 // sendiri (kk_kategori.php) sehingga disembunyikan, kecuali sudah tersimpan di permohonan yang diedit.
+// "Buat KK Baru Suami Istri" khusus pintu KUA (pasangan yang baru menikah).
 // Validator tetap memakai daftar lengkap agar permohonan lama masih bisa diajukan ulang.
-function siprima_f101_jenis_permohonan_pilihan(string $terpilih = ''): array
+function siprima_f101_jenis_permohonan_pilihan(string $terpilih = '', bool $untukKua = false): array
 {
+    $sembunyi = ['Perubahan Data', 'KK Hilang/Rusak'];
+    if (!$untukKua) $sembunyi[] = 'Buat KK Baru Suami Istri';
     return array_values(array_filter(
         siprima_f101_jenis_permohonan_options(),
-        static fn(string $opsi): bool => $opsi === $terpilih || !in_array($opsi, ['Perubahan Data', 'KK Hilang/Rusak'], true)
+        static fn(string $opsi): bool => $opsi === $terpilih || !in_array($opsi, $sembunyi, true)
     ));
+}
+
+function siprima_f101_hubungan_options(): array
+{
+    return ['Kepala Keluarga', 'Suami', 'Istri', 'Anak', 'Mertua', 'Orang Tua', 'Famili', 'Lainnya'];
 }
 
 function siprima_f101_jenis_kelamin_options(): array
@@ -185,7 +193,8 @@ function siprima_f101_validate_anggota(array $post, ?array &$anggota): array
         $item = [
             'nama' => $namaAnggota,
             'nik' => $nik,
-            'hubungan' => siprima_f101_bersihkan((string)($post['anggota_hubungan'][$i] ?? ''), 50),
+            'hubungan' => siprima_f101_enum((string)($post['anggota_hubungan'][$i] ?? ''),
+                siprima_f101_hubungan_options(), "hubungan keluarga anggota ke-{$nomor}", $errors),
         ];
 
         foreach ($labels as $key => $label) {

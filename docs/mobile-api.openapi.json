@@ -3037,6 +3037,28 @@
                                             "type": "string",
                                             "pattern": "^[a-f0-9]{32}$"
                                         }
+                                    },
+                                    "digital_form": {
+                                        "type": "object",
+                                        "properties": {
+                                            "signature": {
+                                                "type": "string",
+                                                "pattern": "^data:image/png;base64,",
+                                                "maxLength": 400000,
+                                                "description": "PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan."
+                                            },
+                                            "agreed": {
+                                                "type": "boolean",
+                                                "enum": [
+                                                    true
+                                                ]
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "signature",
+                                            "agreed"
+                                        ]
                                     }
                                 },
                                 "additionalProperties": false
@@ -4846,12 +4868,18 @@
                                                 },
                                                 "pagination": {
                                                     "$ref": "#/components/schemas/Pagination"
+                                                },
+                                                "unread_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "description": "Jumlah seluruh notifikasi akun yang belum dibaca, tidak terbatas pada halaman ini."
                                                 }
                                             },
                                             "additionalProperties": false,
                                             "required": [
                                                 "items",
-                                                "pagination"
+                                                "pagination",
+                                                "unread_count"
                                             ]
                                         },
                                         "meta": {
@@ -5171,6 +5199,204 @@
                         }
                     }
                 }
+            }
+        },
+        "/forms/{form_code}/preview": {
+            "post": {
+                "operationId": "post_forms_form_code_preview",
+                "summary": "POST /forms/{form_code}/preview",
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Berhasil",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "image": {
+                                                    "type": "string",
+                                                    "pattern": "^data:image/jpeg;base64,"
+                                                },
+                                                "pages": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "image",
+                                                "pages"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/Meta"
+                                        }
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Tidak terautentikasi/token berakhir",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Aksi dilarang atau layanan ditutup",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Objek/rute tidak tersedia dalam lingkup akun",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "Metode tidak didukung",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Konflik revisi/idempotensi",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "Body terlalu besar",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "Content-Type tidak didukung",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validasi gagal",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Pembatasan request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Layanan/migrasi/konfigurasi tidak tersedia",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "form_code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "fields": {
+                                        "type": "object",
+                                        "description": "Isian KK Baru seperti POST /applications."
+                                    },
+                                    "digital_form": {
+                                        "type": "object",
+                                        "properties": {
+                                            "signature": {
+                                                "type": "string",
+                                                "pattern": "^data:image/png;base64,",
+                                                "maxLength": 400000,
+                                                "description": "PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan."
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "signature"
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "fields",
+                                    "digital_form"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "description": "Pratinjau halaman pertama formulir digital (form_code=f101) tanpa menyimpan apa pun. Hanya bila katalog KK Baru membawa digital_form. Dibatasi 1 per 2 detik dan 60 per jam per akun."
             }
         }
     },
@@ -5672,6 +5898,18 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "category_field": {
+                        "type": "string"
+                    },
+                    "default_category": {
+                        "type": "string"
+                    },
+                    "categories": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object"
+                        }
                     }
                 },
                 "required": [
@@ -5812,6 +6050,24 @@
                             "fields": {
                                 "type": "object"
                             },
+                            "region": {
+                                "type": "object",
+                                "properties": {
+                                    "kecamatan": {
+                                        "type": "string",
+                                        "nullable": true
+                                    },
+                                    "desa": {
+                                        "type": "string",
+                                        "nullable": true
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "kecamatan",
+                                    "desa"
+                                ]
+                            },
                             "revision": {
                                 "type": "string",
                                 "pattern": "^[a-f0-9]{64}$"
@@ -5828,6 +6084,7 @@
                         },
                         "required": [
                             "fields",
+                            "region",
                             "revision",
                             "attachments",
                             "capabilities"
@@ -5872,6 +6129,46 @@
                                 "hubungan": {
                                     "type": "string",
                                     "maxLength": 100
+                                },
+                                "jenis_kelamin": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "tempat_lahir": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "tanggal_lahir": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "agama": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "gol_darah": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "pendidikan": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "pekerjaan": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "status_kawin": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "nama_ayah": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                },
+                                "nama_ibu": {
+                                    "type": "string",
+                                    "maxLength": 100
                                 }
                             },
                             "additionalProperties": false,
@@ -5880,18 +6177,38 @@
                             ]
                         }
                     },
+                    "jenis_permohonan": {
+                        "type": "string",
+                        "enum": [
+                            "Penambahan Anggota Keluarga",
+                            "Pisah KK",
+                            "Lainnya"
+                        ],
+                        "maxLength": 32
+                    },
                     "keterangan": {
                         "type": "string",
                         "maxLength": 255
+                    },
+                    "kategori_layanan": {
+                        "type": "string",
+                        "enum": [
+                            "kk_baru",
+                            "kk_hilang",
+                            "cetak_biodata",
+                            "perubahan_data"
+                        ]
+                    },
+                    "nik_subjek": {
+                        "type": "string",
+                        "pattern": "^[0-9]{16}$",
+                        "maxLength": 16
                     }
                 },
                 "additionalProperties": false,
                 "required": [
                     "id_kecamatan",
-                    "id_desa",
-                    "dusun",
-                    "nama_kepalaKeluarga",
-                    "anggotaKeluarga"
+                    "id_desa"
                 ],
                 "description": "Isian bersama kedua persona. Persyaratan final per persona berasal dari GET /services/{service_code}. Waktu/urutan kelahiran opsional pada ADD, wajib pada masyarakat."
             },
@@ -5975,6 +6292,28 @@
                     "keterangan": {
                         "type": "string",
                         "maxLength": 255
+                    },
+                    "jenis_permohonan": {
+                        "type": "string",
+                        "enum": [
+                            "baru_belum_nik",
+                            "baru_sudah_nik",
+                            "hilang",
+                            "pembaruan"
+                        ]
+                    },
+                    "nik_subjek": {
+                        "type": "string",
+                        "pattern": "^[0-9]{16}$",
+                        "maxLength": 16
+                    },
+                    "no_suket_kehilangan": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "nomor_akta_lama": {
+                        "type": "string",
+                        "maxLength": 100
                     }
                 },
                 "additionalProperties": false,
@@ -5982,15 +6321,6 @@
                     "id_kecamatan",
                     "id_desa",
                     "nama_bayi",
-                    "tempat_lahir",
-                    "tanggal_lahir",
-                    "jenis_kelamin",
-                    "nama_ayah",
-                    "nik_ayah",
-                    "nama_ibu",
-                    "nik_ibu",
-                    "nama_saksi1",
-                    "nik_saksi1",
                     "keterangan"
                 ],
                 "description": "Isian bersama kedua persona. Persyaratan final per persona berasal dari GET /services/{service_code}. Waktu/urutan kelahiran opsional pada ADD, wajib pada masyarakat."
@@ -6326,6 +6656,28 @@
                                     "type": "string",
                                     "pattern": "^[a-f0-9]{32}$"
                                 }
+                            },
+                            "digital_form": {
+                                "type": "object",
+                                "properties": {
+                                    "signature": {
+                                        "type": "string",
+                                        "pattern": "^data:image/png;base64,",
+                                        "maxLength": 400000,
+                                        "description": "PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan."
+                                    },
+                                    "agreed": {
+                                        "type": "boolean",
+                                        "enum": [
+                                            true
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "signature",
+                                    "agreed"
+                                ]
                             }
                         },
                         "additionalProperties": false,

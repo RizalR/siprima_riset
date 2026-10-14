@@ -19,6 +19,7 @@ $mobile_nav_ajukan_pages = [
 $mobile_nav_more_pages = [
     'profil.php',
     'whistleblowing.php',
+    'faq.php',
 ];
 
 $mobile_nav_active_page = $mobile_nav_current_page;
@@ -92,6 +93,11 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
         <a href="whistleblowing.php"<?= $mobile_nav_current_page === 'whistleblowing.php' ? ' aria-current="page"' : '' ?>>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8.1 7 10 4.2-1.9 7-5.4 7-10V6z"></path><path d="M12 8v5M12 16h.01"></path></svg>
             <span><strong>Whistleblowing</strong><small>Pengaduan rahasia</small></span>
+            <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
+        </a>
+        <a href="faq.php"<?= $mobile_nav_current_page === 'faq.php' ? ' aria-current="page"' : '' ?>>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"></path></svg>
+            <span><strong>FAQ &amp; Panduan</strong><small>Cara pengajuan dan info adminduk</small></span>
             <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
         </a>
         <a href="profil.php"<?= $mobile_nav_current_page === 'profil.php' ? ' aria-current="page"' : '' ?>>

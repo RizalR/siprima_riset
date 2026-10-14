@@ -112,6 +112,21 @@ $p['anggota_agama'][0] = 'Jedi';
 cek('agama di luar whitelist ditolak', siprima_f101_validate_anggota($p, $a) !== []);
 
 $a = null;
+$p = postAnggota(2, 0);
+$p['anggota_hubungan'][1] = 'Tetangga';
+cek('hubungan di luar daftar ditolak', siprima_f101_validate_anggota($p, $a) !== []);
+
+$a = null;
+$p = postAnggota(2, 0);
+$p['anggota_hubungan'][1] = 'Mertua';
+cek('hubungan dari daftar diterima', siprima_f101_validate_anggota($p, $a) === [] && $a[1]['hubungan'] === 'Mertua');
+
+$a = null;
+$p = postAnggota(2, 0);
+$p['anggota_hubungan'][1] = '';
+cek('hubungan kosong tetap diterima', siprima_f101_validate_anggota($p, $a) === [] && $a[1]['hubungan'] === '');
+
+$a = null;
 $p = postAnggota(2, 8);
 $p['anggota_tanggal_lahir'][0] = '2999-01-01';
 cek('tanggal lahir masa depan ditolak', siprima_f101_validate_anggota($p, $a) !== []);

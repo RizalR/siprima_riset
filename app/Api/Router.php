@@ -9,6 +9,7 @@ require_once __DIR__.'/Uploads.php';
 require_once __DIR__.'/Accounts.php';
 require_once __DIR__.'/Applications.php';
 require_once __DIR__.'/Interactions.php';
+require_once __DIR__.'/Forms.php';
 
 final class Router
 {
@@ -24,6 +25,7 @@ final class Router
         '/applications/{application_ref}/comments'=>['GET','POST'], '/applications/{application_ref}/documents'=>['GET'],
         '/documents/{document_ref}/download'=>['GET'], '/applications/{application_ref}/receipt'=>['POST'],
         '/applications/{application_ref}/feedback'=>['POST'], '/notifications'=>['GET'], '/notifications/{notification_ref}'=>['PATCH'],
+        '/forms/{form_code}/preview'=>['POST'],
     ];
 
     public function __construct(private \mysqli $db) {}
@@ -93,6 +95,7 @@ final class Router
             case '/applications/{application_ref}/feedback': $data=$interactions->feedback($u,$vars[0],$input);break;
             case '/notifications': $data=$interactions->notifications($u,$query);break;
             case '/notifications/{notification_ref}': $data=$interactions->readNotification($u,$vars[0],$input);break;
+            case '/forms/{form_code}/preview': $data=(new Forms($this->db))->preview($u,$vars[0],$input);break;
         }
         return ['status'=>$status,'data'=>$data];
     }

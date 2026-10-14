@@ -30,6 +30,8 @@ final class Applications
         [$s,$id]=self::parse($ref,$u['role']); [$where,$params]=self::scope($u,$s);
         $r=one($this->db,"SELECT * FROM `{$s['table']}` WHERE `{$s['id_column']}`=? AND $where".($lock?' FOR UPDATE':''),array_merge([$id],$params));
         if (!$r) fail(404,'NOT_FOUND','Permohonan tidak ditemukan.');
+        // Isian dan dokumen mengikuti kategori yang tersimpan; nilai kosong/lama berarti kategori bawaan.
+        if (!empty($s['categories'])) $s=Catalog::resolve($s,isset($s['categories'][$r[$s['category_field']]??''])?$r[$s['category_field']]:null);
         return [$s,$r];
     }
 
@@ -70,7 +72,9 @@ final class Applications
             $docRef='attachment-'.$ref.'-'.substr(hash('sha256',(string)($d['path']??'')),0,24);
             $attachments[]=['document_ref'=>$docRef,'doc_type'=>$d['type']??'dokumen','name'=>$d['original_name']??'Dokumen','download_path'=>'/documents/'.$docRef.'/download'];
         }
-        return $this->summary($s,$r)+['fields'=>$fields,'revision'=>revision($r),'attachments'=>$attachments,
+        // Nama wilayah tersimpan saat pengajuan (Catalog::region), sehingga klien tidak perlu mencocokkan ID sendiri.
+        return $this->summary($s,$r)+['fields'=>$fields,'region'=>['kecamatan'=>$r['nama_kecamatan']??null,'desa'=>$r['nama_desa']??null],
+            'revision'=>revision($r),'attachments'=>$attachments,
             'capabilities'=>self::permissions($u,$s,$r,Catalog::availability($this->db)['is_open'])];
     }
 
@@ -121,43 +125,65 @@ final class Applications
 
     public function create(array $actor, array $input, string $key): array
     {
-        only($input,['service_code','fields','uploads']); $u=$actor['user'];
+        only($input,['service_code','fields','uploads','digital_form']); $u=$actor['user'];
         $s=Catalog::get(text($input,'service_code',32),$u['role']);
         if (!$s['can_create']) fail(403,'ACTION_FORBIDDEN','ADD menangani laporan peristiwa warga melalui daftar wilayah, bukan membuat laporan baru.');
         if (!is_array($input['fields']??null) || !is_array($input['uploads']??null)) fail(422,'VALIDATION_ERROR','fields dan uploads diperlukan.');
+        $s=Catalog::resolve($s,Catalog::categoryOf($s,$input['fields']));
         $fields=Catalog::validate($input['fields'],$s);
-        return idempotent($this->db,(int)$u['id'],'applications.create',$key,$input,function () use ($actor,$u,$s,$fields,$input): array {
-            $this->actorLock($actor); Catalog::guard($this->db);
-            $region=Catalog::region($this->db,$fields,$u);
-            $values=$this->values($fields)+$region+['id_user'=>$u['id'],'no_hp'=>$u['no_hp'],'email'=>$u['email'],'status'=>'diajukan','dokumen'=>'[]','nama_folder'=>'mobile'];
-            $values[$s['code']==='peristiwa'?'nama_pelapor':'nama_pemohon']=$u['nama'];
-            $values[$s['code']==='peristiwa'?'nik_pelapor':'nik_pemohon']=$u['nik'];
-            $id=insert($this->db,$s['table'],$values);$ref=$s['code'].'-'.$id;
-            $docs=(new Uploads($this->db))->attach($input['uploads'],$u,$s,$ref);
-            execute($this->db,"UPDATE `{$s['table']}` SET dokumen=? WHERE `{$s['id_column']}`=?",[canonical($docs),$id]);
-            $this->history($s,$id,$u,'diajukan','created');
-            return ['application_ref'=>$ref,'status'=>'diajukan'];
-        });
+        $signature=Forms::signature($s,$input);
+        $written=[];
+        try {
+            return idempotent($this->db,(int)$u['id'],'applications.create',$key,$input,function () use ($actor,$u,$s,$fields,$input,$signature,&$written): array {
+                $this->actorLock($actor); Catalog::guard($this->db);
+                $region=Catalog::region($this->db,$fields,$u);
+                $values=$this->values($fields)+$region+['id_user'=>$u['id'],'no_hp'=>$u['no_hp'],'email'=>$u['email'],'status'=>'diajukan','dokumen'=>'[]','nama_folder'=>'mobile'];
+                $values[$s['code']==='peristiwa'?'nama_pelapor':'nama_pemohon']=$u['nama'];
+                $values[$s['code']==='peristiwa'?'nik_pelapor':'nik_pemohon']=$u['nik'];
+                $at=date('Y-m-d H:i:s');
+                if ($signature!==null) $values['formulir_dibuat_at']=$at;
+                $id=insert($this->db,$s['table'],$values);$ref=$s['code'].'-'.$id;
+                $docs=(new Uploads($this->db))->attach($input['uploads'],$u,$s,$ref);
+                // Formulir disusun setelah unggahan final dan selalu di depan, seperti kk.php.
+                if ($signature!==null) $docs=array_merge(Forms::store(Forms::render($fields,$u,$region,$signature,$at),$at,$written),$docs);
+                execute($this->db,"UPDATE `{$s['table']}` SET dokumen=? WHERE `{$s['id_column']}`=?",[canonical($docs),$id]);
+                $this->history($s,$id,$u,'diajukan','created');
+                return ['application_ref'=>$ref,'status'=>'diajukan'];
+            });
+        } catch (\Throwable $e) { Forms::discard($written); throw $e; }
     }
 
     public function edit(array $actor, string $ref, array $input, string $expected): array
     {
-        only($input,['fields','uploads']);
+        only($input,['fields','uploads','digital_form']);
         if (!is_array($input['fields']??[]) || !is_array($input['uploads']??[])) fail(422,'VALIDATION_ERROR','fields/ uploads tidak valid.');
-        return transaction($this->db,function () use ($actor,$ref,$input,$expected): array {
+        $written=[];
+        try { return transaction($this->db,function () use ($actor,$ref,$input,$expected,&$written): array {
             $this->actorLock($actor);Catalog::guard($this->db);$u=$actor['user'];[$s,$r]=$this->get($u,$ref,true);
             $this->matchRevision($r,$expected);
             if (!self::permissions($u,$s,$r,true)['can_edit']) fail(403,'ACTION_FORBIDDEN','Permohonan tidak dapat diperbaiki.');
+            $category=$s['category_field']??null;
+            if ($category!==null && isset($input['fields'][$category]) && $input['fields'][$category]!==$s['category']) fail(422,'VALIDATION_ERROR','Kategori permohonan tidak dapat diubah.',[$category=>'Ajukan permohonan baru untuk kategori lain.']);
             $prior=[];foreach($s['fields'] as $f) $prior[$f]=$r[$f==='waktu'?'Waktu':$f]??'';
             if (isset($prior['anggotaKeluarga'])) $prior['anggotaKeluarga']=json_decode((string)$prior['anggotaKeluarga'],true)?:[];
+            if ($category!==null) $prior[$category]=$s['category'];
             $fields=Catalog::validate(array_merge($prior,$input['fields']??[]),$s);$region=Catalog::region($this->db,$fields,$u);
-            $docs=(new Uploads($this->db))->attach($input['uploads']??[],$u,$s,$ref,self::documents($r));
-            $values=$this->values($fields)+$region+['dokumen'=>canonical($docs),'status'=>'diajukan','alasan'=>'','resubmitted_at'=>date('Y-m-d H:i:s'),'updated_at'=>date('Y-m-d H:i:s')];
+            // Perbaikan menandatangani ulang dan mengganti halaman formulir lama (termasuk foto lama), seperti edit_kk.php.
+            $signature=Forms::signature($s,$input);
+            $existing=self::documents($r);
+            if ($signature!==null) $existing=array_values(array_filter($existing,static fn($d)=>($d['type']??'')!=='formulir_f101'));
+            $docs=(new Uploads($this->db))->attach($input['uploads']??[],$u,$s,$ref,$existing);
+            $values=$this->values($fields)+$region+['status'=>'diajukan','alasan'=>'','resubmitted_at'=>date('Y-m-d H:i:s'),'updated_at'=>date('Y-m-d H:i:s')];
+            if ($signature!==null) {
+                $values['formulir_dibuat_at']=$values['updated_at'];
+                $docs=array_merge(Forms::store(Forms::render($fields,$u,$region,$signature,$values['updated_at']),$values['updated_at'],$written),$docs);
+            }
+            $values['dokumen']=canonical($docs);
             $sets=implode(',',array_map(static fn($k)=>"`$k`=?",array_keys($values)));
             execute($this->db,"UPDATE `{$s['table']}` SET $sets WHERE `{$s['id_column']}`=?",array_merge(array_values($values),[$r[$s['id_column']]]));
             $this->history($s,(int)$r[$s['id_column']],$u,'diajukan','resubmitted');
             return $this->detail($u,$ref);
-        });
+        }); } catch (\Throwable $e) { Forms::discard($written); throw $e; }
     }
 
     private function matchRevision(array $row, string $expected): void

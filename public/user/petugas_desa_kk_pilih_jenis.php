@@ -15,8 +15,8 @@ $kategori = [
     'kk_hilang' => [
         'ikon' => '🔍',
         'tujuan' => 'petugas_desa_kk_layanan.php?jenis=kk_hilang',
-        'judul_mobile' => 'Kartu Keluarga Hilang',
-        'teks' => 'Kartu Keluarga hilang dan dicetak ulang tanpa perubahan data. Siapkan surat keterangan hilang KK.',
+        'judul_mobile' => 'KK Hilang/Rusak/TTE',
+        'teks' => 'KK hilang, rusak, atau diperbarui ke KK TTE (barcode) tanpa perubahan data. Siapkan surat keterangan hilang KK (jika hilang) atau KK lama (jika rusak/diperbarui).',
     ],
     'cetak_biodata' => [
         'ikon' => '🪪',
@@ -27,7 +27,7 @@ $kategori = [
     'perubahan_data' => [
         'ikon' => '✏️',
         'tujuan' => 'petugas_desa_kk_layanan.php?jenis=perubahan_data',
-        'teks' => 'Perubahan elemen data di Kartu Keluarga (pendidikan, pekerjaan, status, dll.) dengan Formulir F-1.06 SPTJM Perubahan Data.',
+        'teks' => 'Perubahan elemen data di Kartu Keluarga (pendidikan, pekerjaan, status, nama ayah/ibu, dll.) dengan Formulir F-1.06 SPTJM. Isi nama dan NIK tiap orang yang datanya diubah; bisa lebih dari satu orang.',
     ],
 ];
 

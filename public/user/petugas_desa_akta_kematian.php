@@ -1,6 +1,8 @@
 <?php
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
+require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
+require_once __DIR__ . '/../../app/config/document_features.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';;
@@ -127,6 +129,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Tanggal kematian tidak boleh lebih dari hari ini.';
     }
 
+    // Formulir F-2.01 dibuat sistem: pernyataan dan tanda tangan petugas (sebagai pemohon) wajib.
+    // Pemeriksaan murah saja di sini; render dikerjakan setelah upload selesai.
+    $f201k_signature = null;
+    $formulir_dibuat_at = null;
+    if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED) {
+        if (empty($_POST['pernyataan_benar'])) {
+            $errors[] = 'Centang pernyataan kebenaran data sebelum mengirim permohonan.';
+        }
+        $pesan_ttd = siprima_formulir_validate_signature((string)($_POST['ttd_pemohon'] ?? ''), $f201k_signature);
+        if ($pesan_ttd !== '') $errors[] = $pesan_ttd;
+    }
+
     // file upload - MULTIPLE FILES, maksimal 1MB SETELAH kompresi otomatis di sisi klien
     $uploadedFiles = [];
     $maxFileSize = 1 * 1024 * 1024; // 1MB
@@ -135,7 +149,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 1. Formulir F-2.01 Kematian
     // 2. Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan
     // 3. KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal
-    $requiredDocs = ['formulir_kematian', 'surat_keterangan_kematian', 'kk_ktp_meninggal']; 
+    // Saat formulir dibuat sistem, petugas tidak lagi mengunggah blanko F-2.01.
+    $requiredDocs = FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED
+        ? ['surat_keterangan_kematian', 'kk_ktp_meninggal']
+        : ['formulir_kematian', 'surat_keterangan_kematian', 'kk_ktp_meninggal'];
     $uploadedDocTypes = [];
     
     // Buat folder penyimpanan unggahan dengan format khusus
@@ -181,6 +198,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Ambil doc_type dari array yang sesuai
                 $docType = isset($doc_types[$i]) ? $doc_types[$i] : 'lainnya';
+
+                // doc_type berasal dari klien. Saat formulir dibuat sistem, unggahan bertipe formulir
+                // ditolak agar tidak ada dua dokumen yang tampak resmi.
+                if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && $docType === 'formulir_kematian') {
+                    $errors[] = 'Jenis dokumen tidak valid.';
+                    continue;
+                }
                 
                 $fileType = '';
                 $ext = '';
@@ -245,6 +269,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama_kecamatan = $nama_kecamatan_user;
     $nama_desa = $nama_desa_user;
 
+    // Formulir dibuat setelah seluruh unggahan final, tetapi sebelum INSERT: berkas ditulis ke
+    // $uploadDir sehingga ikut terhapus oleh pembersihan di bawah bila terjadi kegagalan apa pun.
+    if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED && empty($errors)) {
+        try {
+            $formulir_dibuat_at = date('Y-m-d H:i:s');
+            $formulirJpeg = siprima_f201_kematian_render(
+                siprima_f201_kematian_data($_POST, $data_user, $nama_kecamatan, $nama_desa, $formulir_dibuat_at),
+                (string)$f201k_signature
+            );
+
+            $formulirName = 'formulir_kematian_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
+            if (file_put_contents($uploadDir . '/' . $formulirName, $formulirJpeg) === false) {
+                throw new RuntimeException('Formulir gagal ditulis ke folder permohonan.');
+            }
+
+            // Formulir selalu dokumen pertama, sama seperti sebelum fitur ini ada.
+            array_unshift($uploadedFiles, [
+                'path' => 'uploads/akta_kematian/' . $folderName . '/' . $formulirName,
+                'type' => 'formulir_kematian',
+                'original_name' => 'Formulir F-2.01 Kematian (dibuat sistem)',
+                'generated' => true,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Formulir F-2.01 Kematian render error (petugas desa): ' . $e->getMessage());
+            $errors[] = 'Formulir belum dapat dibuat. Silakan ulangi tanda tangan lalu coba lagi.';
+        }
+    }
+
     if (empty($errors)) {
         // Siapkan nilai pemohon dari data user
         $nama_pemohon = $data_user['nama'] ?? '';
@@ -263,13 +315,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              nama_kecamatan, nama_desa, dusun, Nama_meninggal, Nik_meninggal, 
              tanggal_kematian, Tempat, Nama_Ayah, Nik_ayah, Nama_Ibu, Nik_ibu,
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
-             dokumen, keterangan, status, nama_folder, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+             dokumen, keterangan, status, nama_folder, formulir_dibuat_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
         
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
         } else {
-            $stmt->bind_param("iiisssssssssssssssssssssss",
+            // 27 parameter, urut sama dengan daftar kolom di atas.
+            $stmt->bind_param("iiissssssssssssssssssssssss",
                 $user_id,           // i
                 $id_kecamatan,      // i
                 $id_desa,           // i
@@ -295,7 +348,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $dokumenJson,       // s
                 $keterangan,        // s
                 $status,            // s
-                $folderName         // s - nama folder
+                $folderName,        // s - nama folder
+                $formulir_dibuat_at // s (string|null)
             );
             
             if ($stmt->execute()) {
@@ -632,6 +686,10 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
               <textarea name="keterangan" required class="input" rows="3" placeholder="Contoh: Permohonan akta kematian untuk keperluan administrasi warisan, dll." maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
             </div>
 
+            <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+            <?php $formulirTtdNama = 'F-2.01 Kematian'; $formulirTtdEdit = false; include __DIR__ . '/petugas_desa_formulir_ttd.php'; ?>
+            <?php endif; ?>
+
             <!-- File Upload Multiple -->
             <div>
               <label class="field-label">Unggah Dokumen Pendukung <span style="color:red">*</span></label>
@@ -642,6 +700,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
+                  <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+                  <p class="helper" style="margin: 0 0 12px;">
+                    <i class="fas fa-info-circle"></i> <strong>Formulir F-2.01 Kematian dibuat otomatis oleh sistem</strong> dari isian Anda, jadi tidak perlu diunggah.
+                  </p>
+                  <?php else: ?>
                   <!-- Formulir F-2.01 Kematian (Wajib) -->
                   <div class="file-input-group" id="fileGroupWajib1">
                     <input type="hidden" name="file_index[]" value="0">
@@ -659,6 +722,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                       <i class="fas fa-info-circle"></i> Formulir F-2.01 Kematian yang sudah diisi dan ditandatangani
                     </p>
                   </div>
+                  <?php endif; ?>
                   
                   <!-- Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan (Wajib) -->
                   <div class="file-input-group" id="fileGroupWajib2">
@@ -1062,12 +1126,25 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
     const suratInput = document.getElementById('fileInputWajib2');
     const kkKtpInput = document.getElementById('fileInputWajib3');
     
-    if (!formulirInput.files.length) {
+    // formulirInput tidak ada saat formulir dibuat sistem.
+    if (formulirInput && !formulirInput.files.length) {
       errorMessages.push('Formulir F-2.01 Kematian wajib diupload');
       hasError = true;
       formulirInput.style.borderColor = '#ef4444';
-    } else {
+    } else if (formulirInput) {
       formulirInput.style.borderColor = '#d1d5db';
+    }
+
+    // Pernyataan dan tanda tangan hanya ada saat formulir dibuat sistem.
+    const cekPernyataan = document.getElementById('pernyataanBenar');
+    if (cekPernyataan && !cekPernyataan.checked) {
+      errorMessages.push('Centang pernyataan kebenaran data terlebih dahulu');
+      hasError = true;
+    }
+    const inputTtd = document.getElementById('ttdPemohon');
+    if (inputTtd && !inputTtd.value) {
+      errorMessages.push('Tanda tangan petugas wajib diisi');
+      hasError = true;
     }
     
     if (!suratInput.files.length) {
@@ -1107,7 +1184,9 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       }
       alert(message);
     } else {
-      const confirmSubmit = confirm('Apakah Anda yakin data sudah benar dan siap mengajukan permohonan akta kematian?\n\nPastikan Anda telah mengupload:\n1. Formulir F-2.01 Kematian\n2. Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan\n3. KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal.');
+      const confirmSubmit = confirm(formulirInput
+        ? 'Apakah Anda yakin data sudah benar dan siap mengajukan permohonan akta kematian?\n\nPastikan Anda telah mengupload:\n1. Formulir F-2.01 Kematian\n2. Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan\n3. KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal.'
+        : 'Apakah Anda yakin data sudah benar dan siap mengajukan permohonan akta kematian?\n\nPastikan Anda telah mengupload:\n1. Surat Keterangan Kematian dari RS/Puskes/Desa/Kelurahan\n2. KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal.\n\nFormulir F-2.01 Kematian dibuat otomatis oleh sistem.');
       if (!confirmSubmit) {
         e.preventDefault();
       }
@@ -1117,6 +1196,9 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
+<script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="aktaKematianForm" data-pratinjau="pratinjau_formulir_kematian.php"></script>
+<?php endif; ?>
 <?php include __DIR__ . '/petugas_desa_mobile_bottom_nav.php'; ?>
 </body>
 </html>

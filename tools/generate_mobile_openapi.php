@@ -44,29 +44,39 @@ $schemas=[
         'required_document_groups'=>['type'=>'array','items'=>['type'=>'array','items'=>$str]],'can_create'=>$bool,
         'max_file_bytes'=>['type'=>'integer'],'max_stored_file_bytes'=>['type'=>'integer'],
         'max_image_pixels'=>['type'=>'integer'],'max_image_dimension'=>['type'=>'integer'],
-        'mime_types'=>['type'=>'array','items'=>$str]],'required'=>['code','name','field_schema','required_documents','required_document_groups','can_create']],
+        'mime_types'=>['type'=>'array','items'=>$str],
+        // Layanan berkategori (kk, kelahiran): isian dan dokumen di tingkat atas milik kategori bawaan;
+        // tiap entri categories memuat fields, required_fields, field_schema, dan dokumen kategori itu.
+        'category_field'=>$str,'default_category'=>$str,'categories'=>['type'=>'object','additionalProperties'=>['type'=>'object']]],
+        'required'=>['code','name','field_schema','required_documents','required_document_groups','can_create']],
     'Availability'=>['type'=>'object','properties'=>['is_open'=>$bool,'can_create'=>$bool,'closed_reason'=>['type'=>'string','nullable'=>true],'timezone'=>['type'=>'string','enum'=>['Asia/Makassar']],'server_time'=>$date,'label'=>$str,'event'=>['type'=>'object','nullable'=>true],'notice'=>['type'=>'object','nullable'=>true]],'required'=>['is_open','can_create','timezone','server_time']],
     'ReceiptStatus'=>['type'=>'object','properties'=>['available'=>$bool,'eligible'=>$bool,'eligible_at'=>$date,'status'=>$str,'seconds_remaining'=>['type'=>'integer'],'catatan'=>$str,'catatan_operator'=>$str,'tindak_lanjut_at'=>$date]],
     'Notification'=>obj(['id'=>$id,'notification_ref'=>$str,'judul'=>$str,'pesan'=>$str,'tipe'=>$str,'created_at'=>$date,'read'=>$bool,'application_ref'=>['type'=>'string','nullable'=>true]],['id','notification_ref','judul','pesan','read','created_at']),
 ];
-$schemas['ApplicationDetail']=['allOf'=>[ref('ApplicationSummary'),['type'=>'object','properties'=>['fields'=>['type'=>'object'],'revision'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$'],'attachments'=>['type'=>'array','items'=>ref('Attachment')],'capabilities'=>ref('Capabilities')],'required'=>['fields','revision','attachments','capabilities']]]];
+$schemas['ApplicationDetail']=['allOf'=>[ref('ApplicationSummary'),['type'=>'object','properties'=>['fields'=>['type'=>'object'],'region'=>obj(['kecamatan'=>['type'=>'string','nullable'=>true],'desa'=>['type'=>'string','nullable'=>true]],['kecamatan','desa']),'revision'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$'],'attachments'=>['type'=>'array','items'=>ref('Attachment')],'capabilities'=>ref('Capabilities')],'required'=>['fields','region','revision','attachments','capabilities']]]];
 // The summary is extensible when composed with allOf.
 unset($schemas['ApplicationSummary']['additionalProperties']);
 $createAlternatives=[];
+// Formulir digital F-1.01: wajib untuk kategori yang membawa digital_form di katalog (KK Baru saat sakelar persona aktif).
+$digitalForm=obj(['signature'=>['type'=>'string','pattern'=>'^data:image/png;base64,','maxLength'=>400000,'description'=>'PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan.'],'agreed'=>['type'=>'boolean','enum'=>[true]]],['signature','agreed']);
 foreach(Siprima\Api\Catalog::all('user') as $s) {
-    $properties=[];
-    foreach(Siprima\Api\Catalog::fieldSchema($s) as $field=>$f) {
-        $p=['type'=>$f['type']];
-        foreach(['pattern','format','enum','minimum'] as $k) if(isset($f[$k]))$p[$k]=$f[$k];
-        if(isset($f['max_length']))$p['maxLength']=$f['max_length'];
-        if($field==='anggotaKeluarga')$p+=['minItems'=>1,'maxItems'=>50,'items'=>obj(['nama'=>stringSchema(),'nik'=>['type'=>'string','pattern'=>'^([0-9]{16})?$'],'hubungan'=>stringSchema()],['nama'])];
-        $properties[$field]=$p;
+    // Gabungan isian semua kategori; yang wajib hanya isian yang wajib di setiap kategori dan kedua persona.
+    $properties=[];$items=[];$commonRequired=null;
+    foreach([$s,Siprima\Api\Catalog::get($s['code'],'petugas_desa')] as $persona) foreach(Siprima\Api\Catalog::variants($persona) as $variant) {
+        $commonRequired=$commonRequired===null?$variant['required_fields']:array_values(array_intersect($commonRequired,$variant['required_fields']));
+        foreach(Siprima\Api\Catalog::fieldSchema($variant) as $field=>$f) {
+            $p=['type'=>$f['type']];
+            foreach(['pattern','format','enum','minimum'] as $k) if(isset($f[$k]))$p[$k]=$f[$k];
+            if(isset($f['max_length']))$p['maxLength']=$f['max_length'];
+            if($field==='anggotaKeluarga') foreach($f['item_fields'] as $item) $items[$item]=$item==='nik'?['type'=>'string','pattern'=>'^([0-9]{16})?$']:stringSchema();
+            $properties[$field]=$p;
+        }
     }
+    if($items)$properties['anggotaKeluarga']+=['minItems'=>1,'maxItems'=>50,'items'=>obj($items,['nama'])];
     $name=ucfirst($s['code']).'Fields';
-    $commonRequired=array_values(array_intersect($s['required_fields'],Siprima\Api\Catalog::get($s['code'],'petugas_desa')['required_fields']));
     $schemas[$name]=obj($properties,$commonRequired);
     $schemas[$name]['description']='Isian bersama kedua persona. Persyaratan final per persona berasal dari GET /services/{service_code}. Waktu/urutan kelahiran opsional pada ADD, wajib pada masyarakat.';
-    $createAlternatives[]=obj(['service_code'=>['type'=>'string','enum'=>[$s['code']]],'fields'=>ref($name),'uploads'=>['type'=>'array','minItems'=>1,'maxItems'=>30,'uniqueItems'=>true,'items'=>['type'=>'string','pattern'=>'^[a-f0-9]{32}$']]],['service_code','fields','uploads']);
+    $createAlternatives[]=obj(['service_code'=>['type'=>'string','enum'=>[$s['code']]],'fields'=>ref($name),'uploads'=>['type'=>'array','minItems'=>1,'maxItems'=>30,'uniqueItems'=>true,'items'=>['type'=>'string','pattern'=>'^[a-f0-9]{32}$']]]+($s['code']==='kk'?['digital_form'=>$digitalForm]:[]),['service_code','fields','uploads']);
 }
 $schemas['CreateApplication']=['oneOf'=>$createAlternatives,'description'=>'Katalog GET /services/{service_code} mengembalikan syarat final per persona. ADD tidak membuat peristiwa baru; ADD memproses laporan warga dalam wilayah tugas. id_kecamatan/id_desa berarti wilayah asal untuk pindah dan wilayah tujuan untuk pindah_online.'];
 $login=obj(['username'=>stringSchema(),'password'=>['type'=>'string','format'=>'password','maxLength'=>72],'device_name'=>stringSchema()],['username','password','device_name']);
@@ -83,7 +93,7 @@ $bodies=[
     'POST /auth/password/change'=>body(obj(['current_password'=>['type'=>'string','format'=>'password','maxLength'=>72]]+$change,['current_password','new_password','confirm_password'])),
     'PATCH /me'=>body(obj(array_intersect_key($register,array_flip(['nama','email','no_hp','alamat'])))),
     'POST /applications'=>body(ref('CreateApplication')),
-    'PATCH /applications/{application_ref}'=>body(obj(['fields'=>['type'=>'object','description'=>'Subset isian yang boleh diubah dari katalog; kunci lain ditolak.'],'uploads'=>['type'=>'array','maxItems'=>30,'uniqueItems'=>true,'items'=>['type'=>'string','pattern'=>'^[a-f0-9]{32}$']]])),
+    'PATCH /applications/{application_ref}'=>body(obj(['fields'=>['type'=>'object','description'=>'Subset isian yang boleh diubah dari katalog; kunci lain ditolak.'],'uploads'=>['type'=>'array','maxItems'=>30,'uniqueItems'=>true,'items'=>['type'=>'string','pattern'=>'^[a-f0-9]{32}$']],'digital_form'=>$digitalForm])),
     'POST /applications/{application_ref}/resubmit'=>body(obj([])),
     'PATCH /applications/{application_ref}/status'=>body(obj(['status'=>['type'=>'string','enum'=>['diajukan','diproses','selesai','ditolak']],'reason'=>stringSchema(255)],['status'])),
     'POST /uploads'=>body(obj(['service_code'=>$str,'doc_type'=>$str,'file'=>['type'=>'string','format'=>'binary']],['service_code','doc_type','file']),'multipart/form-data'),
@@ -91,6 +101,7 @@ $bodies=[
     'POST /applications/{application_ref}/receipt'=>body(obj(['confirmation'=>['type'=>'string','enum'=>['sudah_masuk','belum_masuk']],'note'=>stringSchema(1000)],['confirmation'])),
     'POST /applications/{application_ref}/feedback'=>body(obj(['jenis_feedback'=>['type'=>'string','enum'=>['tanggapan','aduan']],'rating'=>['type'=>'integer','minimum'=>1,'maximum'=>5],'service_rating'=>['type'=>'integer','minimum'=>1,'maximum'=>5],'pesan'=>stringSchema(1000)],['jenis_feedback'])),
     'PATCH /notifications/{notification_ref}'=>body(obj(['read'=>['type'=>'boolean','enum'=>[true]]],['read'])),
+    'POST /forms/{form_code}/preview'=>body(obj(['fields'=>['type'=>'object','description'=>'Isian KK Baru seperti POST /applications.'],'digital_form'=>obj(['signature'=>$digitalForm['properties']->signature],['signature'])],['fields','digital_form'])),
 ];
 $schemas['CreatedApplication']=obj(['application_ref'=>$str,'status'=>['type'=>'string','enum'=>['diajukan']]],['application_ref','status']);
 $out=[
@@ -111,7 +122,9 @@ $out=[
     'GET /applications/{application_ref}/documents'=>obj(['items'=>['type'=>'array','items'=>ref('Document')],'receipt'=>ref('ReceiptStatus'),'operator_results_enabled'=>$bool],['items','receipt','operator_results_enabled']),
     'POST /applications/{application_ref}/receipt'=>obj(['status'=>$str,'changed'=>$bool],['status','changed']),
     'POST /applications/{application_ref}/feedback'=>obj(['saved'=>$bool,'status'=>$str],['saved','status']),
-    'GET /notifications'=>paged(ref('Notification')),'PATCH /notifications/{notification_ref}'=>obj(['notification_ref'=>$str,'read'=>$bool],['notification_ref','read']),
+    'GET /notifications'=>obj(['items'=>['type'=>'array','items'=>ref('Notification')],'pagination'=>ref('Pagination'),
+        'unread_count'=>['type'=>'integer','minimum'=>0,'description'=>'Jumlah seluruh notifikasi akun yang belum dibaca, tidak terbatas pada halaman ini.']],['items','pagination','unread_count']),'PATCH /notifications/{notification_ref}'=>obj(['notification_ref'=>$str,'read'=>$bool],['notification_ref','read']),
+    'POST /forms/{form_code}/preview'=>obj(['image'=>['type'=>'string','pattern'=>'^data:image/jpeg;base64,'],'pages'=>['type'=>'integer','minimum'=>1]],['image','pages']),
 ];
 $public=['/auth/login','/auth/refresh','/auth/register','/auth/register-village-officer','/auth/password/forgot','/auth/password/reset','/service-availability','/references/{type}'];
 $paths=[];
@@ -133,6 +146,7 @@ foreach(Siprima\Api\Router::ROUTES as $route=>$methods)foreach($methods as $meth
     foreach(['401'=>'Tidak terautentikasi/token berakhir','403'=>'Aksi dilarang atau layanan ditutup','404'=>'Objek/rute tidak tersedia dalam lingkup akun','405'=>'Metode tidak didukung','409'=>'Konflik revisi/idempotensi','413'=>'Body terlalu besar','415'=>'Content-Type tidak didukung','422'=>'Validasi gagal','429'=>'Pembatasan request','503'=>'Layanan/migrasi/konfigurasi tidak tersedia'] as $code=>$description)$op['responses'][$code]=['description'=>$description,'content'=>['application/json'=>['schema'=>ref('Error')]]];
     if($route==='/applications/{application_ref}' && $method==='PATCH')$op['description']='Sesuai edit website: simpan perbaikan sekaligus mengembalikan status ke diajukan. Tidak perlu resubmit sesudah PATCH berhasil. uploads mengganti seluruh berkas lama dengan doc_type sama; jenis lainnya dipertahankan.';
     if($route==='/applications/{application_ref}/status')$op['description']='Khusus ADD pada laporan peristiwa wilayah tugas; tidak memberi hak operator untuk layanan lain. reason wajib ketika ditolak. Status diajukan tunduk jam layanan.';
+    if($route==='/forms/{form_code}/preview')$op['description']='Pratinjau halaman pertama formulir digital (form_code=f101) tanpa menyimpan apa pun. Hanya bila katalog KK Baru membawa digital_form. Dibatasi 1 per 2 detik dan 60 per jam per akun.';
     if($route==='/applications/{application_ref}/feedback')$op['description']='Setelah konfirmasi atau unduhan hasil. Tanggapan wajib dua rating 1–5; pesan wajib untuk aduan atau salah satu rating ≤3. Feedback yang telah submitted/skipped tidak ditimpa.';
     if($route==='/applications/{application_ref}/receipt')$op['description']='Hanya selesai setelah masa cek email 30 menit. note wajib untuk belum_masuk. Status tindak lanjut operator dipertahankan.';
     $paths[$route][strtolower($method)]=$op;

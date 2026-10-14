@@ -22,7 +22,7 @@ try {
         'tb_service_settings'=>['id','payload'], 'tb_notifikasi'=>['user_id','target_url','source_table','permohonan_id'],
     ];
     foreach(Siprima\Api\Catalog::all('user') as $s) {
-        $required[$s['table']]=array_values(array_unique(array_merge([$s['id_column'],'id_user','dokumen','nama_folder','status','alasan','created_at','updated_at','resubmitted_at'],array_map(static fn($f)=>$f==='waktu'?'Waktu':$f,$s['fields']))));
+        $required[$s['table']]=array_values(array_unique(array_merge([$s['id_column'],'id_user','dokumen','nama_folder','status','alasan','created_at','updated_at','resubmitted_at'],array_map(static fn($f)=>$f==='waktu'?'Waktu':$f,Siprima\Api\Catalog::storedFields($s)))));
     }
     $problems=[];
     foreach($required as $table=>$columns) {

@@ -16,6 +16,7 @@ require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
+require_once __DIR__ . '/../functions/formulir_f101.php';
 $notifikasi_candidates = [
     __DIR__ . '/../functions/notifikasi.php',
     dirname(__DIR__) . '/functions/notifikasi.php',
@@ -952,16 +953,23 @@ if (empty($allowed_kecamatan_names)) {
                                 <?php endif; ?>
                                 <?php if (!empty($detail_data['anggotaKeluarga'])): 
                                     $anggota = json_decode($detail_data['anggotaKeluarga'], true);
-                                    if (is_array($anggota) && !empty($anggota)): ?>
+                                    if (is_array($anggota) && !empty($anggota)):
+                                        // Data yang ingin diubah per orang (hanya yang terisi), termasuk nama ayah/ibu.
+                                        $label_perubahan = siprima_f101_field_opsional() + siprima_kk_perubahan_field_tambahan(); ?>
                                     <div class="detail-row">
-                                        <div class="detail-label">Anggota Keluarga</div>
+                                        <div class="detail-label"><?= $kategori_kk === 'perubahan_data' ? 'Data yang Diubah' : ($kategori_kk === 'cetak_biodata' ? 'Daftar Pemilik Biodata' : 'Anggota Keluarga') ?></div>
                                         <div class="detail-value">
                                             <div style="max-height: 200px; overflow-y: auto; padding: 5px;">
                                                 <?php foreach ($anggota as $index => $member): ?>
                                                     <div style="margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px dotted #ddd;">
                                                         <?= ($index + 1) ?>. <?= esc($member['nama'] ?? '') ?> 
                                                         (NIK: <?= esc($member['nik'] ?? '-') ?>)
-                                                        - <?= esc($member['hubungan'] ?? '-') ?>
+                                                        <?php if (is_array($member) && array_key_exists('hubungan', $member)): ?>- <?= esc($member['hubungan'] ?: '-') ?><?php endif; ?>
+                                                        <?php foreach ($label_perubahan as $kunci => $label): ?>
+                                                            <?php if (trim((string)($member[$kunci] ?? '')) !== ''): ?>
+                                                                <br><small><?= esc($label) ?>: <?= esc((string)$member[$kunci]) ?></small>
+                                                            <?php endif; ?>
+                                                        <?php endforeach; ?>
                                                     </div>
                                                 <?php endforeach; ?>
                                             </div>

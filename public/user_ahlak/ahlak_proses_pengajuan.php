@@ -175,7 +175,9 @@ if (isset($_GET['detail_id']) && isset($_GET['table'])) {
                                         'url' => ahlak_document_url($browser_path),
                                         'type' => $file['type'] ?? 'lainnya',
                                         'original_name' => $file['original_name'] ?? basename($file_path),
-                                        'size' => $file['size'] ?? null
+                                        'size' => $file['size'] ?? null,
+                                        // Ditandai agar operator tahu dokumen mana yang dibuat sistem.
+                                        'generated' => !empty($file['generated'])
                                     ];
                                 } else {
                                     // Jika tidak ditemukan, tetap tampilkan dengan path asli
@@ -188,7 +190,9 @@ if (isset($_GET['detail_id']) && isset($_GET['table'])) {
                                         'url' => ahlak_document_url($browser_path),
                                         'type' => $file['type'] ?? 'lainnya',
                                         'original_name' => $file['original_name'] ?? basename($file_path),
-                                        'size' => $file['size'] ?? null
+                                        'size' => $file['size'] ?? null,
+                                        // Ditandai agar operator tahu dokumen mana yang dibuat sistem.
+                                        'generated' => !empty($file['generated'])
                                     ];
                                 }
                             }
@@ -737,6 +741,12 @@ if (empty($allowed_puskes_names)) {
                                 <div class="dokumen-type">
                                     <?= esc($type_label) ?><?= $file_info ?>
                                 </div>
+                                <?php if (!empty($file['generated'])): ?>
+                                <?php // Dibuat server dari isian petugas: inilah dokumen yang tanda tangannya wajib diverifikasi. ?>
+                                <div class="dokumen-type" style="margin-top:4px; color:#1d4ed8; font-weight:600;">
+                                    Dibuat sistem — verifikasi tanda tangan pemohon
+                                </div>
+                                <?php endif; ?>
                                 <div class="dokumen-actions">
                                     <?php if ($is_previewable && $document_url): ?>
                                     <button class="btn-preview" onclick="event.stopPropagation(); previewDokumen('<?= esc($document_url) ?>', '<?= esc($ext) ?>')">

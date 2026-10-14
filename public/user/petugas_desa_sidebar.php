@@ -18,6 +18,7 @@ $petugasSidebarPageMap = [
     'petugas_desa_lapor_peristiwa.php' => 'laporan',
     'petugas_desa_formulir.php' => 'formulir',
     'petugas_desa_profil.php' => 'profil',
+    'petugas_desa_faq.php' => 'faq',
 ];
 $petugasSidebarActive = (string)($petugasSidebarPageMap[$petugasSidebarPage] ?? '');
 $petugasSidebarItems = [
@@ -27,6 +28,7 @@ $petugasSidebarItems = [
     'laporan' => ['Laporan Peristiwa', 'petugas_desa_lapor_peristiwa.php'],
     'formulir' => ['Formulir Kependudukan', 'petugas_desa_formulir.php'],
     'profil' => ['Profil', 'petugas_desa_profil.php'],
+    'faq' => ['FAQ & Panduan', 'petugas_desa_faq.php'],
 ];
 ?>
 <aside class="sidebar petugas-desa-sidebar" aria-label="Navigasi petugas desa">

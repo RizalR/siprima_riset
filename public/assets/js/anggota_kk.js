@@ -43,7 +43,47 @@
       }
     }
 
+    // Kartu terlipat hanya menampilkan satu baris ringkasan supaya daftar panjang tetap terbaca.
+    function lipat(kartu, ya) {
+      kartu.classList.toggle('terlipat', ya);
+      const tombol = kartu.querySelector('.btn-lipat-anggota');
+      if (tombol) tombol.textContent = ya ? 'Buka' : 'Lipat';
+      const ringkas = kartu.querySelector('.anggota-ringkas');
+      if (!ringkas || !ya) return;
+      const nilai = function (nama) {
+        const el = kartu.querySelector('[name="anggota_' + nama + '[]"]');
+        return el ? el.value.trim() : '';
+      };
+      let diubah = 0;
+      kartu.querySelectorAll('.anggota-ubah input, .anggota-ubah select').forEach(function (el) {
+        if (el.value.trim() !== '') diubah++;
+      });
+      const bagian = [nilai('nama'), nilai('hubungan')].filter(Boolean);
+      if (diubah) bagian.push(diubah + ' data diubah');
+      ringkas.textContent = bagian.join(' · ');
+    }
+
+    function kartuValid(kartu) {
+      const nama = kartu.querySelector('input[name="anggota_nama[]"]');
+      if (!nama || nama.value.trim() === '') return false;
+      return Array.prototype.every.call(kartu.querySelectorAll('input, select'), function (el) {
+        return el.checkValidity();
+      });
+    }
+
+    // Isian di kartu terlipat tidak bisa difokus browser; buka kartunya saat validasi gagal.
+    wadah.addEventListener('invalid', function (e) {
+      const kartu = e.target.closest('.anggota-kartu');
+      if (kartu) lipat(kartu, false);
+    }, true);
+
     function pasangKartu(kartu) {
+      const tombolLipat = kartu.querySelector('.btn-lipat-anggota');
+      if (tombolLipat) {
+        tombolLipat.addEventListener('click', function () {
+          lipat(kartu, !kartu.classList.contains('terlipat'));
+        });
+      }
       const toggle = kartu.querySelector('.btn-toggle-ubah');
       const panel = kartu.querySelector('.anggota-ubah');
       if (toggle && panel) {
@@ -67,6 +107,9 @@
 
     btnTambah.addEventListener('click', function () {
       if (kartuSemua().length >= MAKS) return;
+      kartuSemua().forEach(function (k) {
+        if (kartuValid(k)) lipat(k, true);
+      });
       const salinan = template.content.cloneNode(true);
       const kartu = salinan.querySelector('.anggota-kartu');
       // Template dinonaktifkan agar tidak ikut terkirim; aktifkan setelah digandakan.

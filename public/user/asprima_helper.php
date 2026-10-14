@@ -8,7 +8,8 @@ function asprima_widget_allowed(array $session, string $page): bool
     // Explicit allowlist: never overlap controls on status, application, or edit pages.
     return in_array(basename($page), ['dashboard_user.php', 'dashboard_petugas_desa.php',
         'ahlak_dashboard_user.php', 'rs_dashboard_user.php', 'kua_dashboard_user.php',
-        'profil.php', 'petugas_desa_profil.php', 'formulir_user.php', 'petugas_desa_formulir.php'], true);
+        'profil.php', 'petugas_desa_profil.php', 'formulir_user.php', 'petugas_desa_formulir.php',
+        'faq.php', 'petugas_desa_faq.php'], true);
 }
 
 function asprima_account(mysqli $db, array $session): array

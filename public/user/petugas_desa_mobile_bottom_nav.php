@@ -18,6 +18,7 @@ $petugasMobilePageMap = [
     'petugas_desa_lapor_peristiwa.php' => 'more',
     'petugas_desa_formulir.php' => 'formulir',
     'petugas_desa_profil.php' => 'more',
+    'petugas_desa_faq.php' => 'more',
 ];
 $petugasMobileActive = (string)($petugasMobilePageMap[$petugasMobilePage] ?? '');
 $petugasMobileClass = static fn(string $key): string => 'petugas-mobile-nav__item' . ($petugasMobileActive === $key ? ' is-active' : '');
@@ -54,6 +55,7 @@ $petugasMobileCurrent = static fn(string $key): string => $petugasMobileActive =
         <button type="button" id="petugasMobileMoreClose" aria-label="Tutup menu">&times;</button>
     </div>
     <a href="petugas_desa_lapor_peristiwa.php">Laporan Peristiwa</a>
+    <a href="petugas_desa_faq.php">FAQ &amp; Panduan</a>
     <a href="petugas_desa_profil.php">Profil Saya</a>
     <a class="petugas-mobile-more-sheet__logout" href="../logout.php" onclick="return confirm('Apakah Anda yakin ingin logout?')">Logout</a>
 </section>

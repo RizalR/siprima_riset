@@ -38,6 +38,7 @@ function worker(command,input) {
     APP_ENV:'local',APP_PUBLIC_URL:'https://example.invalid',MOBILE_API_ENABLED:'true',MOBILE_API_ALLOW_HTTP:'true',APP_DEBUG:'false',SMTP_HOST:'',SMTP_USERNAME:'',LOGIN_THROTTLE_DIR:path.join(tmp,'throttle')};
   for(const dir of ['app/Api','app/security','public/functions']) for(const file of fs.readdirSync(path.join(root,dir))) if(file.endsWith('.php'))copy(dir+'/'+file);
   for(const file of ['app/config/env_loader.php','app/config/service_hours.php','app/config/document_features.php','public/api/v1/index.php','public/user/upload_compat.php','public/user/functions/feedback_validation.php','sql/mobile_api_migrate.php','sql/20260913_mobile_api.sql','tools/mobile_dev_router.php']) copy(file);
+  for(const file of fs.readdirSync(path.join(root,'app/data/fonts'))) copy('app/data/fonts/'+file);
   const data=path.join(tmp,'mysql');
   run(mysqld,['--no-defaults','--initialize-insecure','--basedir='+path.dirname(path.dirname(mysqld)),'--datadir='+data]);
   const mysql=spawn(mysqld,['--no-defaults','--datadir='+data,'--port='+dbPort,'--bind-address=127.0.0.1','--mysqlx=0'],{env,stdio:'ignore',windowsHide:true});children.push(mysql);await ready(dbPort);
@@ -94,6 +95,9 @@ function worker(command,input) {
   const accessExpired=await login(10);fixture('expire-session',{id:accessExpired.session_id,type:'access'});await denied('/me',{token:accessExpired.access_token},401);await ok('/auth/refresh',{method:'POST',body:{refresh_token:accessExpired.refresh_token}});
   console.log('PASS simultaneous refresh replay, absolute deadline, and refresh after access expiry');
   const png=Buffer.from(fixture('image').base64,'base64');
+  // F-1.01 digital is on for citizens and off for ADD by default (document_features_defaults()).
+  const signature=fixture('signature').data_url;const digital={signature,agreed:true};
+  const withForm=(meta,p)=>meta.digital_form?{...p,digital_form:digital}:p;
   async function upload(code,type,token,bytes=png,name='fixture.png') {
     const f=new FormData();f.set('service_code',code);f.set('doc_type',type);f.set('file',new Blob([bytes],{type:'image/png'}),name);
     return request('/uploads',{method:'POST',body:f,token});
@@ -103,42 +107,60 @@ function worker(command,input) {
     for(const type of [...meta.required_documents,...meta.required_document_groups.map(g=>g[0])]) {const r=await upload(code,type,token);assert.equal(r.status,201,r.text);refs.push(r.json.data.upload_ref);}
     return refs;
   }
+  // One synthetic person shaped by the category: biodata takes only name/NIK, a data change needs one changed field.
+  function member(schema) {
+    const m={nama:'Synthetic Member',nik:'0000000000000099'};
+    if(schema.item_fields.includes('hubungan'))m.hubungan='anak';
+    if(schema.item_fields.includes('nama_ayah'))m.nama_ayah='Synthetic Father';
+    return m;
+  }
   function fields(meta) {
     const f={};for(const [name,schema] of Object.entries(meta.field_schema)) {
       if(!schema.required)continue;
-      f[name]=schema.type==='integer'?1:schema.type==='array'?[{nama:'Synthetic Member',nik:'0000000000000099',hubungan:'anak'}]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'?'10:00':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
+      f[name]=schema.type==='integer'?1:schema.type==='array'?[member(schema)]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'?'10:00':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
     }return f;
   }
-  assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.from('<?php echo 1;'),'file.png')).status,422);
-  assert.equal((await upload('kk','formulir_f101',citizen.access_token,png,'file.php')).status,422);
+  async function uploadTypes(code,types,token) {
+    const refs=[];for(const type of types) {const r=await upload(code,type,token);assert.equal(r.status,201,r.text);refs.push(r.json.data.upload_ref);}
+    return refs;
+  }
+  async function categoryPayload(meta,category,token) {
+    const c=meta.categories[category];
+    return withForm(c,{service_code:meta.code,fields:{...fields(c),[meta.category_field]:category},uploads:await uploadTypes(meta.code,[...c.required_documents,...c.required_document_groups.map(g=>g[0])],token)});
+  }
+  assert.equal((await upload('kk','foto_selfie',citizen.access_token,Buffer.from('<?php echo 1;'),'file.png')).status,422);
+  assert.equal((await upload('kk','foto_selfie',citizen.access_token,png,'file.php')).status,422);
   // Trailing zeroes after IEND keep the PNG decodable while hitting exactly the 5 MiB ceiling,
   // so this is the size a phone camera photo lands at and used to be rejected outright.
   const largePng=Buffer.concat([png,Buffer.alloc(5*1024*1024-png.length)]);
-  const compressed=await upload('kk','formulir_f101',citizen.access_token,largePng);
+  const compressed=await upload('kk','foto_selfie',citizen.access_token,largePng);
   assert.equal(compressed.status,201,compressed.text);
   contract.validateResponse('/uploads','POST',201,compressed.json);
   assert.equal(compressed.json.data.original_file_size,5*1024*1024);
   assert.ok(compressed.json.data.file_size>0&&compressed.json.data.file_size<500000);
   const stored=path.join(app,'public/user/uploads/mobile',compressed.json.data.upload_ref+'.png');
   assert.equal(fs.statSync(stored).size,compressed.json.data.file_size);
-  assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.concat([largePng,Buffer.from([0])]))).status,422);
-  assert.equal((await upload('kk','formulir_f101',citizen.access_token,Buffer.alloc(6*1024*1024))).status,413);
+  assert.equal((await upload('kk','foto_selfie',citizen.access_token,Buffer.concat([largePng,Buffer.from([0])]))).status,422);
+  assert.equal((await upload('kk','foto_selfie',citizen.access_token,Buffer.alloc(6*1024*1024))).status,413);
   console.log('PASS 5 MiB upload, compressed persisted size, response contract and multipart limits');
-  const refs=await uploads('kk',citizen.access_token);const kkFields=fields(await ok('/services/kk',{token:citizen.access_token}));
-  const payload={service_code:'kk',fields:kkFields,uploads:refs};const createHeaders={'Idempotency-Key':'test-create-000000001'};
+  const refs=await uploads('kk',citizen.access_token);const kkService=await ok('/services/kk',{token:citizen.access_token});const kkFields=fields(kkService);
+  const payload=withForm(kkService.categories[kkService.default_category],{service_code:'kk',fields:kkFields,uploads:refs});const createHeaders={'Idempotency-Key':'test-create-000000001'};
   await denied('/applications',{method:'POST',token:other.access_token,body:payload,headers:{'Idempotency-Key':'test-stolen-000000001'}},422);
   assert.equal(fixture('state').applications,0);
   const created=await ok('/applications',{method:'POST',token:citizen.access_token,body:payload,headers:createHeaders},201);const ref=created.application_ref;
   const retry=await ok('/applications',{method:'POST',token:citizen.access_token,body:payload,headers:createHeaders},201);assert.equal(retry.application_ref,ref);assert.equal(fixture('state').applications,1);
   await denied('/applications',{method:'POST',token:citizen.access_token,body:{...payload,fields:{...kkFields,dusun:'Changed'}},headers:createHeaders},409);
   await denied('/applications/'+ref,{token:other.access_token},404);await denied('/applications/'+ref,{token:add.access_token},404);
-  const detail=await ok('/applications/'+ref,{token:citizen.access_token});assert.equal(detail.attachments.length,3);assert.ok(!JSON.stringify(detail).includes('uploads/mobile/'));
-  const attachment=detail.attachments[0].document_ref;
+  const detail=await ok('/applications/'+ref,{token:citizen.access_token});assert.equal(detail.attachments.filter(a=>a.doc_type!=='formulir_f101').length,2);assert.equal(detail.attachments[0].doc_type,'formulir_f101');assert.deepEqual(detail.region,{kecamatan:'Synthetic District',desa:'Synthetic Village'});assert.ok(!JSON.stringify(detail).includes('uploads/mobile/'));
+  // Clients that predate categories still create a KK Baru, and free-text relations are mapped to the website list.
+  assert.equal(detail.fields.kategori_layanan,'kk_baru');assert.equal(detail.fields.anggotaKeluarga[0].hubungan,'Anak');
+  // An uploaded document: generated form pages are replaced when a correction is signed again.
+  const attachment=detail.attachments.find(a=>a.doc_type!=='formulir_f101').document_ref;
   assert.equal((await request('/documents/'+attachment+'/download',{token:citizen.access_token})).status,200);
   await denied('/documents/'+attachment+'/download',{token:other.access_token},404);
   assert.equal((await fetch(base+'/user/uploads/mobile/'+refs[0]+'.png')).status,404);
   fixture('web-change',{id:Number(ref.split('-')[1])});await denied('/applications/'+ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':detail.revision},body:{fields:{dusun:'New'}}},409);
-  const fresh=await ok('/applications/'+ref,{token:citizen.access_token});await ok('/applications/'+ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':fresh.revision},body:{fields:{dusun:'New'}}});
+  const fresh=await ok('/applications/'+ref,{token:citizen.access_token});await ok('/applications/'+ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':fresh.revision},body:{fields:{dusun:'New'},digital_form:digital}});
   console.log('PASS valid upload, invalid files, cross-owner denial, idempotent creation, private download and website-aware revisions');
   const parallelPayload={...payload,uploads:await uploads('kk',citizen.access_token)};
   const beforeParallel=fixture('state').applications;
@@ -150,7 +172,7 @@ function worker(command,input) {
   fixture('fault',{kind:'history',enabled:true});
   const faultOptions={method:'POST',token:citizen.access_token,body:rollbackPayload,headers:{'Idempotency-Key':'rollback-create-000001'}};
   await denied('/applications',faultOptions,503);
-  const failedState=fixture('state');assert.equal(failedState.applications,beforeFault.applications);assert.equal(failedState.temporary_uploads,beforeFault.temporary_uploads);
+  const failedState=fixture('state');assert.equal(failedState.applications,beforeFault.applications);assert.equal(failedState.form_pages,beforeFault.form_pages);assert.equal(failedState.temporary_uploads,beforeFault.temporary_uploads);
   fixture('fault',{kind:'history',enabled:false});await ok('/applications',faultOptions,201);
   console.log('PASS injected database failure rolls back application/upload claims; same-key retry succeeds');
   fixture('closed',{closed:true});assert.equal((await ok('/service-availability')).is_open,false);
@@ -164,7 +186,7 @@ function worker(command,input) {
   await denied('/applications?per_page=101',{token:citizen.access_token},422);
   console.log('PASS WITA closure gates writes but preserves reads/downloads, resubmit retry and bounded pagination');
   fixture('settings-missing');await denied('/uploads',{method:'POST',token:citizen.access_token,body:{}},415);assert.equal((await ok('/service-availability')).closed_reason,'unavailable');
-  assert.equal((await upload('kk','formulir_f101',citizen.access_token)).status,503);await ok('/me',{token:citizen.access_token});fixture('closed',{closed:false});
+  assert.equal((await upload('kk','foto_selfie',citizen.access_token)).status,503);await ok('/me',{token:citizen.access_token});fixture('closed',{closed:false});
   for(const [account,codes] of [[citizen,['kelahiran','kematian','pindah','pindah_online','peristiwa']],[add,['kk','kelahiran','kematian','pindah','pindah_online']]]) {
     fixture('clear-rate');
     for(const code of codes) {
@@ -179,6 +201,77 @@ function worker(command,input) {
     }
   }
   console.log('PASS all six citizen services and five ADD services, plus ADD regional event processing');
+  {const kk=await ok('/services/kk',{token:citizen.access_token});const change=kk.categories.perubahan_data.field_schema.anggotaKeluarga.item_labels;
+   assert.equal(change.gol_darah,'Golongan Darah');assert.equal(change.nama_ayah,'Nama Ayah');assert.equal(kk.field_schema.anggotaKeluarga.item_labels.hubungan,'Hubungan Keluarga');
+   assert.deepEqual(Object.keys(kk.categories.cetak_biodata.field_schema.anggotaKeluarga.item_labels),['nama','nik']);}
+  for(const account of [citizen,add]) for(const [code,categories] of [['kk',['kk_hilang','cetak_biodata','perubahan_data']],['kelahiran',['baru_sudah_nik','pembaruan','hilang']]]) {
+    const meta=await ok('/services/'+code,{token:account.access_token});
+    for(const category of categories) {
+      fixture('clear-rate');
+      const made=await ok('/applications',{method:'POST',token:account.access_token,body:await categoryPayload(meta,category,account.access_token),headers:{'Idempotency-Key':'category-'+account.user.id+'-'+category+'-00001'}},201);
+      const saved=await ok('/applications/'+made.application_ref,{token:account.access_token});
+      assert.equal(saved.fields[meta.category_field],category);
+      if(code==='kk'&&category!=='kk_hilang')assert.equal(saved.subject,'Synthetic Member');
+    }
+  }
+  fixture('clear-rate');
+  const kkMeta=await ok('/services/kk',{token:citizen.access_token});
+  const bad=async(category,change,key)=>{const p=await categoryPayload(kkMeta,category,citizen.access_token);change(p);return denied('/applications',{method:'POST',token:citizen.access_token,body:p,headers:{'Idempotency-Key':key}},422);};
+  await bad('kk_baru',p=>{p.fields.kategori_layanan='tidak_ada';},'category-unknown-000001');
+  await bad('kk_baru',p=>{p.fields.anggotaKeluarga[0].hubungan='Tetangga';},'category-relation-00001');
+  await bad('cetak_biodata',p=>{p.fields.anggotaKeluarga.push({nama:'Second',nik:'0000000000000099'});},'category-dupnik-000001');
+  fixture('clear-rate');
+  // Documents of another category are refused when attached, even though the upload itself was accepted.
+  const wrongDoc=await categoryPayload(kkMeta,'cetak_biodata',citizen.access_token);wrongDoc.uploads.push(...await uploadTypes('kk',['surat_nikah'],citizen.access_token));
+  assert.equal((await denied('/applications',{method:'POST',token:citizen.access_token,body:wrongDoc,headers:{'Idempotency-Key':'category-wrongdoc-0001'}},422)).code,'INVALID_UPLOAD');
+  const biodata=await ok('/applications',{method:'POST',token:citizen.access_token,body:await categoryPayload(kkMeta,'cetak_biodata',citizen.access_token),headers:{'Idempotency-Key':'category-patch-0000001'}},201);
+  const biodataDetail=await ok('/applications/'+biodata.application_ref,{token:citizen.access_token});
+  await denied('/applications/'+biodata.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':biodataDetail.revision},body:{fields:{kategori_layanan:'kk_hilang'}}},422);
+  await ok('/applications/'+biodata.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':biodataDetail.revision},body:{fields:{anggotaKeluarga:[{nama:'First',nik:'0000000000000101'},{nama:'Second',nik:'0000000000000102'}]}}});
+  assert.equal((await ok('/applications/'+biodata.application_ref,{token:citizen.access_token})).subject,'First');
+  console.log('PASS KK and birth categories for both personas, relation list, duplicate NIK, per-category documents and fixed category on edit');
+  fixture('clear-rate');
+  {
+    const meta=await ok('/services/kk',{token:citizen.access_token});const baru=meta.categories.kk_baru;
+    assert.equal(baru.digital_form.doc_type,'formulir_f101');assert.ok(!baru.required_documents.includes('formulir_f101'));assert.ok(baru.field_schema.jenis_permohonan.enum.length>0);
+    assert.ok(!meta.categories.cetak_biodata.digital_form);
+    const addMeta=await ok('/services/kk',{token:add.access_token});
+    assert.ok(!addMeta.categories.kk_baru.digital_form);assert.ok(addMeta.categories.kk_baru.required_documents.includes('formulir_f101'));
+    assert.equal((await upload('kk','formulir_f101',citizen.access_token)).status,422); // the server draws it; uploads are refused like kk.php
+    const formBad=async(change,key)=>{const p=await categoryPayload(meta,'kk_baru',citizen.access_token);change(p);return denied('/applications',{method:'POST',token:citizen.access_token,body:p,headers:{'Idempotency-Key':key}},422);};
+    await formBad(p=>{delete p.digital_form;},'form-missing-000000001');
+    await formBad(p=>{p.digital_form={...p.digital_form,signature:fixture('signature',{ink:false}).data_url};},'form-blank-0000000001');
+    await formBad(p=>{p.digital_form={...p.digital_form,agreed:false};},'form-agreed-000000001');
+    await formBad(p=>{p.fields.jenis_permohonan='Bukan Pilihan';},'form-jenis-0000000001');
+    const otherCategory=await categoryPayload(meta,'cetak_biodata',citizen.access_token);otherCategory.digital_form=digital;
+    assert.equal((await denied('/applications',{method:'POST',token:citizen.access_token,body:otherCategory,headers:{'Idempotency-Key':'form-other-000000001'}},422)).code,'UNKNOWN_FIELDS');
+    fixture('clear-rate');
+    const pagesBefore=fixture('state').form_pages;
+    const made=await ok('/applications',{method:'POST',token:citizen.access_token,body:await categoryPayload(meta,'kk_baru',citizen.access_token),headers:{'Idempotency-Key':'form-create-000000001'}},201);
+    const saved=await ok('/applications/'+made.application_ref,{token:citizen.access_token});
+    const pages=saved.attachments.filter(a=>a.doc_type==='formulir_f101');
+    assert.ok(pages.length>=1);assert.equal(saved.attachments[0].doc_type,'formulir_f101');assert.ok(pages[0].name.includes('dibuat sistem'));
+    assert.equal(saved.fields.jenis_permohonan,baru.field_schema.jenis_permohonan.enum[0]);
+    assert.equal(fixture('state').form_pages,pagesBefore+pages.length);
+    assert.equal((await request('/documents/'+pages[0].document_ref+'/download',{token:citizen.access_token})).status,200);
+    // A correction is signed again and its form pages are replaced, as in edit_kk.php.
+    await denied('/applications/'+made.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':saved.revision},body:{fields:{dusun:'Signed again'}}},422);
+    const edited=await ok('/applications/'+made.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':saved.revision},body:{fields:{dusun:'Signed again'},digital_form:digital}});
+    const newPages=edited.attachments.filter(a=>a.doc_type==='formulir_f101');
+    assert.equal(newPages.length,pages.length);assert.notEqual(newPages[0].document_ref,pages[0].document_ref);
+    fixture('clear-rate');
+    const previewBody={fields:fields(baru),digital_form:{signature}};const pagesNow=fixture('state').form_pages;
+    const preview=await ok('/forms/f101/preview',{method:'POST',token:citizen.access_token,body:previewBody});
+    assert.match(preview.image,/^data:image\/jpeg;base64,/);assert.ok(preview.pages>=1);
+    assert.equal(fixture('state').form_pages,pagesNow); // nothing written
+    // Rapid previews: at most one per 2-second window, so three in a row cannot all pass.
+    const burst=await Promise.all([1,2,3].map(()=>request('/forms/f101/preview',{method:'POST',token:citizen.access_token,body:previewBody})));
+    assert.ok(burst.some(r=>r.status===429),burst.map(r=>r.status).join(','));
+    fixture('clear-rate');
+    await denied('/forms/f101/preview',{method:'POST',token:add.access_token,body:previewBody},404);
+    await denied('/forms/f201/preview',{method:'POST',token:citizen.access_token,body:previewBody},404);
+  }
+  console.log('PASS digital F-1.01: catalog per persona, signature rules, generated pages, re-signed edit, preview without writes and rate limit');
   fixture('clear-rate');
   const c=await ok('/applications/'+ref+'/comments',{method:'POST',token:citizen.access_token,body:{message:'Synthetic clarification'}},201);
   await denied('/applications/'+ref+'/comments',{method:'POST',token:other.access_token,body:{message:'No access'}},404);
@@ -193,13 +286,15 @@ function worker(command,input) {
   const receipt=await ok('/applications/'+ref+'/receipt',{method:'POST',token:citizen.access_token,body:{confirmation:'belum_masuk',note:'Synthetic'}});assert.equal(receipt.changed,false);
   const docs=await ok('/applications/'+ref+'/documents',{token:citizen.access_token});assert.equal(docs.items[0].document_ref,emailDoc);assert.equal(docs.operator_results_enabled,false);
   assert.equal((await request('/documents/'+emailDoc+'/download',{token:citizen.access_token})).status,200);await denied('/documents/'+emailDoc+'/download',{token:other.access_token},404);
-  const n=fixture('notification',{id:1});await ok('/notifications/notification-'+n,{method:'PATCH',token:citizen.access_token,body:{read:true}});await denied('/notifications/notification-'+n,{method:'PATCH',token:other.access_token,body:{read:true}},404);
+  const unread=async t=>(await ok('/notifications',{token:t})).unread_count;const unreadBefore=await unread(citizen.access_token),otherUnread=await unread(other.access_token);
+  const n=fixture('notification',{id:1});assert.equal(await unread(citizen.access_token),unreadBefore+1);assert.equal(await unread(other.access_token),otherUnread);
+  await ok('/notifications/notification-'+n,{method:'PATCH',token:citizen.access_token,body:{read:true}});await denied('/notifications/notification-'+n,{method:'PATCH',token:other.access_token,body:{read:true}},404);assert.equal(await unread(citizen.access_token),unreadBefore);
   const pending=fixture('state').outbox_pending;assert.ok(pending>0);
   fixture('fault',{kind:'notifications',enabled:true});assert.equal(fixture('outbox-attempt').ok,false);assert.equal(fixture('state').outbox_pending,pending);
   fixture('fault',{kind:'notifications',enabled:false});assert.equal(fixture('outbox'),pending);const notified=fixture('state').notifications;assert.equal(fixture('outbox'),0);assert.equal(fixture('state').notifications,notified);
   console.log('PASS comments, dual ratings, receipt delay/status preservation, email PDF, notification ownership and durable outbox');
   fixture('clear-rate');
-  const expired=await upload('kk','formulir_f101',citizen.access_token);fixture('expire-upload',{id:expired.json.data.upload_ref});fixture('orphan');assert.ok(fixture('cleanup')>=2);
+  const expired=await upload('kk','foto_selfie',citizen.access_token);fixture('expire-upload',{id:expired.json.data.upload_ref});fixture('orphan');assert.ok(fixture('cleanup')>=2);
   await ok('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret'}},201);
   await denied('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret'}},409);
   const form=new FormData();for(const [k,v] of Object.entries({nama:'Synthetic Officer',nik:'0000000000000301',email:'officer@example.invalid',alamat:'Synthetic',no_hp:'081234567890',id_kecamatan:'1',id_desa:'1',jabatan:'lainnya',keterangan_jabatan:'Petugas',agree_terms:'on'}))form.set(k,v);

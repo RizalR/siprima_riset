@@ -3,7 +3,8 @@
 // POST-only agar validasi CSRF global di error_handler.php ikut berlaku.
 // Tidak pernah menulis ke disk dan tidak pernah menyentuh database permohonan.
 require_once '../error_handler.php';
-include '../../app/middleware/user_only.php';
+// Dipakai pemohon umum, petugas desa (ADD), dan akun instansi (KUA, AHLAK, ST SEHATI; ber-role user).
+include '../../app/middleware/user_or_petugas_desa.php';
 service_hours_guard_submission();
 require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
 require_once __DIR__ . '/../../app/config/document_features.php';
@@ -22,7 +23,9 @@ function pratinjau_kematian_gagal(int $status, array $pesan): void
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     pratinjau_kematian_gagal(405, ['Metode tidak diizinkan.']);
 }
-if (!FORMULIR_F201_KEMATIAN_AUTO_ENABLED) {
+// Tiap pintu (umum, ADD, KUA, AHLAK, ST SEHATI) punya sakelar masing-masing.
+$fiturAktif = document_features_formulir_aktif('f201_kematian');
+if (!$fiturAktif) {
     pratinjau_kematian_gagal(404, ['Pratinjau formulir belum tersedia.']);
 }
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -47,7 +50,7 @@ $kuota['jumlah'] = (int)($kuota['jumlah'] ?? 0) + 1;
 $_SESSION['f201_kematian_preview'] = $kuota;
 
 $user_id = (int)$_SESSION['id_user'];
-$stmt_user = $koneksi->prepare("SELECT nama, nik FROM tb_users WHERE id = ?");
+$stmt_user = $koneksi->prepare("SELECT nama, nik, id_kecamatan, id_desa FROM tb_users WHERE id = ?");
 $stmt_user->bind_param("i", $user_id);
 $stmt_user->execute();
 $data_user = $stmt_user->get_result()->fetch_assoc();
@@ -78,6 +81,11 @@ $nama_saksi2 = trim($_POST['nama_saksi2'] ?? '');
 $nik_saksi2 = trim($_POST['nik_saksi2'] ?? '');
 $id_kecamatan = isset($_POST['id_kecamatan']) ? (int)$_POST['id_kecamatan'] : 0;
 $id_desa = isset($_POST['id_desa']) ? (int)$_POST['id_desa'] : 0;
+// Petugas desa terkunci pada wilayah tugasnya, sama seperti di halaman ajuan/edit ADD.
+if (($_SESSION['role'] ?? '') === 'petugas_desa') {
+    $id_kecamatan = (int)($data_user['id_kecamatan'] ?? 0);
+    $id_desa = (int)($data_user['id_desa'] ?? 0);
+}
 
 if ($nama_meninggal === '') $errors[] = 'Nama yang meninggal wajib diisi.';
 if ($tanggal_kematian === '') $errors[] = 'Tanggal kematian wajib diisi.';

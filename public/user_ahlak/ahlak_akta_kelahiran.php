@@ -13,6 +13,8 @@ error_log("role: " . $_SESSION['role']);
 // Koneksi database
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
+require_once __DIR__ . '/../functions/formulir_f201.php';
+require_once __DIR__ . '/../../app/config/document_features.php';
 
 $user_id = (int)$_SESSION['id_user'];
 $id_puskes = (int)$_SESSION['id_puskes'];
@@ -132,6 +134,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Desa wajib dipilih.';
     }
 
+    // Formulir F-2.01 dibuat sistem: pernyataan, isian tambahan, dan tanda tangan petugas Puskesmas wajib.
+    $f201_fields = null;
+    $f201_signature = null;
+    $formulir_dibuat_at = null;
+    if (FORMULIR_F201_AHLAK_AUTO_ENABLED) {
+        if (empty($_POST['pernyataan_benar'])) {
+            $errors[] = 'Centang pernyataan kebenaran data sebelum mengirim permohonan.';
+        }
+        $errors = array_merge($errors, siprima_f201_validate_fields($_POST, $f201_fields));
+        $pesan_ttd = siprima_formulir_validate_signature((string)($_POST['ttd_pemohon'] ?? ''), $f201_signature);
+        if ($pesan_ttd !== '') $errors[] = $pesan_ttd;
+    }
+    $jenis_kelahiran = $f201_fields['jenis_kelahiran'] ?? null;
+    $penolong_kelahiran = $f201_fields['penolong_kelahiran'] ?? null;
+    $berat_bayi_gram = $f201_fields['berat_bayi_gram'] ?? null;
+    $panjang_bayi_mm = $f201_fields['panjang_bayi_mm'] ?? null;
+
     // Validasi format tanggal lahir
     if (!empty($tanggal_lahir)) {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal_lahir)) {
@@ -176,6 +195,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'buku_nikah',        // 3. Buku Nikah/Akta Kawin/SPTJM Perkawinan
         'kk_lama'            // 4. Kartu Keluarga lama
     ];
+    // Saat formulir dibuat sistem, petugas tidak lagi mengunggah blanko F-2.01.
+    if (FORMULIR_F201_AHLAK_AUTO_ENABLED) $requiredDocs = array_values(array_diff($requiredDocs, ['formulir']));
     $uploadedDocTypes = [];
     
     // Buat folder dengan format khusus SAMA seperti sebelumnya
@@ -239,6 +260,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fileType = mime_content_type($fileTmp);
                 $fileSize = $_FILES['dokumen']['size'][$i];
                 $docType = $_POST['doc_type'][$i] ?? 'lainnya';
+
+                // doc_type berasal dari klien. Saat formulir dibuat sistem, unggahan bertipe formulir
+                // ditolak agar tidak ada dua dokumen yang tampak resmi.
+                if (FORMULIR_F201_AHLAK_AUTO_ENABLED && $docType === 'formulir') {
+                    $errors[] = 'Jenis dokumen tidak valid.';
+                    continue;
+                }
 
                 // Validasi tipe file
                 $allowedExt = ['jpg', 'jpeg', 'jfif', 'jpe', 'png'];
@@ -330,6 +358,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Dokumen wajib belum diupload: ' . implode(', ', $missingNames);
     }
 
+    // Formulir dibuat setelah seluruh unggahan final, tetapi sebelum INSERT. Berkasnya dihapus lagi
+    // bila INSERT gagal (blok penghapusan folder di bawah).
+    $formulirBaruPath = null;
+    if (FORMULIR_F201_AHLAK_AUTO_ENABLED && empty($errors)) {
+        try {
+            $formulir_dibuat_at = date('Y-m-d H:i:s');
+            $formulirJpeg = siprima_f201_render(
+                siprima_f201_data_akta_kelahiran($_POST, (array)$f201_fields, $data_user, (string)$nama_kecamatan_ahlak, $nama_desa, $formulir_dibuat_at),
+                (string)$f201_signature
+            );
+            $permohonanDir = __DIR__ . '/uploads/akta_kelahiran_ahlak/' . $folderName;
+            if (!is_dir($permohonanDir)) mkdir($permohonanDir, 0755, true);
+            $formulirName = 'Formulir_F201_Kelahiran_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
+            if (file_put_contents($permohonanDir . '/' . $formulirName, $formulirJpeg) === false) {
+                throw new RuntimeException('Formulir gagal ditulis ke folder permohonan.');
+            }
+            $formulirBaruPath = $permohonanDir . '/' . $formulirName;
+            // Formulir selalu dokumen pertama, sama seperti sebelum fitur ini ada.
+            array_unshift($uploadedFiles, [
+                'path' => 'uploads/akta_kelahiran_ahlak/' . $folderName . '/' . $formulirName,
+                'type' => 'formulir',
+                'original_name' => 'Formulir F-2.01 Kelahiran (dibuat sistem)',
+                'folder' => $folderName,
+                'generated' => true,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Formulir F-2.01 Kelahiran render error (AHLAK): ' . $e->getMessage());
+            $errors[] = 'Formulir belum dapat dibuat. Silakan ulangi tanda tangan lalu coba lagi.';
+        }
+    }
+
     if (empty($errors)) {
         // Siapkan nilai pemohon dari data user
         $nama_pemohon = $data_user['nama'] ?? '';
@@ -363,16 +422,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
              nama_bayi, tempat_lahir, jenis_kelamin, tanggal_lahir, 
              urutan_kelahiran, Waktu, dokumen, status, alasan, 
-             keterangan, nama_folder, created_at, updated_at)
+             keterangan, nama_folder,
+             jenis_kelahiran, penolong_kelahiran, berat_bayi_gram, panjang_bayi_mm, formulir_dibuat_at,
+             created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
         
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
             error_log("Prepare error: " . $koneksi->error);
         } else {
             $stmt->bind_param(
-                "iiiissssssssssssssssssissssss", 
+                "iiiissssssssssssssssssissssssiiiis", // 34 parameter, urut sama dengan daftar kolom 
                 $user_id,           // i (integer)
                 $id_kecamatan,      // i (integer)
                 $id_desa,           // i (integer)
@@ -401,7 +462,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $status,            // s (string)
                 $alasan,            // s (string)
                 $keterangan,        // s (string) - max 50 karakter
-                $folderName         // s (string) - nama folder penyimpanan
+                $folderName,        // s (string) - nama folder penyimpanan
+                $jenis_kelahiran,   // i (integer|null) - 1..5
+                $penolong_kelahiran,// i (integer|null) - 1..4
+                $berat_bayi_gram,   // i (integer|null) - gram
+                $panjang_bayi_mm,   // i (integer|null) - milimeter
+                $formulir_dibuat_at // s (string|null) - saat petugas menyetujui & menandatangani
             );
             
             if ($stmt->execute()) {
@@ -416,6 +482,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $errors[] = 'Database error: ' . $stmt->error;
                 error_log("Execute error: " . $stmt->error);
+                if ($formulirBaruPath !== null && is_file($formulirBaruPath)) @unlink($formulirBaruPath);
                 // Hapus folder yang sudah dibuat jika insert gagal
                 if (is_dir($permohonanDir)) {
                     // Fungsi rekursif untuk hapus folder
@@ -654,6 +721,10 @@ function esc($string) {
               </div>
             </div>
 
+            <?php if (FORMULIR_F201_AHLAK_AUTO_ENABLED): ?>
+            <?php $f201Awal = []; $f201LabelBukti = 'surat keterangan lahir'; include __DIR__ . '/../user/formulir_f201_isian.php'; ?>
+            <?php endif; ?>
+
             <!-- Data Orang Tua -->
             <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">Data Orang Tua</h3>
             
@@ -711,6 +782,10 @@ function esc($string) {
               <p class="helper" style="font-size: 12px;">Maksimal 500 karakter</p>
             </div>
 
+            <?php if (FORMULIR_F201_AHLAK_AUTO_ENABLED): ?>
+            <?php $formulirTtdNama = 'F-2.01 Kelahiran'; $formulirTtdEdit = false; $formulirTtdPeran = 'petugas Puskesmas'; include __DIR__ . '/../user/petugas_desa_formulir_ttd.php'; ?>
+            <?php endif; ?>
+
             <!-- File Upload Multiple -->
             <div>
               <label class="field-label">Unggah Dokumen Pendukung <span style="color:red">*</span></label>
@@ -719,6 +794,9 @@ function esc($string) {
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
+                  <?php if (FORMULIR_F201_AHLAK_AUTO_ENABLED): ?>
+                  <p class="helper" style="margin: 0 0 12px;"><strong>Formulir F-2.01 Kelahiran dibuat otomatis oleh sistem</strong> dari isian Anda, jadi tidak perlu diunggah.</p>
+                  <?php else: ?>
                   <div class="file-input-group" id="fileGroupWajib1">
                     <input type="hidden" name="doc_type[]" value="formulir">
                     <strong>Formulir F-2.01 Kelahiran</strong>
@@ -733,6 +811,7 @@ function esc($string) {
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
                   </div>
+                  <?php endif; ?>
 
                   <div class="file-input-group" id="fileGroupWajib2">
                     <input type="hidden" name="doc_type[]" value="surat_keterangan">
@@ -797,7 +876,7 @@ function esc($string) {
               <p class="helper">
                 <strong>Dokumen WAJIB untuk AHLAK:</strong><br>
                 1. Formulir F-2.01 Kelahiran
-                (<a href="https://siprima.gorontalokab.go.id/uploads/formulir/1766758549_694e9895d9914.pdf" target="_blank" rel="noopener noreferrer">klik disini</a>)<br>
+                <?php if (FORMULIR_F201_AHLAK_AUTO_ENABLED): ?>(dibuat otomatis oleh sistem)<?php else: ?>(<a href="https://siprima.gorontalokab.go.id/uploads/formulir/1766758549_694e9895d9914.pdf" target="_blank" rel="noopener noreferrer">klik disini</a>)<?php endif; ?><br>
                 2. Surat Keterangan Lahir dari fasilitas kesehatan/desa/kelurahan<br>
                 3. Buku Nikah/Akta Kawin/SPTJM Perkawinan<br>
                 4. Kartu Keluarga lama<br><br>                
@@ -1058,8 +1137,21 @@ function esc($string) {
     const bukuNikahInput = document.getElementById('fileInputWajib3');
     const kkLamaInput = document.getElementById('fileInputWajib4');
     
-    if (!formulirInput.files.length) {
+    // formulirInput tidak ada saat formulir dibuat sistem.
+    if (formulirInput && !formulirInput.files.length) {
       errorMessages.push('Formulir F-2.01 Kelahiran wajib diupload');
+      hasError = true;
+    }
+
+    // Pernyataan dan tanda tangan hanya ada saat formulir dibuat sistem.
+    const cekPernyataan = document.getElementById('pernyataanBenar');
+    if (cekPernyataan && !cekPernyataan.checked) {
+      errorMessages.push('Centang pernyataan kebenaran data terlebih dahulu');
+      hasError = true;
+    }
+    const inputTtd = document.getElementById('ttdPemohon');
+    if (inputTtd && !inputTtd.value) {
+      errorMessages.push('Tanda tangan petugas wajib diisi');
       hasError = true;
     }
     
@@ -1103,7 +1195,7 @@ function esc($string) {
                                     'Puskesmas: <?= esc($nama_puskes) ?>\n' +
                                     'Kecamatan: <?= esc($nama_kecamatan_ahlak) ?>\n\n' +
                                     'Pastikan semua dokumen wajib sudah diupload:\n' +
-                                    '1. Formulir F-2.01 Kelahiran\n' +
+                                    '1. Formulir F-2.01 Kelahiran<?= FORMULIR_F201_AHLAK_AUTO_ENABLED ? ' (dibuat otomatis oleh sistem)' : '' ?>\n' +
                                     '2. Surat Keterangan Lahir\n' +
                                     '3. Buku Nikah/Akta Kawin\n' +
                                     '4. Kartu Keluarga lama');
@@ -1116,6 +1208,9 @@ function esc($string) {
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<?php if (FORMULIR_F201_AHLAK_AUTO_ENABLED): ?>
+<script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="aktaForm" data-pratinjau="../user/pratinjau_formulir.php"></script>
+<?php endif; ?>
 <script src="../assets/js/baby-names.js?v=20260909-2"></script>
 <script src="../user/js/baby-name-handoff.js?v=20260909-2" data-account="<?= (int)$_SESSION['id_user'] ?>" data-method="<?= ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 'GET' : 'POST' ?>" data-catalog="../assets/data/baby-names.json?v=20260909-2"></script>
 </body>

@@ -5,6 +5,9 @@ include '../../app/middleware/user_kua_only.php'; // Validasi user KUA
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/formulir_f101.php';
+require_once __DIR__ . '/../../app/config/document_features.php';
+require_once __DIR__ . '/../user/anggota_kk_kartu.php';
 
 $has_resubmitted_at = false;
 $resubmitted_col_check = $koneksi->query("SHOW COLUMNS FROM tb_kartukeluarga_kua LIKE 'resubmitted_at'");
@@ -52,6 +55,8 @@ $stmt = $koneksi->prepare("SELECT
     kk.no_kk_lama_suami,
     kk.no_kk_lama_istri,
     kk.nama_folder,
+    kk.jenis_permohonan,
+    kk.formulir_dibuat_at,
     u.nama as nama_pengguna,
     u.email as email_pengguna
     FROM tb_kartukeluarga_kua kk
@@ -150,9 +155,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($no_kk_lama_suami)) $errors[] = "No KK Lama Suami harus diisi";
     if (empty($no_kk_lama_istri)) $errors[] = "No KK Lama Istri harus diisi";
     
+    // Pernyataan, jenis permohonan, dan tanda tangan WAJIB diulang setiap kali data diubah:
+    // tanda tangan hanya berlaku untuk versi dokumen yang ditandatanganinya.
+    $f101_fields = null;
+    $f101_signature = null;
+    if (FORMULIR_F101_KUA_AUTO_ENABLED) {
+        $errors = array_merge($errors, siprima_f101_validate_fields($_POST, $f101_fields));
+        if (empty($_POST['pernyataan_benar'])) {
+            $errors[] = 'Centang pernyataan kebenaran data sebelum mengajukan kembali.';
+        }
+        $pesan_ttd = siprima_formulir_validate_signature((string)($_POST['ttd_pemohon'] ?? ''), $f101_signature);
+        if ($pesan_ttd !== '') $errors[] = $pesan_ttd;
+    }
+    // Saat fitur mati, nilai lama dipertahankan apa adanya.
+    $jenis_permohonan = FORMULIR_F101_KUA_AUTO_ENABLED ? ($f101_fields['jenis_permohonan'] ?? null) : ($permohonan['jenis_permohonan'] ?? null);
+    $formulir_dibuat_at = FORMULIR_F101_KUA_AUTO_ENABLED ? null : ($permohonan['formulir_dibuat_at'] ?? null);
+
     // Validasi anggota keluarga
     $anggota_keluarga_baru = [];
-    if (isset($_POST['anggota_nama']) && is_array($_POST['anggota_nama'])) {
+    if (FORMULIR_F101_KUA_AUTO_ENABLED) {
+        // Validator F-1.01 sekaligus menolak pemotongan max_input_vars, NIK tidak sah,
+        // enum di luar daftar, dan jumlah anggota di atas batas.
+        $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggota_keluarga_baru));
+        $anggota_keluarga_baru = (array)$anggota_keluarga_baru;
+    } elseif (isset($_POST['anggota_nama']) && is_array($_POST['anggota_nama'])) {
         $anggota_nama = $_POST['anggota_nama'];
         $anggota_nik = $_POST['anggota_nik'] ?? [];
         $anggota_hubungan = $_POST['anggota_hubungan'] ?? [];
@@ -172,7 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
-    if (empty($anggota_keluarga_baru)) {
+    if (!FORMULIR_F101_KUA_AUTO_ENABLED && empty($anggota_keluarga_baru)) {
         $errors[] = "Minimal harus ada satu anggota keluarga";
     }
     
@@ -207,6 +233,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($alamat_catin === 'alamat beda') {
         $requiredDocs[] = 'formulir_f103';
     }
+    // Saat formulir dibuat sistem, F-1.01 tidak diunggah dan tidak dipertahankan dari dokumen lama;
+    // seluruh halamannya dibuat ulang di blok render sebelum UPDATE.
+    $slugFormulirF101 = ['formulir_f101_halaman_1', 'formulir_f101_halaman_2', 'formulir_f101'];
+    if (FORMULIR_F101_KUA_AUTO_ENABLED) $requiredDocs = array_values(array_diff($requiredDocs, $slugFormulirF101));
     
     $uploadedDocTypes = [];
     
@@ -397,6 +427,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fileType = mime_content_type($fileTmp);
                 $fileSize = $_FILES['dokumen_tambahan']['size'][$i];
                 $docType = $_POST['dokumen_type'][$i] ?? 'lainnya';
+
+                // Pemalsuan: tolak tegas bila klien tetap mengirim unggahan formulir manual.
+                if (FORMULIR_F101_KUA_AUTO_ENABLED && in_array($docType, $slugFormulirF101, true)) {
+                    $errors[] = 'Jenis dokumen tidak valid.';
+                    continue;
+                }
                 
                 // Validasi tipe file
                 if (!in_array($ext, ['jpg', 'jpeg', 'jfif', 'jpe', 'png']) || !in_array($fileType, $allowedTypes)) {
@@ -440,6 +476,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (isset($dokumen_data[$doc_index])) {
                 $doc = $dokumen_data[$doc_index];
                 // Skip KK Lama Suami dan Istri karena sudah diproses di atas
+                if (FORMULIR_F101_KUA_AUTO_ENABLED && in_array($doc['type'] ?? '', $slugFormulirF101, true)) continue;
                 if ($doc['type'] !== 'kk_lama_suami' && $doc['type'] !== 'kk_lama_istri') {
                     $dokumen_baru[] = $doc;
                     $uploadedDocTypes[] = $doc['type'];
@@ -463,6 +500,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
+    // Formulir dibuat setelah seluruh unggahan/validasi final, sebelum UPDATE: kegagalan render
+    // mencegah penyimpanan data (dokumen dan baris DB tidak pernah saling bertentangan).
+    $formulirBaruNames = [];
+    if (FORMULIR_F101_KUA_AUTO_ENABLED && empty($errors)) {
+        try {
+            $nama_desa_formulir = '';
+            if (!empty($id_desa)) {
+                $qdf = $koneksi->prepare("SELECT nama_desa FROM tb_desa WHERE id = ?");
+                $qdf->bind_param("i", $id_desa);
+                $qdf->execute();
+                $rdf = $qdf->get_result()->fetch_assoc();
+                if ($rdf) $nama_desa_formulir = (string)$rdf['nama_desa'];
+                $qdf->close();
+            }
+            $formulir_dibuat_at = date('Y-m-d H:i:s');
+            $halamanFormulir = siprima_f101_render(
+                siprima_f101_data_kartu_keluarga(
+                    array_merge($_POST, ['nama_kepalaKeluarga' => $nama_kepalakeluarga]),
+                    (array)$f101_fields,
+                    $anggota_keluarga_baru,
+                    ['nama' => $nama_pemohon, 'nik' => $nik_pemohon],
+                    (string)$nama_kecamatan,
+                    $nama_desa_formulir,
+                    $formulir_dibuat_at
+                ),
+                (string)$f101_signature
+            );
+            $total = count($halamanFormulir);
+            $berkasFormulir = [];
+            foreach ($halamanFormulir as $nomor => $jpeg) {
+                $namaHalaman = 'formulir_f101_h' . ($nomor + 1) . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.jpg';
+                if (file_put_contents($folder_path . $namaHalaman, $jpeg) === false) {
+                    throw new RuntimeException('Formulir gagal ditulis ke folder permohonan.');
+                }
+                $formulirBaruNames[] = $namaHalaman;
+                $berkasFormulir[] = [
+                    'path' => 'uploads/kua_kk/' . $nama_folder . '/' . $namaHalaman,
+                    'type' => 'formulir_f101',
+                    'original_name' => 'Formulir F-1.01 Biodata Keluarga — Halaman ' . ($nomor + 1) . ' dari ' . $total . ' (dibuat sistem)',
+                    'uploaded_name' => $namaHalaman,
+                    'size' => strlen($jpeg),
+                    'uploaded_at' => $formulir_dibuat_at,
+                    'generated' => true,
+                ];
+            }
+            // Formulir selalu di depan.
+            $dokumen_baru = array_merge($berkasFormulir, $dokumen_baru);
+        } catch (Throwable $e) {
+            error_log('Formulir F-1.01 render error (edit KUA): ' . $e->getMessage());
+            $errors[] = 'Formulir belum dapat dibuat. Silakan ulangi tanda tangan lalu coba lagi.';
+        }
+    }
+
+    // JSON anggota yang terpotong membuat SELURUH daftar anggota hilang di semua layar.
+    if (empty($errors) && strlen((string)json_encode($anggota_keluarga_baru)) > SIPRIMA_F101_MAX_JSON) {
+        $errors[] = 'Data anggota keluarga terlalu panjang. Kurangi jumlah anggota atau persingkat isian.';
+    }
+
     // Jika tidak ada error, update data
     if (empty($errors)) {
         $tanggal_submit_clause = $has_resubmitted_at
@@ -496,12 +591,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             dokumen = ?,
             nama_desa = ?,
             nama_folder = ?,
+            jenis_permohonan = ?,
+            formulir_dibuat_at = ?,
             status = 'diajukan',
             alasan = NULL,
             {$tanggal_submit_clause}
             WHERE id = ? AND id_kua = ?");
         
-        $stmt->bind_param('issssssssssii', 
+        // 15 parameter, urut sama dengan daftar SET lalu WHERE id, id_kua.
+        $stmt->bind_param('issssssssssssii',  
             $id_desa,
             $dusun,
             $alamat_catin,
@@ -513,11 +611,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dokumen_json,
             $nama_desa,
             $nama_folder,
+            $jenis_permohonan,
+            $formulir_dibuat_at,
             $permohonan_id,
             $id_kua
         );
         
         if ($stmt->execute()) {
+            // Halaman formulir lama dibuang hanya setelah data baru benar-benar tersimpan.
+            if (FORMULIR_F101_KUA_AUTO_ENABLED) {
+                $akar = realpath(__DIR__ . '/uploads/kua_kk');
+                foreach ($dokumen_data as $doc) {
+                    if (!in_array($doc['type'] ?? '', $slugFormulirF101, true) || empty($doc['path'])) continue;
+                    $lama = realpath($folder_path . basename((string)$doc['path']));
+                    if ($lama !== false && $akar !== false
+                        && strncmp($lama, $akar . DIRECTORY_SEPARATOR, strlen($akar) + 1) === 0
+                        && !in_array(basename($lama), $formulirBaruNames, true) && is_file($lama)) {
+                        @unlink($lama);
+                    }
+                }
+            }
             if ($stmt->affected_rows > 0) {
                 try {
                     buatNotifikasiOperatorUnit($koneksi, 'tb_kartukeluarga_kua', (int)$permohonan_id, 'Pengajuan Diperbaiki', 'Permohonan telah diperbaiki dan diajukan kembali.');
@@ -532,6 +645,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Gagal memperbarui data: " . $stmt->error;
         }
         $stmt->close();
+    }
+
+    // Formulir yang baru dirender tidak jadi dipakai: jangan tinggalkan berkas yatim.
+    if (!empty($errors)) {
+        foreach ($formulirBaruNames as $namaHalaman) {
+            if (is_file($folder_path . $namaHalaman)) @unlink($folder_path . $namaHalaman);
+        }
     }
 }
 
@@ -582,7 +702,7 @@ function checked($value, $compare) {
     <link rel="icon" href="../assets/PASUTRI.png" type="image/png">
     <link rel="stylesheet" href="css/edit_kua_kartukeluarga.css">
     
-  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261009-1">
 </head>
 <body class="tema-form tema-kua">
 
@@ -759,6 +879,38 @@ function checked($value, $compare) {
                         </div>
                     </div>
 
+                    <?php if (FORMULIR_F101_KUA_AUTO_ENABLED): ?>
+                    <!-- Jenis permohonan: dicetak pada formulir F-1.01 yang dibuat sistem -->
+                    <div class="form-section">
+                        <h3 class="section-title">Jenis Permohonan</h3>
+                        <?php $jpTerpilih = (string)($_POST['jenis_permohonan'] ?? $permohonan['jenis_permohonan'] ?? ''); ?>
+                        <select name="jenis_permohonan" class="form-control" required>
+                            <option value="">-- Pilih --</option>
+                            <?php foreach (siprima_f101_jenis_permohonan_pilihan($jpTerpilih, true) as $opsi): ?>
+                            <option value="<?= esc($opsi) ?>" <?= $jpTerpilih === $opsi ? 'selected' : '' ?>><?= esc($opsi) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <!-- Anggota Keluarga (kartu F-1.01) -->
+                    <div class="form-section">
+                        <h3 class="section-title">Anggota Keluarga</h3>
+                        <?php
+                        $anggotaAwal = siprima_f101_anggota_dari_post($_POST);
+                        if (!$anggotaAwal) $anggotaAwal = $anggota_keluarga ?: [[]];
+                        ?>
+                        <div id="anggotaWadah" style="margin-top:10px;">
+                            <?php foreach ($anggotaAwal as $i => $a): ?>
+                                <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1); ?>
+                            <?php endforeach; ?>
+                        </div>
+                        <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null); ?></template>
+                        <button type="button" id="btnTambahAnggota" class="btn-add-anggotam">
+                            <i class="fas fa-plus"></i> Tambah Anggota Keluarga
+                        </button>
+                        <p id="pesanAnggota" class="helper" style="display:none; color:#b45309;"></p>
+                    </div>
+                    <?php else: ?>
                     <!-- Anggota Keluarga -->
                     <div class="form-section">
                         <h3 class="section-title">Anggota Keluarga</h3>
@@ -821,6 +973,7 @@ function checked($value, $compare) {
                             <i class="fas fa-plus"></i> Tambah Anggota Keluarga
                         </button>
                     </div>
+                    <?php endif; ?>
 
                     <!-- Dokumen Pendukung -->
                     <div class="form-section">
@@ -830,7 +983,7 @@ function checked($value, $compare) {
                         <div class="f-doc-group">
                             <p class="f-doc-group__judul"><strong>Petunjuk:</strong></p>
                             <ul style="margin: 0; padding-left: 20px; color: #4b5563;">
-                                <li>Dokumen wajib: <strong>KK Lama Suami, KK Lama Istri, KTP Suami, KTP Istri, F-1.01 Halaman 1, F-1.01 Halaman 2, Buku Nikah</strong></li>
+                                <li>Dokumen wajib: <strong>KK Lama Suami, KK Lama Istri, KTP Suami, KTP Istri, <?= FORMULIR_F101_KUA_AUTO_ENABLED ? '' : 'F-1.01 Halaman 1, F-1.01 Halaman 2, ' ?>Buku Nikah</strong><?= FORMULIR_F101_KUA_AUTO_ENABLED ? ' (Formulir F-1.01 dibuat ulang otomatis oleh sistem)' : '' ?></li>
                                 <li>Jika <strong>Alamat Beda</strong>, wajib tambah <strong>Formulir F-1.03 Pindah</strong></li>
                                 <li>Format file yang diperbolehkan: JPG, JPEG, PNG</li>
                                 <li>Ukuran maksimal per file: <strong>1MB</strong></li>
@@ -947,8 +1100,12 @@ function checked($value, $compare) {
                                         </small>
                                     </div>
                                     <div class="doc-actions">
+                                        <?php if (FORMULIR_F101_KUA_AUTO_ENABLED && in_array($doc['type'] ?? '', ['formulir_f101_halaman_1', 'formulir_f101_halaman_2', 'formulir_f101'], true)): ?>
+                                        <span style="font-size: 12px; color: #666;">Dibuat ulang otomatis</span>
+                                        <?php else: ?>
                                         <input type="checkbox" name="existing_docs[]" value="<?= $index ?>" checked style="margin-right: 10px;">
                                         <label style="font-size: 12px; color: #666;">Pertahankan</label>
+                                        <?php endif; ?>
                                         <?php if (file_exists(__DIR__ . '/' . $doc['path'])): ?>
                                         <button type="button" class="btn-preview" onclick="previewDocument('<?= esc(siprima_document_token_url(__DIR__, (string)$doc['path']) ?? '') ?>')">
                                             <i class="fas fa-eye"></i> Lihat
@@ -982,6 +1139,10 @@ function checked($value, $compare) {
                                       placeholder="Tambahkan keterangan jika diperlukan" maxlength="500"><?= esc($permohonan['keterangan'] ?? '') ?></textarea>
                         </div>
                     </div>
+
+                    <?php if (FORMULIR_F101_KUA_AUTO_ENABLED): ?>
+                    <?php $formulirTtdNama = 'F-1.01 Biodata Keluarga'; $formulirTtdEdit = true; $formulirTtdPeran = 'petugas KUA'; include __DIR__ . '/../user/petugas_desa_formulir_ttd.php'; ?>
+                    <?php endif; ?>
 
                     <!-- Alasan Penolakan -->
                     <?php if (!empty($permohonan['alasan'])): ?>
@@ -1135,8 +1296,10 @@ function addDokumenTambahan() {
             <option value="">Pilih Jenis Dokumen</option>
             <option value="ktp_suami">KTP Suami</option>
             <option value="ktp_istri">KTP Istri</option>
+<?php if (!FORMULIR_F101_KUA_AUTO_ENABLED): ?>
             <option value="formulir_f101_halaman_1">Formulir F-1.01 Halaman 1</option>
             <option value="formulir_f101_halaman_2">Formulir F-1.01 Halaman 2</option>
+<?php endif; ?>
             <option value="buku_nikah">Buku Nikah</option>
             <option value="formulir_f103">Formulir F-1.03</option>
             <option value="lainnya">Dokumen Lainnya</option>
@@ -1278,7 +1441,8 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
     }
     
     // Validate anggota keluarga
-    const anggotaRows = document.querySelectorAll('#anggotaBody tr');
+    // Kartu saat formulir dibuat sistem, baris tabel pada tampilan lama.
+    const anggotaRows = document.querySelectorAll('#anggotaWadah .anggota-kartu, #anggotaBody tr');
     let hasAnggota = false;
     anggotaRows.forEach(row => {
         const namaInput = row.querySelector('input[name="anggota_nama[]"]');
@@ -1350,10 +1514,24 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
         'kk_lama_istri',
         'ktp_suami',
         'ktp_istri',
+<?php if (!FORMULIR_F101_KUA_AUTO_ENABLED): ?>
         'formulir_f101_halaman_1',
         'formulir_f101_halaman_2',
+<?php endif; ?>
         'buku_nikah'
     ];
+
+    // Pernyataan dan tanda tangan hanya ada saat formulir dibuat sistem.
+    const cekPernyataan = document.getElementById('pernyataanBenar');
+    if (cekPernyataan && !cekPernyataan.checked) {
+        errorMessages.push('Centang pernyataan kebenaran data terlebih dahulu');
+        isValid = false;
+    }
+    const inputTtd = document.getElementById('ttdPemohon');
+    if (inputTtd && !inputTtd.value) {
+        errorMessages.push('Tanda tangan petugas wajib diisi');
+        isValid = false;
+    }
 
     if (selectedAlamat && selectedAlamat.value === 'alamat beda') {
         requiredDocs.push('formulir_f103');
@@ -1395,5 +1573,9 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
 });
 </script>
 <script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<?php if (FORMULIR_F101_KUA_AUTO_ENABLED): ?>
+<script src="../assets/js/anggota_kk.js?v=20261009-1"></script>
+<script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="editKKForm" data-pratinjau="../user/pratinjau_formulir_kk.php"></script>
+<?php endif; ?>
 </body>
 </html>

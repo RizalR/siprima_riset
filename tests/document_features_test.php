@@ -11,7 +11,7 @@ $defaults=document_features_defaults();
 $catalog=document_features_catalog();
 
 check(array_keys($defaults)===array_keys($catalog),'Catalog covers exactly the default keys');
-check(count($defaults)===4,'Four features are managed');
+check(count($defaults)===11,'Eleven features are managed');
 foreach ($defaults as $key=>$value) check(is_bool($value),'Default is boolean: '.$key);
 foreach ($catalog as $key=>$meta) {
     foreach (['constant','label','scope','description','caution'] as $field) {
@@ -38,6 +38,15 @@ invalid(array_merge($defaults,['dokumen_hasil'=>'true']),'String value rejected'
 invalid(array_merge($defaults,['dokumen_hasil'=>1]),'Integer value rejected');
 invalid(array_merge($defaults,['dokumen_hasil'=>null]),'Null value rejected');
 invalid(array_merge($defaults,['fitur_lain'=>true]),'Unknown key rejected');
+
+// Payload produksi sebelum sakelar ADD ditambahkan hanya memuat empat kunci.
+$lama=['dokumen_hasil'=>true,'formulir_f101'=>false,'formulir_f201_kelahiran'=>true,'formulir_f201_kematian'=>true];
+$lengkap=document_features_lengkapi($lama);
+document_features_validate($lengkap);
+check(array_intersect_key($lengkap,$lama)===$lama,'Old payload keeps admin choices');
+check($lengkap['formulir_f101_add']===false && $lengkap['formulir_f201_kelahiran_add']===false && $lengkap['formulir_f201_kematian_add']===false,'Missing ADD switches default to off');
+invalid(document_features_lengkapi(array_merge($lama,['fitur_lain'=>true])),'Unknown key still rejected after filling');
+invalid(document_features_lengkapi(array_merge($lama,['formulir_f101_add'=>'ya'])),'Non-boolean ADD switch rejected');
 invalid([],'Empty settings rejected');
 
 // Nilai awal migrasi harus sama persis dengan cadangan, agar migrasi tidak mengubah perilaku.

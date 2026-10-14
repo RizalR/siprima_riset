@@ -686,6 +686,12 @@ if (!empty($assigned_kua_ids)) {
                                 <div class="dokumen-type">
                                     <?= esc($type_label) ?><?= $file_info ?>
                                 </div>
+                                <?php if (!empty($file['generated'])): ?>
+                                <?php // Dibuat server dari isian petugas: inilah dokumen yang tanda tangannya wajib diverifikasi. ?>
+                                <div class="dokumen-type" style="margin-top:4px; color:#1d4ed8; font-weight:600;">
+                                    Dibuat sistem — verifikasi tanda tangan pemohon
+                                </div>
+                                <?php endif; ?>
                                 <div class="dokumen-actions">
                                     <?php if ($is_previewable): ?>
                                     <button class="btn-preview" onclick="event.stopPropagation(); previewDokumen('<?= esc($file['path']) ?>', '<?= $ext ?>')">Preview</button>
