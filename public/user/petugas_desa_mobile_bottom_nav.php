@@ -8,6 +8,8 @@ $petugasMobilePageMap = [
     'petugas_desa_kk.php' => 'ajukan',
     'petugas_desa_pindah_alamat.php' => 'ajukan',
     'petugas_desa_pindah_online.php' => 'ajukan',
+    'petugas_desa_cetak_ktp.php' => 'ajukan',
+    'petugas_desa_konsultasi_data_ajukan.php' => 'ajukan',
     'generate_nama_bayi.php' => 'ajukan',
     'petugas_desa_status_permohonan.php' => 'status',
     'petugas_desa_edit_akta_kelahiran.php' => 'status',
@@ -15,8 +17,12 @@ $petugasMobilePageMap = [
     'petugas_desa_edit_kk.php' => 'status',
     'petugas_desa_edit_pindah_alamat.php' => 'status',
     'petugas_desa_edit_pindah_online.php' => 'status',
+    'petugas_desa_edit_cetak_ktp.php' => 'status',
+    'petugas_desa_cetak_ktp_pengambilan.php' => 'status',
     'petugas_desa_lapor_peristiwa.php' => 'more',
-    'petugas_desa_formulir.php' => 'formulir',
+    'petugas_desa_buku_pemakaman.php' => 'more',
+    'petugas_desa_formulir.php' => 'more',
+    'petugas_desa_konsultasi_data.php' => 'konsultasi',
     'petugas_desa_profil.php' => 'more',
     'petugas_desa_faq.php' => 'more',
 ];
@@ -37,9 +43,9 @@ $petugasMobileCurrent = static fn(string $key): string => $petugasMobileActive =
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8"></path><path d="M9 3h6v3H9z"></path><path d="M6 5h12v16H6z"></path><path d="m9 13 2 2 4-5"></path></svg>
         <span>Status</span>
     </a>
-    <a href="petugas_desa_formulir.php" class="<?= $petugasMobileClass('formulir') ?>"<?= $petugasMobileCurrent('formulir') ?>>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"></path><path d="M15 3v4h4M9 11h6M9 15h6M9 18h4"></path></svg>
-        <span>Formulir</span>
+    <a href="petugas_desa_konsultasi_data.php" class="<?= $petugasMobileClass('konsultasi') ?>"<?= $petugasMobileCurrent('konsultasi') ?>>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg>
+        <span>Konsultasi</span>
     </a>
     <button type="button" class="<?= $petugasMobileClass('more') ?>" id="petugasMobileMoreButton" aria-controls="petugasMobileMoreSheet" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg>
@@ -55,6 +61,8 @@ $petugasMobileCurrent = static fn(string $key): string => $petugasMobileActive =
         <button type="button" id="petugasMobileMoreClose" aria-label="Tutup menu">&times;</button>
     </div>
     <a href="petugas_desa_lapor_peristiwa.php">Laporan Peristiwa</a>
+    <a href="petugas_desa_buku_pemakaman.php">Buku Pemakaman</a>
+    <a href="petugas_desa_formulir.php">Formulir Kependudukan</a>
     <a href="petugas_desa_faq.php">FAQ &amp; Panduan</a>
     <a href="petugas_desa_profil.php">Profil Saya</a>
     <a class="petugas-mobile-more-sheet__logout" href="../logout.php" onclick="return confirm('Apakah Anda yakin ingin logout?')">Logout</a>

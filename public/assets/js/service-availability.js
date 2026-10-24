@@ -6,7 +6,7 @@
   const noticeView = window.SiprimaServiceNotice.create(banner);
   const main = document.querySelector('main, .main, .main-content') || document.body;
   main.prepend(banner);
-  const formPage = /^(?:(?:petugas_desa_)?(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online)|lapor_peristiwa|edit_(?:kk|lapor_peristiwa|permohonan_akta_kelahiran|permohonan_akta_kematian|pindah_alamat|pindah_online)|petugas_desa_edit_(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online))\.php$/;
+  const formPage = /^(?:(?:petugas_desa_)?(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online|cetak_ktp|konsultasi_data_ajukan)|lapor_peristiwa|edit_(?:kk|lapor_peristiwa|permohonan_akta_kelahiran|permohonan_akta_kematian|pindah_alamat|pindah_online|cetak_ktp)|petugas_desa_edit_(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online|cetak_ktp))\.php$/;
   function apply(next) {
     state = next;
     noticeView.update(next);

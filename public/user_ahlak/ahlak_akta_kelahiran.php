@@ -2,6 +2,8 @@
 require_once '../error_handler.php';
 // Gunakan user_ahlak_only.php untuk validasi khusus Puskesmas AHLAK
 include '../../app/middleware/user_ahlak_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('ahlak', 'akta_kelahiran');
 
 // Debug
 error_log("=== ahlak_akta_kelahiran.php START ===");

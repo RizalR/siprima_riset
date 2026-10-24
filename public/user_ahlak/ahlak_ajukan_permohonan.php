@@ -2,6 +2,8 @@
 require_once '../error_handler.php';
 
 include '../../app/middleware/user_ahlak_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+$aktif = layanan_aktif_pintu('ahlak');
 $flash_success = null;
 if (isset($_SESSION['success_message'])) {
     $flash_success = $_SESSION['success_message'];
@@ -16,6 +18,7 @@ if (isset($_SESSION['success_message'])) {
   <title>Ajukan Permohonan AHLAK - Puskesmas</title>
   <link rel="stylesheet" href="css/ahlak_dashboard_user.css">
   <link rel="stylesheet" href="css/ahlak_ajukan_permohonan.css?v=20260910-1">
+  <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
   <link rel="icon" type="image/png" href="../assets/ahlak.png">
 </head>
 
@@ -80,12 +83,12 @@ if (isset($_SESSION['success_message'])) {
         <p style="color: #666; margin-bottom: 30px;"><?= htmlspecialchars($_SESSION['nama_puskes'] ?? '') ?> menyediakan layanan AHLAK:</p>
 
         <div class="service-grid">
-          <a href="ahlak_akta_kelahiran.php" class="service-card single-card">
+          <?= layanan_aktif_kartu_buka($aktif['akta_kelahiran'], 'ahlak_akta_kelahiran.php', 'service-card single-card', '') ?>
             <div class="icon">👶</div>
             <h3>ANAK LAHIR ADA AKTA KELAHIRAN</h3>
             <p>Ajukan permohonan AHLAK pembuatan Akta Kelahiran dan Kartu Keluarga sebagai bukti hukum atas kelahiran bayi yang terjadi di wilayah kerja <?= htmlspecialchars($_SESSION['nama_puskes'] ?? '') ?>.</p>
             <span class="btn-select">Ajukan Sekarang</span>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['akta_kelahiran']) ?>
 
           <a href="ahlak_generate_nama_bayi.php" class="service-card" style="text-decoration:none;color:inherit">
             <div class="icon" aria-hidden="true">✨</div>

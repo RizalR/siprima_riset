@@ -7,6 +7,8 @@ require_once __DIR__ . '/../../app/config/document_features.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -51,6 +53,23 @@ $nama_desa_user = $data_user['nama_desa'] ?? '';
 $errors = [];
 $success_message = '';
 
+// SIP PKK: tindak lanjut laporan peristiwa warga (tombol "Terima & Buat Permohonan").
+$lapor_id = (int)($_POST['lapor_id'] ?? $_GET['lapor_id'] ?? 0);
+$laporan = $lapor_id ? siprima_laporan_tindak_lanjut($koneksi, $lapor_id, 'tb_akta_kelahiran', (int)$user_desa_id, (string)$nama_desa_user) : null;
+if ($lapor_id && !$laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $_SESSION['error_message'] = 'Laporan tidak ditemukan atau sudah ditindaklanjuti.';
+    header('Location: petugas_desa_lapor_peristiwa.php');
+    exit;
+}
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    // Isian awal dari laporan; form mengisi nilai dari $_POST (pola isi ulang yang sudah ada).
+    $_POST += [
+        'nama_bayi' => $laporan['nama_subjek'], 'nik_subjek' => $laporan['nik_subjek'],
+        'tempat_lahir' => $laporan['tempat_lahir_mati'], 'tanggal_lahir' => $laporan['tanggal_lahir_mati'],
+        'nama_ayah' => $laporan['nama_ayah'], 'nama_ibu' => $laporan['nama_ibu'],
+    ];
+}
+
 // Kategori permohonan menentukan field dan dokumen wajib. Nilai dari URL/POST dinormalisasi;
 // kategori 'hilang' ditangani petugas_desa_akta_kelahiran_hilang.php.
 $jenis_permohonan = siprima_akta_kelahiran_jenis_normalize(
@@ -59,6 +78,8 @@ $jenis_permohonan = siprima_akta_kelahiran_jenis_normalize(
 if (!in_array($jenis_permohonan, siprima_akta_kelahiran_jenis_form_kelahiran(), true)) {
     $jenis_permohonan = AKTA_KELAHIRAN_JENIS_DEFAULT;
 }
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('add', 'akta_kelahiran', $jenis_permohonan);
 $butuh_nik_subjek = $jenis_permohonan !== AKTA_KELAHIRAN_JENIS_DEFAULT;
 $is_pembaruan = $jenis_permohonan === 'pembaruan';
 $label_nama_subjek = $butuh_nik_subjek ? 'Nama yang Bersangkutan' : 'Nama Bayi';
@@ -88,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         (isset($_POST['id_desa']) && (int)$_POST['id_desa'] != $user_desa_id)) {
         $errors[] = 'Anda tidak memiliki akses untuk mengubah kecamatan/desa tujuan.';
     }
+    if ($lapor_id && !$laporan) $errors[] = 'Laporan yang ditindaklanjuti tidak ditemukan atau sudah ditindaklanjuti.';
 
     // data bayi & orangtua
     $nama_bayi = trim($_POST['nama_bayi'] ?? '');
@@ -491,12 +513,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $formulir_dibuat_at // s (string|null) - saat petugas menyetujui & menandatangani
                 );
                 
-                if ($stmt->execute()) {
+                // Permohonan dan tautan laporan disimpan dalam satu transaksi.
+                if ($laporan) $koneksi->begin_transaction();
+                $tersimpan = $stmt->execute()
+                    && (!$laporan || siprima_laporan_tautkan($koneksi, $laporan, 'tb_akta_kelahiran', (int)$stmt->insert_id));
+                if ($tersimpan) {
+                    if ($laporan) {
+                        $koneksi->commit();
+                        siprima_laporan_notif_diproses($koneksi, $laporan, 'Akta Kelahiran');
+                    }
                     $_SESSION['success_message'] = 'Permohonan Akta Kelahiran berhasil diajukan.';
                     header('Location: /user/petugas_desa_status_permohonan.php');
                     exit;
                 } else {
-                    $errors[] = 'Database error: ' . $stmt->error;
+                    if ($laporan) $koneksi->rollback();
+                    $errors[] = $stmt->error !== '' ? 'Database error: ' . $stmt->error
+                        : 'Laporan sudah ditindaklanjuti petugas lain. Permohonan tidak disimpan.';
                     
                     // Jika gagal insert, hapus folder yang sudah dibuat (opsional)
                     if (is_dir($user_folder_path)) {
@@ -648,8 +680,15 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             <p><strong>Kecamatan:</strong> <?= esc($nama_kecamatan_user) ?> | <strong>Desa:</strong> <?= esc($nama_desa_user) ?></p>
           </div>
 
+            <?php if ($laporan): ?>
+            <div class="info-box">
+              <p><strong>Tindak lanjut laporan #<?= (int)$laporan['id_lapor'] ?></strong> dari <?= esc($laporan['nama_pelapor']) ?>.
+                Data laporan sudah terisi; periksa dan lengkapi berkas akta kelahiran, lalu kirim.</p>
+            </div>
+            <?php endif; ?>
           <form method="POST" action="/user/petugas_desa_akta_kelahiran.php" enctype="multipart/form-data" class="space-y-4" id="aktaForm">
 <?php echo csrf_input(); ?>
+            <?php if ($laporan): ?><input type="hidden" name="lapor_id" value="<?= (int)$laporan['id_lapor'] ?>"><?php endif; ?>
             <input type="hidden" name="jenis" value="<?= esc($jenis_permohonan) ?>">
 
             <!-- Data Pemohon (otomatis terisi) -->

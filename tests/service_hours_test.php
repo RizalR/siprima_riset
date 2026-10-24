@@ -153,7 +153,8 @@ try {
             check($r['code']===403 && $r['session_active'] && json_decode($r['body'],true)['error']==='submission_closed','Guard '.$method.' '.$name);
         }
     }
-    check($guardCount===22,'All 22 form guards exercised');
+    // 33 form/edit lama + 4 halaman Cetak KTP-el (pemohon umum & petugas desa).
+    check($guardCount===37,'All 37 form guards exercised');
     $r=requestTest(['target'=>'home']);
     check(strpos($r['body'],'<dialog id="service-announcement-dialog"')!==false,'Homepage closure renders dialog');
     check(strpos($r['body'],'id="service-home-notice"')!==false,'Homepage retains banner');

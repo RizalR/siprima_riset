@@ -1,0 +1,127 @@
+/* Buku Pokok Pemakaman (petugas desa) — memakai token warna ADD dari petugas_desa_shell.css */
+.buku-judul {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--add-primary-dark, #123d31);
+}
+
+.buku-info,
+.buku-jumlah {
+  margin: 0 0 12px;
+  color: var(--add-muted, #667085);
+  line-height: 1.5;
+}
+
+.buku-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.buku-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.buku-filter input,
+.buku-filter select {
+  min-height: 44px;
+  min-width: 170px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.buku-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--add-primary, #176b4d);
+  color: #fff;
+  /* <button> tidak mewarisi huruf halaman; samakan dengan tombol tautan (Unduh Excel). */
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.buku-btn--hijau { background: #15803d; }
+.buku-btn--abu { background: #64748b; }
+
+/* Tabel lebar digulir di dalam wadahnya sendiri, bukan seluruh halaman
+   (.main { min-width: 0 } ada di petugas_desa_lapor_peristiwa.css) */
+.buku-tabel-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tabel-pemakaman {
+  width: 100%;
+  min-width: 1200px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabel-pemakaman th {
+  background: var(--add-primary-soft, #ecfdf3);
+  color: var(--add-primary-dark, #123d31);
+  text-align: left;
+}
+
+.tabel-pemakaman th,
+.tabel-pemakaman td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  vertical-align: top;
+}
+
+.tabel-pemakaman .kosong {
+  padding: 24px;
+  text-align: center;
+}
+
+.status-buku {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-buku--belum { background: #fef3c7; color: #92400e; }
+.status-buku--sudah { background: #dcfce7; color: #166534; }
+
+@media (max-width: 768px) {
+  /* Tabel 1200px: pesan kosong rata kiri agar terlihat di layar HP (tidak tertengah di luar layar). */
+  .tabel-pemakaman .kosong { text-align: left; }
+  .buku-filter > * { width: 100%; }
+  .buku-filter input,
+  .buku-filter select { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
+@media print {
+  .sidebar, .menu-toggle, .header, .buku-filter, .buku-info, .buku-jumlah,
+  .petugas-mobile-nav, .petugas-mobile-more-sheet, .petugas-mobile-more-backdrop { display: none !important; }
+  .main { margin: 0 !important; padding: 0 !important; }
+  .buku-tabel-wrap { overflow: visible; }
+  .tabel-pemakaman { min-width: 0; font-size: 10px; }
+  .tabel-pemakaman th, .tabel-pemakaman td { border: 1px solid #999; padding: 4px; }
+  @page { size: A4 landscape; margin: 10mm; }
+}

@@ -158,7 +158,8 @@ function upload_security_validate_uploaded_file(array $file, &$message = null) {
     }
     $detectedMime = upload_security_detect_mime($tmpFile);
     if ($detectedMime !== '' && !in_array($detectedMime, $allowedMimeByExt[$ext], true)) {
-        $message = 'Tipe file tidak sesuai dengan ekstensi.';
+        $message = 'Tipe file tidak sesuai dengan ekstensi. Isi file bukan ' . strtoupper($ext)
+            . ' walaupun namanya berakhiran .' . $ext . ' (misalnya foto WEBP/HEIC yang diganti namanya). Gunakan foto/berkas asli berformat JPG, PNG, atau PDF.';
         return false;
     }
 
@@ -232,13 +233,18 @@ function upload_security_validate_pdf_only_file(array $file, &$message = null) {
     return true;
 }
 
-function upload_security_reject($message) {
+function upload_security_reject($message, $namaFile = '') {
     error_log(sprintf(
         'UPLOAD_REJECT uri=%s method=%s reason=%s',
         parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '-',
         $_SERVER['REQUEST_METHOD'] ?? '-',
         $message
     ));
+    // Nama file hanya untuk pengguna (bisa memuat data pribadi), tidak ditulis ke log.
+    $namaFile = trim(str_replace("\0", '', basename((string)$namaFile)));
+    if ($namaFile !== '') {
+        $message = 'File "' . mb_substr($namaFile, 0, 120, 'UTF-8') . '" ditolak: ' . $message;
+    }
 
     http_response_code(400);
     $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
@@ -265,7 +271,7 @@ function upload_security_guard_request() {
             : upload_security_validate_uploaded_file($file, $message);
 
         if (!$isValidUpload) {
-            upload_security_reject($message ?: 'File upload ditolak.');
+            upload_security_reject($message ?: 'File upload ditolak.', $file['name'] ?? '');
         }
     }
 }

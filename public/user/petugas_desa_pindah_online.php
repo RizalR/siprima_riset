@@ -3,6 +3,8 @@ require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('add', 'pindah_online');
 include '../../app/config/koneksi.php';
 
 // Validasi session

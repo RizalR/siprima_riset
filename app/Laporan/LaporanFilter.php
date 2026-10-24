@@ -13,6 +13,7 @@ final class LaporanFilter
         'Akta Kematian RS (ST SEHATI)',
         'Pindah Alamat',
         'Pindah Masuk',
+        'Cetak KTP-el',
         'SIP PKK',
     ];
 

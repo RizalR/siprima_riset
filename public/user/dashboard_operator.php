@@ -63,6 +63,9 @@ $stats = [
     'selesai' => 0,
     'ditolak' => 0
 ];
+// Cetak KTP-el dihitung di blok sendiri, tidak masuk kartu utama permohonan dokumen
+// (daftar "Pengajuan Terbaru" tetap memuatnya).
+$stats_ktp = $stats;
 
 
 // Daftar tabel dan field yang akan diproses - DITAMBAHKAN TABEL LAPORAN PERISTIWA
@@ -97,10 +100,10 @@ $tables = [
         'nama_field_display' => 'nama_kepalaKeluarga',
         'exclude_rs_puskes' => false
     ],
-    'tb_laporan_peristiwa' => [ // TAMBAHKAN TABEL INI
-        'nama_field' => 'nama_subjek', 
-        'jenis' => 'Laporan Peristiwa',
-        'nama_field_display' => 'nama_subjek',
+    'tb_cetak_ktp' => [
+        'nama_field' => 'nama_pemilik',
+        'jenis' => 'Cetak KTP-el',
+        'nama_field_display' => 'nama_pemilik',
         'exclude_rs_puskes' => false
     ]
 ];
@@ -159,11 +162,12 @@ foreach ($tables as $tbl => $info) {
                 if ($row = $result->fetch_assoc()) {
                     $total_jenis = (int)($row['total'] ?? 0);
                     
-                    $stats['total'] += $total_jenis;
-                    $stats['diajukan'] += (int)($row['diajukan'] ?? 0);
-                    $stats['diproses'] += (int)($row['diproses'] ?? 0);
-                    $stats['selesai'] += (int)($row['selesai'] ?? 0);
-                    $stats['ditolak'] += (int)($row['ditolak'] ?? 0);
+                    $hitung = array_map('intval', array_intersect_key($row, $stats));
+                    if ($tbl === 'tb_cetak_ktp') {
+                        $stats_ktp = array_merge($stats_ktp, $hitung);
+                    } else {
+                        foreach ($hitung as $kunci => $jumlah) $stats[$kunci] += $jumlah;
+                    }
                     
                     // Update statistik per jenis
                     if (isset($jenis_stats[$info['jenis']])) {
@@ -177,6 +181,13 @@ foreach ($tables as $tbl => $info) {
     } catch (Exception $e) {
         error_log("Error counting stats for table $tbl: " . $e->getMessage());
     }
+}
+
+// Konsultasi Data (menu khusus operator kecamatan): statistik dari helper yang sama dengan menu Konsultasi Data.
+$stats_konsultasi = null;
+if (($_SESSION['operator_type'] ?? '') === 'kecamatan') {
+    require_once __DIR__ . '/../functions/konsultasi_data.php';
+    $stats_konsultasi = kd_operator_list($koneksi, kd_operator_kecamatan_ids(), '', '', 1, 1)['stats'];
 }
 
 // === Pagination Configuration ===
@@ -475,6 +486,28 @@ if (empty($allowed_kecamatan_names)) {
             margin: 10px 0;
         }
         
+        /* Judul blok statistik: dokumen, Cetak KTP-el, Konsultasi Data */
+        .stats-heading {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin: 0 0 14px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #eaf2fb;
+            color: #1f4e79;
+            font-size: 17px;
+        }
+
+        .stats-heading .btn-action {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            font-size: 14px;
+        }
+
         /* Statistik Per Jenis */
         .jenis-stats {
             display: grid;
@@ -678,11 +711,11 @@ if (empty($allowed_kecamatan_names)) {
             color: #239b56;
             border: 1px solid #239b56;
         }
-        
-        .jenis-laporan { /* TAMBAHKAN STYLE UNTUK LAPORAN PERISTIWA */
-            background: #fadbd8;
-            color: #e74c3c;
-            border: 1px solid #e74c3c;
+
+        .jenis-ktp {
+            background: #ede9fe;
+            color: #5b21b6;
+            border: 1px solid #5b21b6;
         }
         
         /* Pagination Styles */
@@ -968,7 +1001,8 @@ if (empty($allowed_kecamatan_names)) {
             <ul>
                 <li class="active">Dashboard</li>            
                 <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
+                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
+                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
                 <li><a href="riwayat_operator.php">Riwayat</a></li>     
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
                 <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
@@ -1031,12 +1065,13 @@ if (empty($allowed_kecamatan_names)) {
                 </div>
             </div>
 
-            <!-- Statistics Cards -->
+            <!-- Statistics Cards: permohonan dokumen (tanpa Cetak KTP-el & Konsultasi Data) -->
+            <h2 class="stats-heading">Permohonan Dokumen</h2>
             <div class="stats-cards">
                 <div class="stat-card total">
                     <h3>Total Pengajuan</h3>
                     <div class="count"><?= $stats['total'] ?></div>
-                    <div class="detail"><?= count($tables) ?> Jenis Layanan</div>
+                    <div class="detail"><?= count(array_diff_key($tables, ['tb_cetak_ktp' => true])) ?> Jenis Layanan</div>
                 </div>
                 
                 <div class="stat-card diajukan">
@@ -1063,6 +1098,27 @@ if (empty($allowed_kecamatan_names)) {
                     <div class="detail">Tidak memenuhi syarat</div>
                 </div>
             </div>
+
+            <!-- Cetak KTP-el: dihitung terpisah, wilayah sama dengan kartu di atas -->
+            <h2 class="stats-heading">Cetak KTP-el <a href="proses_cetak_ktp.php" class="btn-action">Buka Cetak KTP-el</a></h2>
+            <div class="stats-cards">
+                <div class="stat-card total"><h3>Total</h3><div class="count"><?= (int)$stats_ktp['total'] ?></div></div>
+                <div class="stat-card diajukan"><h3>Diajukan</h3><div class="count"><?= (int)$stats_ktp['diajukan'] ?></div></div>
+                <div class="stat-card diproses"><h3>Diproses</h3><div class="count"><?= (int)$stats_ktp['diproses'] ?></div></div>
+                <div class="stat-card selesai"><h3>Selesai</h3><div class="count"><?= (int)$stats_ktp['selesai'] ?></div><div class="detail">Siap diambil</div></div>
+                <div class="stat-card ditolak"><h3>Ditolak</h3><div class="count"><?= (int)$stats_ktp['ditolak'] ?></div></div>
+            </div>
+
+            <?php if ($stats_konsultasi !== null): ?>
+            <!-- Konsultasi Data: hanya operator kecamatan, dibatasi kecamatan tugas -->
+            <h2 class="stats-heading">Konsultasi Data <a href="proses_konsultasi_data.php" class="btn-action">Buka Konsultasi Data</a></h2>
+            <div class="stats-cards">
+                <div class="stat-card total"><h3>Total</h3><div class="count"><?= (int)$stats_konsultasi['total'] ?></div></div>
+                <div class="stat-card diajukan"><h3>Diajukan</h3><div class="count"><?= (int)$stats_konsultasi['diajukan'] ?></div></div>
+                <div class="stat-card diproses"><h3>Proses Cek</h3><div class="count"><?= (int)$stats_konsultasi['proses_cek'] ?></div></div>
+                <div class="stat-card selesai"><h3>Selesai</h3><div class="count"><?= (int)$stats_konsultasi['selesai'] ?></div></div>
+            </div>
+            <?php endif; ?>
            
             <!-- Quick Actions -->
             <div class="quick-actions">
@@ -1073,11 +1129,11 @@ if (empty($allowed_kecamatan_names)) {
                 </div>
                 
                 <div class="action-card">
-                    <h3>Laporan Peristiwa</h3>
-                    <p>Kelola laporan peristiwa kependudukan</p>
-                    <a href="lapor_peristiwa_opr.php" class="btn-action">Kelola</a>
+                    <h3>Cetak KTP-el</h3>
+                    <p>Proses pengajuan cetak KTP-el; selesai berarti KTP-el siap diambil</p>
+                    <a href="proses_cetak_ktp.php" class="btn-action">Proses</a>
                 </div>
-                
+
                 <div class="action-card">
                     <h3>Riwayat Pengajuan</h3>
                     <p>Lihat riwayat lengkap semua pengajuan yang telah selesai</p>
@@ -1129,8 +1185,8 @@ if (empty($allowed_kecamatan_names)) {
                                     case 'Pindah Masuk':
                                         $jenis_class = 'jenis-pindah-masuk';
                                         break;
-                                    case 'Laporan Peristiwa':
-                                        $jenis_class = 'jenis-laporan';
+                                    case 'Cetak KTP-el':
+                                        $jenis_class = 'jenis-ktp';
                                         break;
                                 }
                             ?>
@@ -1150,19 +1206,11 @@ if (empty($allowed_kecamatan_names)) {
                                         </span>
                                     </td>
                                     <td class="action-column">
-                                        <?php if ($r['jenis_layanan'] == 'Laporan Peristiwa'): ?>
-                                            <a href="lapor_peristiwa_opr.php?filter=diajukan" 
-                                               class="btn-action" 
-                                               style="padding: 8px 15px; font-size: 13px;">
-                                                Proses
-                                            </a>
-                                        <?php else: ?>
-                                            <a href="proses_pengajuan.php?filter=diajukan&jenis=<?= urlencode($r['jenis_layanan']) ?>" 
-                                               class="btn-action" 
-                                               style="padding: 8px 15px; font-size: 13px;">
-                                                Proses
-                                            </a>
-                                        <?php endif; ?>
+                                        <a href="<?= $r['jenis_layanan'] === 'Cetak KTP-el' ? 'proses_cetak_ktp.php?status=diajukan' : 'proses_pengajuan.php?filter=diajukan&jenis=' . urlencode($r['jenis_layanan']) ?>" 
+                                           class="btn-action" 
+                                           style="padding: 8px 15px; font-size: 13px;">
+                                            Proses
+                                        </a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

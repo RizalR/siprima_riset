@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
 include '../../app/middleware/user_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
 
 // Kartu dijaga sejajar dengan daftar kategori di akta_kelahiran_kategori.php: label diambil dari
 // helper agar tidak ada dua sumber kebenaran, sedangkan tujuan dan penjelasan khusus halaman ini.
@@ -81,6 +82,7 @@ function esc_pilih($string) {
       }
     }
   </style>
+  <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
 </head>
 <body>
 
@@ -106,7 +108,8 @@ function esc_pilih($string) {
 
         <div class="service-grid service-grid--sub">
           <?php foreach (siprima_akta_kelahiran_jenis_options() as $kode => $label): ?>
-          <a href="<?= esc_pilih($kategori[$kode]['tujuan']) ?>" class="service-card" style="text-decoration: none; color: inherit;">
+          <?php $aktifSub = layanan_aktif_is('umum', 'akta_kelahiran', $kode); ?>
+          <?= layanan_aktif_kartu_buka($aktifSub, $kategori[$kode]['tujuan']) ?>
             <div class="icon"><?= esc_pilih($kategori[$kode]['ikon']) ?></div>
             <h3>
               <?php if (isset($kategori[$kode]['judul_mobile'])): ?>
@@ -117,7 +120,7 @@ function esc_pilih($string) {
             </h3>
             <p><?= esc_pilih($kategori[$kode]['teks']) ?></p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktifSub) ?>
           <?php endforeach; ?>
 
           <!-- Inspirasi Nama Bayi -->

@@ -8,6 +8,9 @@ $mobile_nav_ajukan_pages = [
     'pindah_online.php',
     'akta_kelahiran.php',
     'akta_kematian.php',
+    'ktp_pilih_jenis.php',
+    'cetak_ktp.php',
+    'konsultasi_data_ajukan.php',
     'generate_nama_bayi.php',
     'edit_lapor_peristiwa.php',
     'edit_kk.php',
@@ -15,9 +18,11 @@ $mobile_nav_ajukan_pages = [
     'edit_pindah_online.php',
     'edit_permohonan_akta_kelahiran.php',
     'edit_permohonan_akta_kematian.php',
+    'edit_cetak_ktp.php',
 ];
 $mobile_nav_more_pages = [
     'profil.php',
+    'formulir_user.php',
     'whistleblowing.php',
     'faq.php',
 ];
@@ -27,6 +32,8 @@ if (in_array($mobile_nav_current_page, $mobile_nav_ajukan_pages, true)) {
     $mobile_nav_active_page = 'ajukan_permohonan.php';
 } elseif (in_array($mobile_nav_current_page, $mobile_nav_more_pages, true)) {
     $mobile_nav_active_page = 'more';
+} elseif ($mobile_nav_current_page === 'cetak_ktp_pengambilan.php') {
+    $mobile_nav_active_page = 'status_permohonan.php';
 }
 
 $mobile_nav_item_class = static function (string $page) use ($mobile_nav_active_page): string {
@@ -62,12 +69,12 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
         </svg>
         <span>Status</span>
     </a>
-    <a href="formulir_user.php" class="<?= $mobile_nav_item_class('formulir_user.php') ?>"<?= $mobile_nav_current_attribute('formulir_user.php') ?>>
+    <a href="konsultasi_data.php" class="<?= $mobile_nav_item_class('konsultasi_data.php') ?>"<?= $mobile_nav_current_attribute('konsultasi_data.php') ?>>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 3h8l4 4v14H6z"></path>
-            <path d="M14 3v5h4M9 12h6M9 16h6"></path>
+            <path d="M4 5h16v11H9l-5 4z"></path>
+            <path d="M8 9h8M8 12h5"></path>
         </svg>
-        <span>Formulir</span>
+        <span>Konsultasi</span>
     </a>
     <button type="button" class="<?= $mobile_nav_item_class('more') ?>" id="mobileBottomNavMoreButton" aria-controls="mobileBottomNavMoreSheet" aria-expanded="false"<?= $mobile_nav_current_attribute('more') ?>>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -93,6 +100,11 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
         <a href="whistleblowing.php"<?= $mobile_nav_current_page === 'whistleblowing.php' ? ' aria-current="page"' : '' ?>>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8.1 7 10 4.2-1.9 7-5.4 7-10V6z"></path><path d="M12 8v5M12 16h.01"></path></svg>
             <span><strong>Whistleblowing</strong><small>Pengaduan rahasia</small></span>
+            <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
+        </a>
+        <a href="formulir_user.php"<?= $mobile_nav_current_page === 'formulir_user.php' ? ' aria-current="page"' : '' ?>>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v5h4M9 12h6M9 16h6"></path></svg>
+            <span><strong>Formulir Kependudukan</strong><small>Unduh formulir kependudukan</small></span>
             <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
         </a>
         <a href="faq.php"<?= $mobile_nav_current_page === 'faq.php' ? ' aria-current="page"' : '' ?>>

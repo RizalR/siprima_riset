@@ -7,11 +7,11 @@ function kinerjaServices(): array {
         'tb_akta_kematian'=>['Akta Kematian','Dukcapil'],
         'tb_pindah_alamat'=>['Pindah Alamat','Dukcapil'],
         'tb_pindah_online'=>['Pindah Masuk','Dukcapil'],
+        'tb_cetak_ktp'=>['Cetak KTP-el','Dukcapil'],
         'tb_kartukeluarga_kua'=>['KK KUA (PASUTRI)','KUA'],
         'tb_akta_kelahiran_ahlak'=>['Akta Kelahiran (AHLAK)','Puskesmas'],
         'tb_akta_kelahiran_rs'=>['Akta Kelahiran RS','Rumah Sakit'],
         'tb_akta_kematian_rs'=>['Akta Kematian RS','Rumah Sakit'],
-        'tb_laporan_peristiwa'=>['Laporan Peristiwa','Dukcapil'],
     ];
 }
 function kinerjaDate(string $value): ?DateTimeImmutable {
@@ -138,6 +138,7 @@ function kinerjaLoad(mysqli $db, int $from, int $until, string $service, string 
             'tb_akta_kelahiran', 'tb_akta_kelahiran_ahlak', 'tb_akta_kelahiran_rs' => 'nama_bayi',
             'tb_akta_kematian', 'tb_akta_kematian_rs' => 'nama_meninggal',
             'tb_laporan_peristiwa' => 'nama_subjek',
+            'tb_cetak_ktp' => 'nama_pemilik',
             default => 'nama_kepalaKeluarga',
         };
         $stmt = $db->prepare("SELECT h.permohonan_id,h.status,h.actor_id,h.actor_role,h.event_type,h.alasan,

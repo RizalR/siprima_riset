@@ -8,12 +8,17 @@ require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
 require_once __DIR__ . '/../../app/config/document_features.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 $has_resubmitted_at = false;
 $resubmitted_col_check = $koneksi->query("SHOW COLUMNS FROM tb_akta_kematian LIKE 'resubmitted_at'");
 if ($resubmitted_col_check && $resubmitted_col_check->num_rows > 0) {
     $has_resubmitted_at = true;
 }
+// Kolom Buku Pokok Pemakaman (sql/20261023_akta_kematian_pemakaman.sql); daftar kolom konstan, bukan input.
+$pemakaman_col_check = $koneksi->query("SHOW COLUMNS FROM tb_akta_kematian LIKE 'lokasi_makam'");
+$kolom_pemakaman_sql = ($pemakaman_col_check && $pemakaman_col_check->num_rows > 0)
+    ? ', ' . implode(', ', siprima_pemakaman_kolom_akta()) : '';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -59,7 +64,7 @@ $stmt = $koneksi->prepare("SELECT
     dokumen, 
     status,
     alasan,
-    nama_folder
+    nama_folder{$kolom_pemakaman_sql}
     FROM tb_akta_kematian 
     WHERE id = ? AND id_user = ?");
 $stmt->bind_param('ii', $permohonan_id, $user_id);
@@ -72,6 +77,8 @@ if ($res->num_rows === 0) {
 }
 
 $permohonan = $res->fetch_assoc();
+// Hanya akta input langsung (punya lokasi makam) yang tercatat di Buku Pokok Pemakaman dan bisa diedit datanya.
+$punya_pemakaman = !empty($permohonan['lokasi_makam']);
 
 // Hanya izinkan edit saat status diajukan atau ditolak
 if (!in_array(strtolower((string)$permohonan['status']), ['diajukan', 'ditolak'], true)) {
@@ -194,6 +201,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$date || $date->format('Y-m-d') !== $tanggal_kematian) {
             $errors[] = "Format tanggal kematian tidak valid. Gunakan format: YYYY-MM-DD";
         }
+    }
+    
+    $pemakaman = [];
+    if ($punya_pemakaman) {
+        [$pemakaman, $errors_pemakaman] = siprima_pemakaman_dari_post($_POST, $tanggal_kematian);
+        $errors = array_merge($errors, $errors_pemakaman);
     }
     
     // Pernyataan dan tanda tangan WAJIB diulang setiap kali data diubah: tanda tangan hanya
@@ -399,6 +412,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? "resubmitted_at = CURRENT_TIMESTAMP,\n            updated_at = CURRENT_TIMESTAMP"
             : "created_at = CURRENT_TIMESTAMP,\n            updated_at = CURRENT_TIMESTAMP";
 
+        // Data pemakaman ikut diperbarui hanya untuk akta yang tercatat di Buku Pokok Pemakaman.
+        $kolom_pemakaman = $punya_pemakaman ? siprima_pemakaman_kolom_akta() : [];
+        $set_pemakaman = '';
+        foreach ($kolom_pemakaman as $kolom) $set_pemakaman .= "\n            {$kolom} = ?,";
+
         // Update data permohonan
         $stmt = $koneksi->prepare("UPDATE tb_akta_kematian SET 
             nama_pemohon = ?,
@@ -424,7 +442,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             nik_saksi2 = ?,
             keterangan = ?,
             dokumen = ?,
-            formulir_dibuat_at = ?,
+            formulir_dibuat_at = ?,{$set_pemakaman}
             status = 'diajukan',
             alasan = NULL,
             {$tanggal_submit_clause}
@@ -432,8 +450,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $dokumen_json = json_encode($dokumen_baru);
         
-        // 26 parameter, urut sama dengan daftar SET di atas lalu WHERE id, id_user.
-        $stmt->bind_param('ssssiissssssssssssssssssii',
+        // 26 parameter (+10 data pemakaman bila ada), urut sama dengan daftar SET di atas lalu WHERE id, id_user.
+        $nilai_pemakaman = [];
+        foreach ($kolom_pemakaman as $kolom) $nilai_pemakaman[] = $pemakaman[$kolom];
+        $tipe_pemakaman = '';
+        foreach ($kolom_pemakaman as $kolom) $tipe_pemakaman .= $kolom === 'umur' ? 'i' : 's';
+        $params_update = [
             $nama_pemohon,
             $nik_pemohon,
             $no_hp,
@@ -458,9 +480,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $keterangan,
             $dokumen_json,
             $formulir_dibuat_at,
+            ...$nilai_pemakaman,
             $permohonan_id,
             $user_id
-        );
+        ];
+        $stmt->bind_param('ssssiissssssssssssssssss' . $tipe_pemakaman . 'ii', ...$params_update);
         
         if ($stmt->execute()) {
             // Formulir lama dibuang hanya setelah data baru benar-benar tersimpan.
@@ -740,6 +764,22 @@ foreach ($dokumen_data as $doc) {
                             </div>
                         </div>
                     </div>
+
+                    <?php if ($punya_pemakaman): ?>
+                    <!-- Data Buku Pokok Pemakaman (dusun memakai isian Alamat/Dusun di atas) -->
+                    <div class="form-section">
+                        <h3 class="section-title">Data Buku Pokok Pemakaman</h3>
+                        <div class="form-grid" id="dataPemakaman">
+                            <?php foreach (siprima_pemakaman_kolom_akta() as $nama_isian): [$label_isian, , $wajib_isian] = siprima_pemakaman_isian()[$nama_isian]; ?>
+                            <div class="form-group">
+                                <label><?= esc($label_isian) ?><?= $wajib_isian ? ' <span class="required">*</span>' : ' (Opsional)' ?></label>
+                                <?= siprima_pemakaman_input($nama_isian, $_POST[$nama_isian] ?? $permohonan[$nama_isian] ?? '', 'form-control') ?>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <script>document.querySelectorAll('#dataPemakaman [data-wajib]').forEach((el) => { el.required = true; });</script>
+                    </div>
+                    <?php endif; ?>
 
                     <!-- Data Orang Tua -->
                     <div class="form-section">

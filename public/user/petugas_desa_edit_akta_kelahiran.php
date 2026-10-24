@@ -1326,6 +1326,7 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
             formulir_f201_kelahiran: 'formulir_kelahiran',
             surat_keterangan: 'surat_keterangan_lahir',
             surat_keterangan_kelahiran: 'surat_keterangan_lahir',
+            akta_lama: 'akta_lahir_lama',
             buku_nikah_akta_kawin: 'buku_nikah',
             suket_kk_hilang: 'suket_kehilangan_kk',
             suket_kehilangan_kk: 'suket_kehilangan_kk',
@@ -1378,6 +1379,9 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
     
     const FORMULIR_OTOMATIS = <?= FORMULIR_F201_ADD_AUTO_ENABLED ? 'true' : 'false' ?>;
     let hasFormulir = false;
+    // Jenis dokumen bukti lahir mengikuti kategori permohonan: pembaruan akta memakai akta lama.
+    const DOC_BUKTI_LAHIR = <?= json_encode($doc_bukti_lahir, JSON_UNESCAPED_UNICODE) ?>;
+    const LABEL_BUKTI_LAHIR = <?= json_encode($label_bukti_lahir, JSON_UNESCAPED_UNICODE) ?>;
     let hasSuratKeterangan = false;
     let hasBukuNikah = false;
     let hasKkOrSuketKk = false;
@@ -1389,7 +1393,7 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
         if (badge) {
             const docType = normalizeDocType(badge.dataset.docType || '');
             if (docType === 'formulir_kelahiran') hasFormulir = true;
-            if (docType === 'surat_keterangan_lahir') hasSuratKeterangan = true;
+            if (docType === DOC_BUKTI_LAHIR) hasSuratKeterangan = true;
             if (docType === 'buku_nikah') hasBukuNikah = true;
             if (docType === 'kk' || docType === 'suket_kehilangan_kk') hasKkOrSuketKk = true;
         }
@@ -1402,7 +1406,7 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
         
         if (fileInput && fileInput.files.length > 0) {
             if (type === 'formulir_kelahiran') hasFormulir = true;
-            if (type === 'surat_keterangan_lahir') hasSuratKeterangan = true;
+            if (type === DOC_BUKTI_LAHIR) hasSuratKeterangan = true;
             if (type === 'buku_nikah') hasBukuNikah = true;
             if (type === 'kk' || type === 'suket_kehilangan_kk') hasKkOrSuketKk = true;
         }
@@ -1442,7 +1446,7 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
     }
     
     if (!hasSuratKeterangan) {
-        errorMessages.push('Surat Keterangan Kelahiran dari Puskes/RS/Desa/Kelurahan wajib diupload atau dipilih dari dokumen yang ada');
+        errorMessages.push(LABEL_BUKTI_LAHIR + ' wajib diupload atau dipilih dari dokumen yang ada');
         isValid = false;
     }
     

@@ -5,6 +5,7 @@ require_once __DIR__.'/../error_handler.php';
 require_once __DIR__.'/../../app/middleware/user_only.php';
 require_once __DIR__.'/../../app/config/koneksi.php';
 require_once __DIR__.'/../functions/whistleblowing.php';
+require_once __DIR__.'/../../app/config/layanan_aktif.php';
 
 $userId = wbs_require_regular_applicant($koneksi);
 $flash = wbs_take_flash();
@@ -69,13 +70,14 @@ render_user_header_brand('Whistleblowing'); ?>
       <?php } else { ?>
         <div class="wbs-heading"><div><h1>Whistleblowing</h1><p>Sampaikan dugaan pelanggaran dalam pelayanan administrasi kependudukan.</p></div></div>
         <div class="wbs-layout">
+          <?php if (! layanan_aktif_is('umum', 'whistleblowing')) { ?><section class="wbs-panel"><h2>Buat Aduan Baru</h2><p class="wbs-empty">Pembuatan aduan baru sementara tidak tersedia. Aduan yang sudah dikirim tetap dapat dipantau dan dibalas.</p></section><?php } else { ?>
           <section class="wbs-panel"><h2>Buat Aduan Baru</h2><form method="post" action="whistleblowing_action.php" enctype="multipart/form-data" class="wbs-form"><?= csrf_input() ?><input type="hidden" name="action" value="create">
             <label>Kategori<select name="kategori" required><option value="">Pilih kategori</option><?php foreach (wbs_categories() as $value => $label) { ?><option value="<?= wbs_escape($value) ?>"><?= wbs_escape($label) ?></option><?php } ?></select></label>
             <label>Judul aduan<input type="text" name="judul" minlength="10" maxlength="150" required placeholder="Ringkas dugaan pelanggaran"></label>
             <label>Kronologi<textarea name="uraian" rows="8" minlength="30" maxlength="5000" required placeholder="Jelaskan waktu, urutan kejadian, dan informasi penting secara faktual."></textarea></label>
             <div class="wbs-form-grid"><label>Tanggal kejadian <small>Opsional</small><input type="date" name="tanggal_kejadian" max="<?= date('Y-m-d') ?>"></label><label>Layanan terkait <small>Opsional</small><input type="text" name="layanan_terkait" maxlength="100" placeholder="Contoh: Akta Kelahiran"></label><label>Lokasi kejadian <small>Opsional</small><input type="text" name="lokasi_kejadian" maxlength="255"></label><label>Pihak yang dilaporkan <small>Opsional</small><input type="text" name="pihak_terlapor" maxlength="255"></label></div>
             <label>Lampiran bukti <small>Maksimal 3 gambar JPG atau PNG; masing-masing 5 MB dan maksimal 16 megapiksel.</small><input type="file" name="lampiran[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple></label><button class="wbs-button" type="submit">Kirim Aduan Rahasia</button>
-          </form></section>
+          </form></section><?php } ?>
           <section class="wbs-panel"><h2>Aduan Saya</h2><?php if (! $cases) { ?><p class="wbs-empty">Belum ada aduan yang dikirim.</p><?php } else { ?><div class="wbs-case-list"><?php foreach ($cases as $case) { ?><a href="?kode=<?= rawurlencode($case['kode_aduan']) ?>"><div><strong><?= wbs_escape($case['judul']) ?></strong><small><?= wbs_escape($case['kode_aduan']) ?> · <?= wbs_escape(wbs_category_label($case['kategori'])) ?></small></div><span class="wbs-status small <?= wbs_escape($case['status']) ?>"><?= wbs_escape(wbs_status_label($case['status'])) ?></span></a><?php } ?></div><?php } ?></section>
         </div>
       <?php } ?>

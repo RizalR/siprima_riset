@@ -309,6 +309,21 @@
     return (method || 'GET').toUpperCase();
   }
 
+  // Pesan penolakan dari server (JSON {message} atau halaman HTML <p>pesan</p>), mis. file ditolak.
+  function serverErrorMessage(response) {
+    const text = response.text || '';
+    if (response.contentType.indexOf('application/json') !== -1) {
+      try {
+        const data = JSON.parse(text);
+        return data && typeof data.message === 'string' ? data.message : '';
+      } catch (error) {
+        return '';
+      }
+    }
+    const paragraph = new DOMParser().parseFromString(text, 'text/html').querySelector('p');
+    return paragraph ? paragraph.textContent.trim().slice(0, 400) : '';
+  }
+
   async function sendStableUpload(form, event) {
     const button = getSubmitButton(form, event.submitter);
     rememberButton(button);
@@ -326,7 +341,9 @@
       });
 
       if (!response.ok) {
-        throw new Error('Server merespons dengan status ' + response.status + '.');
+        const responseError = new Error('Server merespons dengan status ' + response.status + '.');
+        responseError.serverMessage = serverErrorMessage(response);
+        throw responseError;
       }
 
       const contentType = response.contentType;
@@ -349,6 +366,8 @@
 
       if (error && error.name === 'AbortError') {
         alert('Upload melewati batas waktu. Periksa koneksi internet lalu coba lagi. Data formulir Anda tidak hilang.');
+      } else if (error && error.serverMessage) {
+        alert(error.serverMessage + '\n\nPeriksa kembali file atau isian tersebut, lalu kirim ulang. Data formulir Anda tidak hilang.');
       } else if (error && /^Dokumen /.test(error.message || '')) {
         alert(error.message + '\n\nPilih ulang file tersebut dari folder Download, lalu segera kirim kembali. Data formulir Anda tidak hilang.');
       } else {

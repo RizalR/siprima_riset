@@ -61,7 +61,7 @@ function daftarNotifikasi($koneksi, int $userId, int $limit = 10, int $beforeId 
         $computed = notifikasiTautanPenerima($role, $row['source_table'] ?? null, (int)($row['permohonan_id'] ?? 0));
         if ($computed !== null) {
             $row['target_url'] = $computed;
-        } elseif ($targetUrl === '' || !preg_match('#^(?:\.\./user(?:_kua|_rs|_ahlak)?/)?(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk|whistleblowing|(?:kua|rs|ahlak)_(?:status_permohonan|proses_pengajuan))\.php\?[a-z0-9_=&%.-]+$#i', $targetUrl)
+        } elseif ($targetUrl === '' || !preg_match('#^(?:\.\./user(?:_kua|_rs|_ahlak)?/)?(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk|whistleblowing|proses_konsultasi_data|(?:petugas_desa_)?konsultasi_data|(?:kua|rs|ahlak)_(?:status_permohonan|proses_pengajuan))\.php\?[a-z0-9_=&%.-]+$#i', $targetUrl)
             // Tautan relatif tanpa folder hanya benar dari folder user; `jenis` kosong tidak membuka detail.
             || ($scope !== '' && $scope !== 'user' && strncmp($targetUrl, '../', 3) !== 0)
             || preg_match('/[?&]jenis=(?:&|$)/', $targetUrl)) {
@@ -85,6 +85,7 @@ function notifikasiLayananMap(): array {
         'tb_akta_kelahiran_rs' => ['layanan' => 'Akta Kelahiran RS', 'jenis' => 'rs_kelahiran', 'subjek' => 'nama_bayi'],
         'tb_akta_kematian_rs' => ['layanan' => 'Akta Kematian RS', 'jenis' => 'rs_kematian', 'subjek' => 'nama_meninggal'],
         'tb_akta_kelahiran_ahlak' => ['layanan' => 'Akta Kelahiran AHLAK', 'jenis' => 'ahlak_kelahiran', 'subjek' => 'nama_bayi'],
+        'tb_cetak_ktp' => ['layanan' => 'Cetak KTP-el', 'jenis' => 'ktp', 'subjek' => 'nama_pemilik'],
     ];
 }
 
@@ -106,7 +107,10 @@ function notifikasiTautanPenerima(string $role, ?string $sourceTable, int $permo
     }
     $jenis = rawurlencode($map[$sourceTable]['jenis']);
     return match ($role) {
-        'operator' => '../user/proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . $table,
+        // Cetak KTP-el diproses di menu operator tersendiri.
+        'operator' => $sourceTable === 'tb_cetak_ktp'
+            ? '../user/proses_cetak_ktp.php?detail_id=' . $permohonanId
+            : '../user/proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . $table,
         'petugas_desa' => '../user/petugas_desa_status_permohonan.php?detail_id=' . $permohonanId . '&jenis=' . $jenis,
         'user' => '../user/status_permohonan.php?detail_id=' . $permohonanId . '&jenis=' . $jenis,
         default => null,
@@ -209,6 +213,11 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
     $targetUrl = notifikasiTargetDetailPemohon($koneksi, $userId, $permohonanId, $context['jenis'], $sourceTable);
     $statusLabel = ucfirst($status);
     $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Subjek: ' . $context['nama_subjek'] . '. Status menjadi ' . $statusLabel . '.';
+    // Cetak KTP-el menghasilkan kartu fisik: selesai berarti KTP-el siap diambil, bukan dikirim lewat email.
+    if ($sourceTable === 'tb_cetak_ktp' && $status === 'selesai') {
+        $statusLabel = 'Selesai – KTP-el siap diambil';
+        $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Pemilik: ' . $context['nama_subjek'] . '. KTP-el Anda sudah dicetak dan dapat diambil. Silakan pilih cara pengambilan: ambil di kantor atau COD.';
+    }
     if ($alasan !== '') $pesan .= ' Catatan: ' . $alasan;
     $tipe = $status === 'ditolak' ? 'danger' : ($status === 'selesai' ? 'success' : 'info');
 
@@ -258,7 +267,7 @@ function buatNotifikasiOperatorPermohonan(
     string $pesan,
     string $tipe = 'info'
 ): int {
-    $allowedTables = ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'];
+    $allowedTables = ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online', 'tb_cetak_ktp'];
     if ($permohonanId <= 0 || !in_array($sourceTable, $allowedTables, true)) return 0;
 
     $context = notifikasiPermohonanContext($koneksi, $sourceTable, $permohonanId);
@@ -284,7 +293,9 @@ function buatNotifikasiOperatorPermohonan(
     $result = $stmtOperator->get_result();
     $sent = 0;
     $richMessage = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Subjek: ' . $context['nama_subjek'] . '. ' . $pesan;
-    $targetUrl = 'proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . rawurlencode($sourceTable);
+    $targetUrl = $sourceTable === 'tb_cetak_ktp'
+        ? 'proses_cetak_ktp.php?detail_id=' . $permohonanId
+        : 'proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . rawurlencode($sourceTable);
     while ($operator = $result->fetch_assoc()) {
         if (buatNotifikasi($koneksi, (int)$operator['id'], $judul, $richMessage, $tipe, $targetUrl, $sourceTable, $permohonanId)) $sent++;
     }

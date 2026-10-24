@@ -6,6 +6,8 @@ require_once __DIR__ . '/../../app/config/document_features.php';
 require_once __DIR__ . '/anggota_kk_kartu.php';
 include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('umum', 'kk', 'kk_baru');
 include '../../app/config/koneksi.php';
 
 // Validasi session
@@ -70,12 +72,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (FORMULIR_F101_AUTO_ENABLED) {
         // Validator F-1.01 sekaligus menolak pemotongan max_input_vars, NIK tidak sah,
         // enum di luar daftar, dan jumlah anggota di atas batas.
-        $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggotaKeluarga));
+        $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggotaKeluarga, siprima_kk_perubahan_field_tambahan()));
         $anggotaKeluarga = (array)$anggotaKeluarga;
     } elseif (isset($_POST['anggota_nama']) && is_array($_POST['anggota_nama'])) {
         $anggota_nama = $_POST['anggota_nama'];
         $anggota_nik = $_POST['anggota_nik'] ?? [];
         $anggota_hubungan = $_POST['anggota_hubungan'] ?? [];
+        $anggota_nama_ayah = $_POST['anggota_nama_ayah'] ?? [];
+        $anggota_nama_ibu = $_POST['anggota_nama_ibu'] ?? [];
         
         for ($i = 0; $i < count($anggota_nama); $i++) {
             $nama = trim($anggota_nama[$i] ?? '');
@@ -86,7 +90,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $anggotaKeluarga[] = [
                     'nama' => $nama,
                     'nik' => $nik,
-                    'hubungan' => $hubungan
+                    'hubungan' => $hubungan,
+                    'nama_ayah' => trim($anggota_nama_ayah[$i] ?? ''),
+                    'nama_ibu' => trim($anggota_nama_ibu[$i] ?? '')
                 ];
             }
         }
@@ -665,7 +671,7 @@ function esc($string) {
 
               <?php if (FORMULIR_F101_AUTO_ENABLED): ?>
               <?php
-              $anggotaAwal = siprima_f101_anggota_dari_post($_POST);
+              $anggotaAwal = siprima_f101_anggota_dari_post($_POST, array_keys(siprima_kk_perubahan_field_tambahan()));
               if (!$anggotaAwal) $anggotaAwal = [[]];
               ?>
               <p class="helper" style="margin-top:6px;">
@@ -675,10 +681,10 @@ function esc($string) {
               </p>
               <div id="anggotaWadah" style="margin-top:10px;">
                 <?php foreach ($anggotaAwal as $i => $a): ?>
-                  <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1); ?>
+                  <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?>
                 <?php endforeach; ?>
               </div>
-              <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null); ?></template>
+              <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?></template>
               <button type="button" id="btnTambahAnggota" class="btn-add-anggota">
                 <i class="fas fa-plus"></i> Tambah Anggota Keluarga
               </button>
@@ -686,13 +692,15 @@ function esc($string) {
               <?php else: ?>
 
               <!-- Tabel Anggota Keluarga -->
-              <div style="margin-top: 10px; margin-bottom: 10px;">
+              <div style="margin-top: 10px; margin-bottom: 10px; overflow-x: auto;">
                 <table id="anggotaTable" class="anggota-table">
                   <thead>
                     <tr>
-                      <th width="40%">Nama Lengkap</th>
-                      <th width="30%">NIK</th>
-                      <th width="25%">Hubungan Keluarga</th>
+                      <th width="26%">Nama Lengkap</th>
+                      <th width="20%">NIK</th>
+                      <th width="17%">Hubungan Keluarga</th>
+                      <th width="16%">Nama Ayah</th>
+                      <th width="16%">Nama Ibu</th>
                       <th width="5%">Aksi</th>
                     </tr>
                   </thead>
@@ -707,6 +715,12 @@ function esc($string) {
                       </td>
                       <td>
                         <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Anak, Istri">
+                      </td>
+                      <td>
+                        <input type="text" name="anggota_nama_ayah[]" maxlength="100" placeholder="Nama ayah">
+                      </td>
+                      <td>
+                        <input type="text" name="anggota_nama_ibu[]" maxlength="100" placeholder="Nama ibu">
                       </td>
                       <td>
                         <!-- Baris pertama tidak bisa dihapus -->
@@ -1026,6 +1040,12 @@ function esc($string) {
       </td>
       <td>
         <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Anak, Istri">
+      </td>
+      <td>
+        <input type="text" name="anggota_nama_ayah[]" maxlength="100" placeholder="Nama ayah">
+      </td>
+      <td>
+        <input type="text" name="anggota_nama_ibu[]" maxlength="100" placeholder="Nama ibu">
       </td>
       <td>
         <button type="button" class="btn-remove-anggota" onclick="removeAnggota(this)">×</button>

@@ -566,6 +566,27 @@
       font-size: 14px;
     }
 
+    /* Isian Buku Pokok Pemakaman (laporan kematian) */
+    .pemakaman-box {
+      border: 1px solid var(--form-soft, #ffe4e6);
+      border-radius: 8px;
+      padding: 0 14px 14px;
+      margin-bottom: 20px;
+    }
+
+    .pemakaman-box[hidden] {
+      display: none;
+    }
+
+    .pemakaman-box__judul {
+      margin: 0 -14px 10px;
+      padding: 10px 14px;
+      border-radius: 8px 8px 0 0;
+      background: var(--form-soft, #ffe4e6);
+      color: var(--form-accent, #c40000);
+      font-size: 16px;
+    }
+
     /* Responsive */
     @media (max-width: 768px) {
       .menu-toggle {

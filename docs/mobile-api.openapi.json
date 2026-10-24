@@ -6838,7 +6838,7 @@
                         ]
                     }
                 ],
-                "description": "Katalog GET /services/{service_code} mengembalikan syarat final per persona. ADD tidak membuat peristiwa baru; ADD memproses laporan warga dalam wilayah tugas. id_kecamatan/id_desa berarti wilayah asal untuk pindah dan wilayah tujuan untuk pindah_online."
+                "description": "Katalog GET /services/{service_code} mengembalikan syarat final per persona. ADD tidak membuat peristiwa baru; ADD memproses laporan warga dalam wilayah tugas. id_kecamatan/id_desa berarti wilayah asal untuk pindah dan wilayah tujuan untuk pindah_online. Layanan atau kategori yang dinonaktifkan admin (Aktivasi Layanan) bernilai can_create=false di katalog, baik di tingkat layanan maupun tiap entri categories, dan pengajuan barunya ditolak 403 SERVICE_DISABLED; edit dan ajukan ulang permohonan lama tidak terpengaruh."
             },
             "CreatedApplication": {
                 "type": "object",

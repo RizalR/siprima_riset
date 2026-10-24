@@ -63,6 +63,8 @@ Endpoint `whistleblowing-publications.php` yang sudah ada tidak diubah dan tetap
 
 Temuan kode website: halaman ADD laporan peristiwa merupakan halaman penanganan laporan warga, bukan formulir pembuatan laporan baru. Karena itu katalog ADD mengembalikan `can_create=false` untuk peristiwa; endpoint `/status` menyediakan tindakan tersebut. ADD tidak mendapat akses semua permohonan warga untuk lima layanan lainnya.
 
+Admin -> Aktivasi Layanan dapat menonaktifkan pengajuan baru per pintu (masyarakat/ADD) sampai kategori. Layanan atau kategori nonaktif bernilai `can_create=false` di katalog (tingkat layanan dan tiap entri `categories`), dan `POST /applications` untuknya ditolak `403 SERVICE_DISABLED`. Unggahan, edit, dan ajukan ulang permohonan lama tetap berjalan.
+
 API menggunakan ID wilayah sebagai dasar otorisasi. Rekaman legacy yang hanya mempunyai nama wilayah tanpa ID konsisten perlu diperiksa/dibenahi oleh pengelola sebelum pilot; API tidak menyamakan nama bebas dengan bukti penugasan.
 
 ### Kategori layanan (diselaraskan dengan website, 9 Oktober 2026)

@@ -6,7 +6,11 @@ require_once __DIR__ . '/../../app/config/document_features.php';
 require_once __DIR__ . '/anggota_kk_kartu.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('add', 'kk', 'kk_baru');
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -58,6 +62,24 @@ $selected_desa = $user_desa_id; // SELALU sesuai user
 $pre_nama_kecamatan = $nama_kecamatan_user;
 $pre_nama_desa = $nama_desa_user;
 
+// SIP PKK: tindak lanjut laporan rentan adminduk menjadi KK Baru (tombol "Terima & Buat Permohonan").
+$lapor_id = (int)($_POST['lapor_id'] ?? $_GET['lapor_id'] ?? 0);
+$laporan = $lapor_id ? siprima_laporan_tindak_lanjut($koneksi, $lapor_id, 'tb_kartukeluarga', (int)$user_desa_id, (string)$nama_desa_user) : null;
+if ($lapor_id && !$laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $_SESSION['error_message'] = 'Laporan tidak ditemukan atau sudah ditindaklanjuti.';
+    header('Location: petugas_desa_lapor_peristiwa.php');
+    exit;
+}
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    // Isian awal dari laporan; form mengisi nilai dari $_POST (pola isi ulang yang sudah ada).
+    $_POST += [
+        'dusun' => $laporan['dusun'] ?? '',
+        'keterangan' => trim('Tindak lanjut laporan rentan adminduk #' . (int)$laporan['id_lapor'] . '. ' . ($laporan['keterangan'] ?? '')),
+        'anggota_nama' => [$laporan['nama_subjek']], 'anggota_nik' => [$laporan['nik_subjek']],
+        'anggota_nama_ayah' => [$laporan['nama_ayah']], 'anggota_nama_ibu' => [$laporan['nama_ibu']],
+    ];
+}
+
 // Jika form disubmit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // IDs kecamatan/desa - PASTIKAN sesuai dengan user
@@ -69,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         (isset($_POST['id_desa']) && (int)$_POST['id_desa'] != $user_desa_id)) {
         $errors[] = 'Anda tidak memiliki akses untuk mengubah kecamatan/desa.';
     }
+    if ($lapor_id && !$laporan) $errors[] = 'Laporan yang ditindaklanjuti tidak ditemukan atau sudah ditindaklanjuti.';
 
     // data keluarga
     $dusun = trim($_POST['dusun'] ?? '');
@@ -95,12 +118,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (FORMULIR_F101_ADD_AUTO_ENABLED) {
         // Validator F-1.01 sekaligus menolak pemotongan max_input_vars, NIK tidak sah,
         // enum di luar daftar, dan jumlah anggota di atas batas.
-        $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggotaKeluarga));
+        $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggotaKeluarga, siprima_kk_perubahan_field_tambahan()));
         $anggotaKeluarga = (array)$anggotaKeluarga;
     } elseif (isset($_POST['anggota_nama']) && is_array($_POST['anggota_nama'])) {
         $anggota_nama = $_POST['anggota_nama'];
         $anggota_nik = $_POST['anggota_nik'] ?? [];
         $anggota_hubungan = $_POST['anggota_hubungan'] ?? [];
+        $anggota_nama_ayah = $_POST['anggota_nama_ayah'] ?? [];
+        $anggota_nama_ibu = $_POST['anggota_nama_ibu'] ?? [];
         
         for ($i = 0; $i < count($anggota_nama); $i++) {
             $nama = trim($anggota_nama[$i] ?? '');
@@ -111,7 +136,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $anggotaKeluarga[] = [
                     'nama' => $nama,
                     'nik' => $nik,
-                    'hubungan' => $hubungan
+                    'hubungan' => $hubungan,
+                    'nama_ayah' => trim($anggota_nama_ayah[$i] ?? ''),
+                    'nama_ibu' => trim($anggota_nama_ibu[$i] ?? '')
                 ];
             }
         }
@@ -429,12 +456,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $formulir_dibuat_at // s (string|null) - saat petugas menyetujui & menandatangani
             );
             
-            if ($stmt->execute()) {
+            // Permohonan dan tautan laporan disimpan dalam satu transaksi.
+            if ($laporan) $koneksi->begin_transaction();
+            $tersimpan = $stmt->execute()
+                && (!$laporan || siprima_laporan_tautkan($koneksi, $laporan, 'tb_kartukeluarga', (int)$stmt->insert_id));
+            if ($tersimpan) {
+                if ($laporan) {
+                    $koneksi->commit();
+                    siprima_laporan_notif_diproses($koneksi, $laporan, 'KK Baru');
+                }
                 $_SESSION['success_message'] = 'Permohonan Kartu Keluarga berhasil diajukan.';
                 header('Location: petugas_desa_status_permohonan.php');
                 exit;
             } else {
-                $errors[] = 'Database error: ' . $stmt->error;
+                if ($laporan) $koneksi->rollback();
+                $errors[] = $stmt->error !== '' ? 'Database error: ' . $stmt->error
+                    : 'Laporan sudah ditindaklanjuti petugas lain. Permohonan tidak disimpan.';
                 
                 // Jika gagal insert, hapus folder yang sudah dibuat (opsional)
                 if (is_dir($user_folder_path)) {
@@ -558,8 +595,15 @@ function esc($string) {
             <p><strong>Kecamatan:</strong> <?= esc($nama_kecamatan_user) ?> | <strong>Desa:</strong> <?= esc($nama_desa_user) ?></p>
           </div>
 
+          <?php if ($laporan): ?>
+          <div class="info-box">
+            <p><strong>Tindak lanjut laporan #<?= (int)$laporan['id_lapor'] ?></strong> dari <?= esc($laporan['nama_pelapor']) ?>.
+              Data laporan sudah terisi; lengkapi data keluarga dan berkas KK Baru, lalu kirim.</p>
+          </div>
+          <?php endif; ?>
           <form method="POST" enctype="multipart/form-data" class="space-y-4" id="kkForm">
             <?= csrf_input(); ?>
+            <?php if ($laporan): ?><input type="hidden" name="lapor_id" value="<?= (int)$laporan['id_lapor'] ?>"><?php endif; ?>
 
             <!-- Data Pemohon (otomatis terisi) -->
             <div class="form-grid-2">
@@ -652,7 +696,7 @@ function esc($string) {
 
               <?php if (FORMULIR_F101_ADD_AUTO_ENABLED): ?>
               <?php
-              $anggotaAwal = siprima_f101_anggota_dari_post($_POST);
+              $anggotaAwal = siprima_f101_anggota_dari_post($_POST, array_keys(siprima_kk_perubahan_field_tambahan()));
               if (!$anggotaAwal) $anggotaAwal = [[]];
               ?>
               <p class="helper" style="margin-top:6px;">
@@ -662,10 +706,10 @@ function esc($string) {
               </p>
               <div id="anggotaWadah" style="margin-top:10px;">
                 <?php foreach ($anggotaAwal as $i => $a): ?>
-                  <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1); ?>
+                  <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?>
                 <?php endforeach; ?>
               </div>
-              <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null); ?></template>
+              <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?></template>
               <button type="button" id="btnTambahAnggota" class="btn-add-anggota">
                 <i class="fas fa-plus"></i> Tambah Anggota Keluarga
               </button>
@@ -673,13 +717,15 @@ function esc($string) {
               <?php else: ?>
               
               <!-- Tabel Anggota Keluarga -->
-              <div style="margin-top: 10px; margin-bottom: 10px;">
+              <div style="margin-top: 10px; margin-bottom: 10px; overflow-x: auto;">
                 <table id="anggotaTable" class="anggota-table">
                   <thead>
                     <tr>
-                      <th width="40%">Nama Lengkap</th>
-                      <th width="30%">NIK</th>
-                      <th width="25%">Hubungan Keluarga</th>
+                      <th width="26%">Nama Lengkap</th>
+                      <th width="20%">NIK</th>
+                      <th width="17%">Hubungan Keluarga</th>
+                      <th width="16%">Nama Ayah</th>
+                      <th width="16%">Nama Ibu</th>
                       <th width="5%">Aksi</th>
                     </tr>
                   </thead>
@@ -687,13 +733,19 @@ function esc($string) {
                     <!-- Baris pertama wajib ada -->
                     <tr>
                       <td>
-                        <input type="text" name="anggota_nama[]" placeholder="Nama lengkap" required>
+                        <input type="text" name="anggota_nama[]" value="<?= esc($_POST['anggota_nama'][0] ?? '') ?>" placeholder="Nama lengkap" required>
                       </td>
                       <td>
-                        <input type="text" name="anggota_nik[]" placeholder="NIK">
+                        <input type="text" name="anggota_nik[]" value="<?= esc($_POST['anggota_nik'][0] ?? '') ?>" placeholder="NIK">
                       </td>
                       <td>
                         <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Anak, Istri">
+                      </td>
+                      <td>
+                        <input type="text" name="anggota_nama_ayah[]" value="<?= esc($_POST['anggota_nama_ayah'][0] ?? '') ?>" maxlength="100" placeholder="Nama ayah">
+                      </td>
+                      <td>
+                        <input type="text" name="anggota_nama_ibu[]" value="<?= esc($_POST['anggota_nama_ibu'][0] ?? '') ?>" maxlength="100" placeholder="Nama ibu">
                       </td>
                       <td>
                         <!-- Baris pertama tidak bisa dihapus -->
@@ -920,6 +972,12 @@ function esc($string) {
       </td>
       <td>
         <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Anak, Istri">
+      </td>
+      <td>
+        <input type="text" name="anggota_nama_ayah[]" maxlength="100" placeholder="Nama ayah">
+      </td>
+      <td>
+        <input type="text" name="anggota_nama_ibu[]" maxlength="100" placeholder="Nama ibu">
       </td>
       <td>
         <button type="button" class="btn-remove-anggota" onclick="removeAnggota(this)">×</button>

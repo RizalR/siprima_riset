@@ -41,6 +41,8 @@ $jenis_permohonan = siprima_akta_kelahiran_jenis_normalize(
 if (!in_array($jenis_permohonan, siprima_akta_kelahiran_jenis_form_kelahiran(), true)) {
     $jenis_permohonan = AKTA_KELAHIRAN_JENIS_DEFAULT;
 }
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('umum', 'akta_kelahiran', $jenis_permohonan);
 $butuh_nik_subjek = $jenis_permohonan !== AKTA_KELAHIRAN_JENIS_DEFAULT;
 $is_pembaruan = $jenis_permohonan === 'pembaruan';
 $label_nama_subjek = $butuh_nik_subjek ? 'Nama yang Bersangkutan' : 'Nama Bayi';

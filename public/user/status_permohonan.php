@@ -7,6 +7,8 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
+require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/antrian_permohonan.php';
 
 $has_resubmitted_kelahiran = false;
 $has_resubmitted_kematian = false;
@@ -34,6 +36,8 @@ $kk_created_expr = $has_resubmitted_kk ? 'COALESCE(resubmitted_at, created_at)' 
 $pindah_created_expr = $has_resubmitted_pindah ? 'COALESCE(resubmitted_at, created_at)' : 'created_at';
 $pindah_online_created_expr = $has_resubmitted_pindah_online ? 'COALESCE(resubmitted_at, created_at)' : 'created_at';
 $laporan_created_expr = $has_resubmitted_laporan ? 'COALESCE(resubmitted_at, created_at)' : 'created_at';
+// tb_cetak_ktp selalu punya resubmitted_at (dibuat oleh migrasi 20261016_cetak_ktp_el.sql).
+$ktp_created_expr = 'COALESCE(resubmitted_at, created_at)';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -69,9 +73,11 @@ $countQuery = "SELECT COUNT(*) as total FROM (
     SELECT id, 'pindah_online' as jenis, nama_kepalakeluarga as nama, nama_kecamatan, nama_desa, status, {$pindah_online_created_expr} as created_at FROM tb_pindah_online WHERE id_user = ?
     UNION ALL
     SELECT id_lapor as id, 'laporan' as jenis, nama_subjek as nama, nama_kecamatan, nama_desa, status, {$laporan_created_expr} as created_at FROM tb_laporan_peristiwa WHERE id_user = ?
+    UNION ALL
+    SELECT id, 'ktp' as jenis, nama_pemilik as nama, nama_kecamatan, nama_desa, status, {$ktp_created_expr} as created_at FROM tb_cetak_ktp WHERE id_user = ?
 ) as combined";
 
-$params = [$user_id, $user_id, $user_id, $user_id, $user_id, $user_id];
+$params = [$user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id];
 
 // Tambahkan filter jika ada
 if ($filter_status) {
@@ -87,9 +93,12 @@ if ($filter_status) {
         SELECT id, 'pindah_online' as jenis, nama_kepalakeluarga as nama, nama_kecamatan, nama_desa, {$pindah_online_created_expr} as created_at, status FROM tb_pindah_online WHERE id_user = ? AND status = ?
         UNION ALL
         SELECT id_lapor as id, 'laporan' as jenis, nama_subjek as nama, nama_kecamatan, nama_desa, {$laporan_created_expr} as created_at, status FROM tb_laporan_peristiwa WHERE id_user = ? AND status = ?
+        UNION ALL
+        SELECT id, 'ktp' as jenis, nama_pemilik as nama, nama_kecamatan, nama_desa, {$ktp_created_expr} as created_at, status FROM tb_cetak_ktp WHERE id_user = ? AND status = ?
     ) as combined";
     
     $params = [
+        $user_id, $filter_status,
         $user_id, $filter_status,
         $user_id, $filter_status,
         $user_id, $filter_status,
@@ -249,12 +258,32 @@ $query = "
             id_user
         FROM tb_laporan_peristiwa 
         WHERE id_user = ?
+
+        UNION ALL
+
+        SELECT
+            id,
+            'ktp' as jenis,
+            nama_pemilik as nama,
+            nama_kecamatan,
+            nama_desa,
+            status,
+            alasan,
+            keterangan,
+            DATE_FORMAT({$ktp_created_expr}, '%d-%m-%Y %H:%i') as tanggal_diajukan,
+            DATE_FORMAT(updated_at, '%d-%m-%Y %H:%i') as tanggal_update,
+            nama_folder,
+            {$ktp_created_expr} as created_at,
+            dokumen,
+            id_user
+        FROM tb_cetak_ktp
+        WHERE id_user = ?
     ) as combined
     WHERE 1=1
 ";
 
-$queryParams = [$user_id, $user_id, $user_id, $user_id, $user_id, $user_id];
-$types = 'iiiiii';
+$queryParams = [$user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id];
+$types = 'iiiiiii';
 
 if ($filter_status) {
     $query .= " AND status = ?";
@@ -332,8 +361,15 @@ foreach ($permohonan as &$permohonan_row) {
 }
 unset($permohonan_row);
 
+// Nomor antrian per operator kecamatan (antrian dokumen dan KTP-el terpisah), hanya status diajukan.
+$antrian_map = antrianPermohonanMap($koneksi, $permohonan);
+
 // Function to get status badge color
-function getStatusBadge($status) {
+function getStatusBadge($status, $jenis = '') {
+    // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil.
+    if ($jenis === 'ktp' && $status === 'selesai') {
+        return '<span data-status-value="selesai" class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . esc(CETAK_KTP_LABEL_SELESAI) . '</span>';
+    }
     switch ($status) {
         case 'diajukan':
             return '<span data-status-value="diajukan" class="bg-yellow-100 text-yellow-800 text-xs font-medium px-2.5 py-0.5 rounded border border-yellow-300">Diajukan</span>';
@@ -363,6 +399,8 @@ function getJenisBadge($jenis) {
             return '<span class="bg-teal-100 text-teal-800 text-xs font-medium px-2.5 py-0.5 rounded border border-teal-300">Pindah Masuk</span>';
         case 'laporan':
             return '<span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded border border-indigo-300">Laporan Peristiwa</span>';
+        case 'ktp':
+            return '<span class="bg-pink-100 text-pink-800 text-xs font-medium px-2.5 py-0.5 rounded border border-pink-300">Cetak KTP-el</span>';
         default:
             return '<span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded border border-gray-300">' . $jenis . '</span>';
     }
@@ -497,6 +535,8 @@ $statsQuery = $koneksi->prepare("
         SELECT 'pindah_online' as jenis, status FROM tb_pindah_online WHERE id_user = ?
         UNION ALL
         SELECT 'laporan' as jenis, status FROM tb_laporan_peristiwa WHERE id_user = ?
+        UNION ALL
+        SELECT 'ktp' as jenis, status FROM tb_cetak_ktp WHERE id_user = ?
     ) as combined
     GROUP BY jenis
 ");
@@ -505,7 +545,7 @@ if (!$statsQuery) {
     die('Prepare failed: ' . $koneksi->error);
 }
 
-$statsQuery->bind_param('iiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
+$statsQuery->bind_param('iiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
 $statsQuery->execute();
 $statsResult = $statsQuery->get_result();
 
@@ -515,7 +555,8 @@ $stats = [
     'kk' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'pindah' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'pindah_online' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
-    'laporan' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
+    'laporan' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
+    'ktp' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
 ];
 
 while ($row = $statsResult->fetch_assoc()) {
@@ -542,7 +583,7 @@ foreach ($stats as $typeStats) {
   <link rel="icon" type="image/png" href="../assets/prima.png">
   <!-- Tailwind static CSS (no runtime CDN warning) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
-  <link rel="stylesheet" href="css/status_permohonan.css?v=20260822-2">
+  <link rel="stylesheet" href="css/status_permohonan.css?v=20261020-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
@@ -696,6 +737,21 @@ foreach ($stats as $typeStats) {
               <div class="number"><?= $stats['pindah_online']['total'] ?></div>
             </div>
           </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #fce7f3; color: #be185d;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
+                <circle cx="8" cy="12" r="2"></circle>
+                <line x1="13" y1="10" x2="18" y2="10"></line>
+                <line x1="13" y1="14" x2="18" y2="14"></line>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <h3>Cetak KTP-el</h3>
+              <div class="number"><?= $stats['ktp']['total'] ?></div>
+            </div>
+          </div>
           
           <div class="stat-card">
             <div class="stat-icon" style="background: #f3e8ff; color: #8e44ad;">
@@ -747,7 +803,8 @@ foreach ($stats as $typeStats) {
                 <a href="<?= esc(statusPermohonanUrl(['filter' => $filter_status, 'search' => $search])) ?>">
                   Jenis: <?= esc([
                     'kelahiran' => 'Akta Kelahiran', 'kematian' => 'Akta Kematian', 'kk' => 'Kartu Keluarga',
-                    'pindah' => 'Pindah Alamat', 'pindah_online' => 'Pindah Masuk', 'laporan' => 'Laporan Peristiwa'
+                    'pindah' => 'Pindah Alamat', 'pindah_online' => 'Pindah Masuk', 'laporan' => 'Laporan Peristiwa',
+                    'ktp' => 'Cetak KTP-el'
                   ][$filter_jenis] ?? $filter_jenis) ?> <span aria-hidden="true">×</span>
                 </a>
               <?php endif; ?>
@@ -785,6 +842,7 @@ foreach ($stats as $typeStats) {
                 <option value="pindah" <?= $filter_jenis == 'pindah' ? 'selected' : '' ?>>Pindah Alamat</option>
                 <option value="pindah_online" <?= $filter_jenis == 'pindah_online' ? 'selected' : '' ?>>Pindah Masuk</option>
                 <option value="laporan" <?= $filter_jenis == 'laporan' ? 'selected' : '' ?>>Laporan Peristiwa</option>
+                <option value="ktp" <?= $filter_jenis == 'ktp' ? 'selected' : '' ?>>Cetak KTP-el</option>
               </select>
             </div>
             
@@ -837,8 +895,11 @@ foreach ($stats as $typeStats) {
                 ?>
                 <article class="mobile-permohonan-card" data-permohonan-status="<?= esc(strtolower((string)$row['status'])) ?>">
                   <div class="mobile-permohonan-card__badges">
-                    <?= getJenisBadge($row['jenis']) ?>
-                    <?= getStatusBadge($row['status']) ?>
+                    <div class="antrian-badge-group">
+                      <?= getJenisBadge($row['jenis']) ?>
+                      <?= antrianPermohonanBadge($antrian_map, $row) ?>
+                    </div>
+                    <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
                   </div>
 
                   <h3><?= esc($row['nama']) ?></h3>
@@ -853,7 +914,8 @@ foreach ($stats as $typeStats) {
                   </div>
 
                   <?php if (!empty($row['alasan'])): ?>
-                    <div class="mobile-rejection-reason"><strong>Alasan / catatan:</strong> <?= nl2br(esc($row['alasan'])) ?></div>
+                    <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
+                    <div class="mobile-rejection-reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan KTP-el:' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
                   <?php endif; ?>
 
                   <?php if ($delivery_html !== ''): ?>
@@ -864,6 +926,9 @@ foreach ($stats as $typeStats) {
 
                   <div class="mobile-permohonan-card__actions">
                     <button type="button" class="mobile-action mobile-action--detail" onclick="showDetail(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Lihat Detail</button>
+                    <?php if ($row['jenis'] === 'ktp' && $row['status'] === 'selesai'): ?>
+                      <a class="mobile-action" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>">Cara Pengambilan KTP-el</a>
+                    <?php endif; ?>
                     <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
                       <button type="button" class="mobile-action mobile-action--edit" onclick="editPermohonan(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Edit &amp; Ajukan Kembali</button>
                     <?php endif; ?>
@@ -912,8 +977,9 @@ foreach ($stats as $typeStats) {
                       <div class="desktop-permohonan-card__identity">
                         <span class="desktop-permohonan-card__number">No. <?= $counter++ ?></span>
                         <?= getJenisBadge($row['jenis']) ?>
+                        <?= antrianPermohonanBadge($antrian_map, $row) ?>
                       </div>
-                      <?= getStatusBadge($row['status']) ?>
+                      <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
                     </header>
 
                     <div class="desktop-permohonan-card__body">
@@ -933,7 +999,8 @@ foreach ($stats as $typeStats) {
                         </div>
 
                         <?php if (!empty($row['alasan'])): ?>
-                          <div class="desktop-permohonan-card__reason"><strong>Alasan / catatan:</strong> <?= nl2br(esc($row['alasan'])) ?></div>
+                          <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
+                          <div class="desktop-permohonan-card__reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan KTP-el:' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
                         <?php endif; ?>
                       </div>
 
@@ -945,6 +1012,9 @@ foreach ($stats as $typeStats) {
 
                         <div class="desktop-permohonan-card__actions">
                           <button type="button" class="btn-view" onclick="showDetail(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Lihat Detail</button>
+                          <?php if ($row['jenis'] === 'ktp' && $row['status'] === 'selesai'): ?>
+                            <a class="btn-view" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>">Cara Pengambilan KTP-el</a>
+                          <?php endif; ?>
                           <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
                             <button type="button" class="btn-edit" onclick="editPermohonan(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Edit &amp; Ajukan Kembali</button>
                           <?php endif; ?>
@@ -1171,6 +1241,9 @@ foreach ($stats as $typeStats) {
       case 'laporan':
         editUrl = `edit_lapor_peristiwa.php?id=${id}`;
         break;
+      case 'ktp':
+        editUrl = `edit_cetak_ktp.php?id=${id}`;
+        break;
       default:
         alert('Jenis permohonan tidak dikenali');
         return;
@@ -1293,7 +1366,7 @@ foreach ($stats as $typeStats) {
             break;
           case 'selesai':
             statusClass = 'bg-green-100 text-green-800 border-green-300';
-            statusText = 'Selesai';
+            statusText = jenis === 'ktp' ? (data.status_label || 'Selesai') : 'Selesai';
             break;
           case 'ditolak':
             statusClass = 'bg-red-100 text-red-800 border-red-300';
@@ -1661,6 +1734,25 @@ foreach ($stats as $typeStats) {
               <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(data.anggotaKeluarga || '-')}</div>
             </div>
           `;
+        } else if (jenis === 'ktp') {
+          content += `
+            <div class="section-header">Data Pemilik KTP-el</div>
+            <div class="detail-grid">
+              <div class="detail-group">
+                <label class="detail-label">Jenis Permohonan</label>
+                <div class="detail-value">${escapeHtml(data.jenis_permohonan_label || '-')}</div>
+              </div>
+
+              <div class="detail-group">
+                <label class="detail-label">Pemilik KTP-el</label>
+                <div class="detail-value" style="white-space: pre-wrap;">${escapeHtml(data.daftar_pemilik_teks || data.nama_pemilik || '-')}</div>
+              </div>
+            </div>
+            ${data.status === 'selesai' ? `<div class="text-green-800 text-sm mt-2" style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 12px;">
+              <strong>KTP-el Anda sudah dicetak dan dapat diambil.</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
+              <a href="cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)</a>
+            </div>` : ''}
+          `;
         } else if (jenis === 'laporan') {
           content += `
             <div class="section-header">Data Laporan Peristiwa</div>
@@ -1709,7 +1801,7 @@ foreach ($stats as $typeStats) {
                 if (docUrl) {
                   return `
                     <div class="dokumen-item">
-                      <div class="dokumen-type">${getDocTypeText(doc.type)}</div>
+                      <div class="dokumen-type">${getDocTypeText(doc.type)}${(doc.owner !== undefined && doc.owner !== null) ? ' – Pemilik ' + (Number(doc.owner) + 1) : ''}</div>
                       <div class="dokumen-name">${escapeHtml(fileName)}</div>
                       <a href="${escapeHtml(docUrl)}" target="_blank" class="btn-view mt-2" style="display: inline-block; padding: 5px 10px;">
                         Lihat Dokumen
@@ -1722,7 +1814,7 @@ foreach ($stats as $typeStats) {
                 } else {
                   return `
                     <div class="dokumen-item">
-                      <div class="dokumen-type">${getDocTypeText(doc.type)}</div>
+                      <div class="dokumen-type">${getDocTypeText(doc.type)}${(doc.owner !== undefined && doc.owner !== null) ? ' – Pemilik ' + (Number(doc.owner) + 1) : ''}</div>
                       <div class="dokumen-name">${escapeHtml(fileName)}</div>
                       <span class="text-yellow-600 text-xs">URL tidak tersedia</span>
                     </div>
@@ -2002,7 +2094,8 @@ foreach ($stats as $typeStats) {
       'kk': 'Kartu Keluarga',
       'pindah': 'Pindah Alamat',
       'pindah_online': 'Pindah Masuk',
-      'laporan': 'Laporan Peristiwa'
+      'laporan': 'Laporan Peristiwa',
+      'ktp': 'Cetak KTP-el'
     };
     return jenisMap[jenis] || jenis;
   }
@@ -2015,7 +2108,8 @@ foreach ($stats as $typeStats) {
       'kk': '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">Kartu Keluarga</span>',
       'pindah': '<span class="bg-orange-100 text-orange-800 text-xs font-medium px-2.5 py-0.5 rounded border border-orange-300">Pindah Alamat</span>',
       'pindah_online': '<span class="bg-teal-100 text-teal-800 text-xs font-medium px-2.5 py-0.5 rounded border border-teal-300">Pindah Masuk</span>',
-      'laporan': '<span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded border border-indigo-300">Laporan Peristiwa</span>'
+      'laporan': '<span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded border border-indigo-300">Laporan Peristiwa</span>',
+      'ktp': '<span class="bg-pink-100 text-pink-800 text-xs font-medium px-2.5 py-0.5 rounded border border-pink-300">Cetak KTP-el</span>'
     };
     return badgeMap[jenis] || '<span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded border border-gray-300">' + jenis + '</span>';
   }
@@ -2052,6 +2146,11 @@ foreach ($stats as $typeStats) {
       'suket_kehilangan_kk': 'Surat Keterangan Hilang KK',
       'kk_ktp_hilang': 'KK / KTP / Surat Keterangan Hilang KTP',
       'formulir_f106': 'Formulir F-1.06 SPTJM Perubahan Data',
+      'ktp_suket_hilang': 'KTP-el / Surat Keterangan Hilang KTP-el',
+      'surat_kuasa_f107': 'F-1.07 Surat Kuasa',
+      'foto_kk': 'Foto Kartu Keluarga',
+      'selfie_pemohon_kk': 'Selfie Pemohon Memegang KK / Suket Hilang',
+      'foto_selfie': 'Foto Selfie',
       'surat_nikah': 'Surat Nikah',
       'lainnya': 'Dokumen Lainnya'
     };

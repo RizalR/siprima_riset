@@ -79,6 +79,7 @@ $stats_akta_lahir = getStatusStats($koneksi, 'tb_akta_kelahiran', $user_id, $use
 $stats_akta_mati = getStatusStats($koneksi, 'tb_akta_kematian', $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user);
 $stats_pindah_alamat = getStatusStats($koneksi, 'tb_pindah_alamat', $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user);
 $stats_pindah_online = getStatusStats($koneksi, 'tb_pindah_online', $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user);
+$stats_ktp = getStatusStats($koneksi, 'tb_cetak_ktp', $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user);
 
 // === HITUNG TOTAL SEMUA PERMOHONAN ===
 $total_semua_permohonan = 
@@ -86,35 +87,40 @@ $total_semua_permohonan =
     $stats_akta_lahir['total'] + 
     $stats_akta_mati['total'] + 
     $stats_pindah_alamat['total'] + 
-    $stats_pindah_online['total'];
+    $stats_pindah_online['total'] +
+    $stats_ktp['total'];
 
 $total_diajukan = 
     $stats_kk['diajukan'] + 
     $stats_akta_lahir['diajukan'] + 
     $stats_akta_mati['diajukan'] + 
     $stats_pindah_alamat['diajukan'] + 
-    $stats_pindah_online['diajukan'];
+    $stats_pindah_online['diajukan'] +
+    $stats_ktp['diajukan'];
 
 $total_diproses = 
     $stats_kk['diproses'] + 
     $stats_akta_lahir['diproses'] + 
     $stats_akta_mati['diproses'] + 
     $stats_pindah_alamat['diproses'] + 
-    $stats_pindah_online['diproses'];
+    $stats_pindah_online['diproses'] +
+    $stats_ktp['diproses'];
 
 $total_selesai = 
     $stats_kk['selesai'] + 
     $stats_akta_lahir['selesai'] + 
     $stats_akta_mati['selesai'] + 
     $stats_pindah_alamat['selesai'] + 
-    $stats_pindah_online['selesai'];
+    $stats_pindah_online['selesai'] +
+    $stats_ktp['selesai'];
 
 $total_ditolak = 
     $stats_kk['ditolak'] + 
     $stats_akta_lahir['ditolak'] + 
     $stats_akta_mati['ditolak'] + 
     $stats_pindah_alamat['ditolak'] + 
-    $stats_pindah_online['ditolak'];
+    $stats_pindah_online['ditolak'] +
+    $stats_ktp['ditolak'];
 
 // === PAGINATION UNTUK DATA LAPORAN PERISTIWA DIAJUKAN ===
 $per_page = 10;

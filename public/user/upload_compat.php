@@ -103,6 +103,69 @@ if (!function_exists('siprima_remove_upload_tree')) {
     }
 }
 
+if (!function_exists('siprima_simpan_unggahan_dokumen')) {
+    /**
+     * Menyimpan unggahan gambar $_FILES['dokumen'] ke folder permohonan dan mengembalikan daftar
+     * dokumen untuk kolom JSON `dokumen`. Tipe dokumen berasal dari klien, jadi dibatasi pada $izin;
+     * tipe lain dicatat sebagai 'lainnya'. Pesan gagal ditambahkan ke $errors.
+     * $owners (opsional, paralel dengan $docTypes): indeks pemilik berkas, disimpan sebagai kunci 'owner'.
+     */
+    function siprima_simpan_unggahan_dokumen(array $izin, array $docTypes, $folderAbs, $folderRel, array &$errors, array $owners = array())
+    {
+        $files = $_FILES['dokumen'] ?? null;
+        if (!is_array($files) || !is_array($files['name'] ?? null)) return array();
+
+        if (!is_dir($folderAbs) && !mkdir($folderAbs, 0755, true)) {
+            $errors[] = 'Gagal membuat folder penyimpanan dokumen.';
+            return array();
+        }
+        if (!file_exists($folderAbs . '.htaccess')) {
+            file_put_contents($folderAbs . '.htaccess',
+                "Order Deny,Allow\nDeny from all\n<Files ~ \"\.(jpg|jpeg|png|gif)$\">\nAllow from all\n</Files>");
+        }
+
+        $hasil = array();
+        foreach ($files['name'] as $i => $nama) {
+            $kode = (int)($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($kode === UPLOAD_ERR_NO_FILE) continue;
+            $fileName = basename((string)$nama);
+            if ($kode !== UPLOAD_ERR_OK) {
+                $errors[] = "File {$fileName}: " . siprima_upload_error_message($kode);
+                continue;
+            }
+
+            $docType = (string)($docTypes[$i] ?? 'lainnya');
+            if (!in_array($docType, $izin, true)) $docType = 'lainnya';
+            $fileSize = (int)$files['size'][$i];
+            $fileType = '';
+            $ext = '';
+            $pesan = siprima_validate_uploaded_image($files['tmp_name'][$i], $fileName, $fileSize, 1024 * 1024, $fileType, $ext);
+            if ($pesan !== '') {
+                $errors[] = $pesan;
+                continue;
+            }
+
+            $newName = $docType . '_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+            if (!move_uploaded_file($files['tmp_name'][$i], $folderAbs . $newName)) {
+                $errors[] = "File {$fileName}: Gagal menyimpan file";
+                continue;
+            }
+            $item = array(
+                'path' => $folderRel . $newName,
+                'type' => $docType,
+                'original_name' => $fileName,
+                'uploaded_name' => $newName,
+                'size' => $fileSize,
+                'uploaded_at' => date('Y-m-d H:i:s'),
+            );
+            // Berkas per orang mencatat indeks pemilik (opsional; pemanggil lama tidak mengirimnya).
+            if (isset($owners[$i]) && $owners[$i] !== '') $item['owner'] = (int)$owners[$i];
+            $hasil[] = $item;
+        }
+        return $hasil;
+    }
+}
+
 if (!function_exists('siprima_validate_request_images')) {
     /** Validasi awal seluruh file pada request, termasuk field tunggal dan array. */
     function siprima_validate_request_images(&$errors, $maxSize = 1048576)

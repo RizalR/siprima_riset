@@ -22,6 +22,8 @@ if ($config === null) {
     header('Location: kk_pilih_jenis.php');
     exit;
 }
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('umum', 'kk', $kategori);
 
 // Ambil data user untuk auto-fill pemohon
 $stmt_user = $koneksi->prepare("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = ?");

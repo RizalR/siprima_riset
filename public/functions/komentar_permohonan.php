@@ -17,6 +17,7 @@ function komentar_permohonan_allowed_source_tables(): array
         'tb_akta_kematian_rs',
         'tb_kartukeluarga_kua',
         'tb_akta_kelahiran_ahlak',
+        'tb_cetak_ktp',
     ];
 }
 
@@ -33,6 +34,7 @@ function komentar_permohonan_map_jenis(string $jenis): ?string
         'kematian_rs' => 'tb_akta_kematian_rs',
         'kk_kua' => 'tb_kartukeluarga_kua',
         'kelahiran_ahlak' => 'tb_akta_kelahiran_ahlak',
+        'ktp' => 'tb_cetak_ktp',
         default => null,
     };
 }
@@ -181,6 +183,10 @@ function komentar_permohonan_user_can_access(mysqli $koneksi, string $sourceTabl
         return $allowed;
     }
 
+    // Laporan peristiwa (SIP PKK) ditangani petugas desa, bukan operator.
+    if ($role === 'operator' && $sourceTable === 'tb_laporan_peristiwa') {
+        return false;
+    }
     return in_array($role, ['admin', 'operator'], true);
 }
 

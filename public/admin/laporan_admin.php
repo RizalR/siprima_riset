@@ -41,11 +41,11 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                 <li><a href="reset_password.php">Reset Password Pengguna</a></li>
                 <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
                 <li class="active"><a href="laporan_admin.php">Laporan & Analisis</a></li><li><a href="kinerja_operator.php">Kinerja Operator</a></li>
-                <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li>
+                <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li><li><a href="sip_pkk.php">SIP PKK</a></li>
                 <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
                 <li><a href="whistleblowing.php">Whistleblowing</a></li>
                 <li><a href="formulir.php">Formulir Kependudukan</a></li>
-                <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
+                <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li><li><a href="aktivasi_layanan.php">Aktivasi Layanan</a></li>
                 <li class="logout-item">
                     <button id="logoutBtn" class="sidebar-btn">Logout</button>
                 </li>
@@ -219,7 +219,7 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                     }
                     ?>
                 </h4>
-                <p>Data mencakup semua jenis layanan: Kartu Keluarga, Cetak Biodata, Kartu Keluarga KUA (PASUTRI), Akta Kelahiran, Akta Kelahiran (AHLAK), Akta Kelahiran RS (ST SEHATI), Akta Kematian, Akta Kematian RS (ST SEHATI), Pindah Alamat, Pindah Masuk, dan SIP PKK.</p>
+                <p>Data mencakup semua jenis layanan: Kartu Keluarga, Cetak Biodata, Kartu Keluarga KUA (PASUTRI), Akta Kelahiran, Akta Kelahiran (AHLAK), Akta Kelahiran RS (ST SEHATI), Akta Kematian, Akta Kematian RS (ST SEHATI), Pindah Alamat, Pindah Masuk, Cetak KTP-el, dan SIP PKK.</p>
             </div>
 
             <!-- Statistik Total Cards -->

@@ -4,6 +4,7 @@ include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
 $has_resubmitted_at = false;
@@ -51,7 +52,9 @@ $query = "SELECT
     status,
     alasan,
     nama_folder,
-    created_at
+    created_at,
+    jenis_kelamin, umur, dusun, rt, rw, sebab_kematian, tanggal_dimakamkan,
+    lokasi_makam, nomor_makam, nama_ahli_waris, no_hp_ahli_waris
     FROM tb_laporan_peristiwa 
     WHERE id_lapor = ? AND id_user = ?";
 
@@ -122,7 +125,7 @@ $success = false;
 $folder_name = $laporan['nama_folder'] ?? '';
 
 // Path folder uploads berdasarkan nama folder yang sudah ada
-$base_upload_dir = __DIR__ . '/../../uploads/laporan_peristiwa/';
+$base_upload_dir = __DIR__ . '/uploads/laporan_peristiwa/'; // sama dengan lapor_peristiwa.php
 $user_folder_path = '';
 
 // Jika ada nama folder dari data lama, gunakan folder tersebut
@@ -177,6 +180,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($tanggal_lahir_mati > $today) {
             $errors[] = "Tanggal peristiwa tidak boleh lebih dari hari ini";
         }
+    }
+
+    // Data Buku Pokok Pemakaman: hanya untuk laporan kematian.
+    $pemakaman = siprima_pemakaman_kosong();
+    if ($jenis_peristiwa === 'mati') {
+        [$pemakaman, $errors_pemakaman] = siprima_pemakaman_dari_post($_POST, $tanggal_lahir_mati);
+        $errors = array_merge($errors, $errors_pemakaman);
     }
     
     // Ambil nama kecamatan dan desa untuk folder name
@@ -319,7 +329,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upload_path = $user_folder_path . $new_filename;
 
             if (move_uploaded_file($file_tmp, $upload_path)) {
-                $path_for_db = 'user/uploads/laporan_peristiwa/' . $folder_name . '/' . $new_filename;
+                $path_for_db = 'uploads/laporan_peristiwa/' . $folder_name . '/' . $new_filename;
                 $dokumen_baru[] = [
                     'type' => 'foto_selfie',
                     'original_name' => $file_name,
@@ -384,7 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         if (move_uploaded_file($file_tmp, $upload_path)) {
                             // Path untuk disimpan di database
-                            $path_for_db = 'user/uploads/laporan_peristiwa/' . $folder_name . '/' . $new_filename;
+                            $path_for_db = 'uploads/laporan_peristiwa/' . $folder_name . '/' . $new_filename;
                             
                             $dokumen_baru[] = [
                                 'type' => $dokumen_type,
@@ -438,6 +448,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             keterangan = ?,
             dokumen = ?,
             nama_folder = ?,
+            jenis_kelamin = ?, umur = ?, dusun = ?, rt = ?, rw = ?, sebab_kematian = ?,
+            tanggal_dimakamkan = ?, lokasi_makam = ?, nomor_makam = ?, nama_ahli_waris = ?, no_hp_ahli_waris = ?,
             status = 'diajukan',
             alasan = NULL,
             {$tanggal_submit_clause}
@@ -445,7 +457,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $stmt = $koneksi->prepare($update_query);
         if ($stmt) {
-            $stmt->bind_param('ssssiissssssssssssii', 
+            $stmt->bind_param('ssssiissssssssssss' . 'sisssssssss' . 'ii', 
                 $nama_pelapor,
                 $nik_pelapor,
                 $no_hp,
@@ -464,6 +476,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $keterangan,
                 $dokumen_json,
                 $folder_name,
+                $pemakaman['jenis_kelamin'],
+                $pemakaman['umur'],
+                $pemakaman['dusun'],
+                $pemakaman['rt'],
+                $pemakaman['rw'],
+                $pemakaman['sebab_kematian'],
+                $pemakaman['tanggal_dimakamkan'],
+                $pemakaman['lokasi_makam'],
+                $pemakaman['nomor_makam'],
+                $pemakaman['nama_ahli_waris'],
+                $pemakaman['no_hp_ahli_waris'],
                 $laporan_id,
                 $user_id
             );
@@ -737,6 +760,19 @@ foreach ($dokumen_data as $doc) {
                         </div>
                     </div>
 
+                    <!-- Data Buku Pokok Pemakaman (khusus laporan kematian) -->
+                    <div class="form-section" id="dataPemakaman"<?= ($laporan['jenis_peristiwa'] ?? '') === 'mati' ? '' : ' hidden' ?>>
+                        <h3 class="section-title">Data Buku Pokok Pemakaman</h3>
+                        <div class="form-grid">
+                            <?php foreach (siprima_pemakaman_isian() as $nama_isian => [$label_isian, , $wajib_isian]): ?>
+                            <div class="form-group">
+                                <label><?= esc($label_isian) ?><?= $wajib_isian ? ' <span class="required">*</span>' : ' (Opsional)' ?></label>
+                                <?= siprima_pemakaman_input($nama_isian, $_POST[$nama_isian] ?? $laporan[$nama_isian] ?? '', 'form-control') ?>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
                     <!-- Keterangan -->
                     <div class="form-section">
                         <h3 class="section-title">Keterangan</h3>
@@ -990,6 +1026,11 @@ function showPeristiwaInfo() {
     const namaSubjekInput = document.getElementById('namaSubjekInput');
     
     const jenis = jenisSelect?.value || '<?= $laporan['jenis_peristiwa'] ?? '' ?>';
+
+    // Isian Buku Pokok Pemakaman hanya untuk kematian; required ikut tampil/sembunyi.
+    const dataPemakaman = document.getElementById('dataPemakaman');
+    dataPemakaman.hidden = jenis !== 'mati';
+    dataPemakaman.querySelectorAll('[data-wajib]').forEach((el) => { el.required = jenis === 'mati'; });
     
     if (jenis === 'lahir') {
         labelNamaSubjek.innerHTML = 'Nama Bayi <span class="required">*</span>';

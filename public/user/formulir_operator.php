@@ -48,7 +48,8 @@ function esc($value) {
         <nav aria-label="Menu operator"><ul>
             <li><a href="dashboard_operator.php">Dashboard</a></li>
             <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-            <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
+            <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
+            <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
             <li><a href="riwayat_operator.php">Riwayat</a></li>
             <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
             <li class="active"><a href="formulir_operator.php" aria-current="page">Formulir Kependudukan</a></li>

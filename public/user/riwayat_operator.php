@@ -100,14 +100,12 @@ $tables_config = [
         'nama_field' => 'nama_kepalaKeluarga', 
         'jenis' => 'Pindah Masuk',
         'exclude_rs_puskes' => false
+    ],
+    'tb_cetak_ktp' => [
+        'nama_field' => 'nama_pemilik',
+        'jenis' => 'Cetak KTP-el',
+        'exclude_rs_puskes' => false
     ]
-];
-
-// TAMBAHAN: Konfigurasi untuk tabel laporan peristiwa
-$tables_config['tb_laporan_peristiwa'] = [
-    'nama_field' => 'nama_subjek',
-    'jenis' => 'Laporan Peristiwa',
-    'exclude_rs_puskes' => false
 ];
 
 foreach ($tables_config as $tbl => $config) {
@@ -134,53 +132,22 @@ foreach ($tables_config as $tbl => $config) {
         // Hapus backticks jika ada
         $nama_field = str_replace('`', '', $nama_field);
         
-        // Tentukan field nama user (pelapor) - khusus untuk laporan peristiwa
-        $nama_user_field = 'nama_pelapor'; // default untuk tb_laporan_peristiwa
-        if ($tbl === 'tb_laporan_peristiwa') {
-            $nama_user_field = 'nama_pelapor';
-        } else {
-            // Untuk tabel lain, gunakan join dengan tb_users
-            $nama_user_field = 'u.nama AS nama_user';
-        }
-        
         // Base query dengan prepared statement
-        if ($tbl === 'tb_laporan_peristiwa') {
-            $has_id_user = in_array('id_user', $columns, true);
-            // Query khusus untuk tb_laporan_peristiwa
-            $base_query = "SELECT 
-                            t.id_lapor as id,
-                            t.created_at,
-                            " . (in_array($date_column, $columns) ? "t.$date_column," : "t.created_at,") . "
-                            t.status,
-                            t.nama_kecamatan,
-                            t.nama_desa,
-                            t.$nama_field AS nama_utama,
-                            t.alasan,
-                            t.nama_pelapor AS nama_user,
-                            " . ($has_id_user ? "COALESCE(u.role, '')" : "''") . " AS requester_role,
-                            '{$config['jenis']}' AS jenis_layanan,
-                            t.jenis_peristiwa
-                           FROM `$tbl` t 
-                           " . ($has_id_user ? "LEFT JOIN tb_users u ON t.id_user = u.id" : "") . "
-                           WHERE t.status IN ('diajukan', 'diproses', 'selesai', 'ditolak')";
-        } else {
-            // Query untuk tabel lainnya
-            $base_query = "SELECT 
-                            t.id,
-                            t.created_at,
-                            " . (in_array($date_column, $columns) ? "t.$date_column," : "t.created_at,") . "
-                            t.status,
-                            t.nama_kecamatan,
-                            t.nama_desa,
-                            t.$nama_field AS nama_utama,
-                            t.alasan,
-                            u.nama AS nama_user,
-                            COALESCE(u.role, '') AS requester_role,
-                            '{$config['jenis']}' AS jenis_layanan
-                           FROM `$tbl` t 
-                           LEFT JOIN tb_users u ON t.id_user = u.id 
-                           WHERE t.status IN ('diajukan', 'diproses', 'selesai', 'ditolak')";
-        }
+        $base_query = "SELECT 
+                        t.id,
+                        t.created_at,
+                        " . (in_array($date_column, $columns) ? "t.$date_column," : "t.created_at,") . "
+                        t.status,
+                        t.nama_kecamatan,
+                        t.nama_desa,
+                        t.$nama_field AS nama_utama,
+                        t.alasan,
+                        u.nama AS nama_user,
+                        COALESCE(u.role, '') AS requester_role,
+                        '{$config['jenis']}' AS jenis_layanan
+                       FROM `$tbl` t 
+                       LEFT JOIN tb_users u ON t.id_user = u.id 
+                       WHERE t.status IN ('diajukan', 'diproses', 'selesai', 'ditolak')";
         
         $where_conditions = [];
         $params = [];
@@ -236,7 +203,7 @@ foreach ($tables_config as $tbl => $config) {
         }
         
         // Filter untuk mengecualikan data yang memiliki id_rs atau id_puskes
-        if ($config['exclude_rs_puskes'] && $tbl !== 'tb_laporan_peristiwa') {
+        if ($config['exclude_rs_puskes']) {
             $where_conditions[] = "(t.id_rs IS NULL OR t.id_rs = 0 OR t.id_rs = '') 
                                    AND (t.id_puskes IS NULL OR t.id_puskes = 0 OR t.id_puskes = '')";
         }
@@ -271,24 +238,6 @@ foreach ($tables_config as $tbl => $config) {
                     $r['activity_date'] = $r['created_at'];
                 } else {
                     $r['activity_date'] = date('Y-m-d H:i:s');
-                }
-                
-                // Untuk laporan peristiwa, tambahkan informasi jenis peristiwa ke nama_utama
-                if ($tbl === 'tb_laporan_peristiwa' && isset($r['jenis_peristiwa'])) {
-                    $jenis_peristiwa = $r['jenis_peristiwa'];
-                    $jenis_text = '';
-                    switch($jenis_peristiwa) {
-                        case 'lahir':
-                            $jenis_text = ' (Kelahiran)';
-                            break;
-                        case 'mati':
-                            $jenis_text = ' (Kematian)';
-                            break;
-                        case 'rentan_adminduk':
-                            $jenis_text = ' (Rentan Adminduk)';
-                            break;
-                    }
-                    $r['nama_utama'] = ($r['nama_utama'] ?? '') . $jenis_text;
                 }
                 
                 $all_riwayat_data[] = $r;
@@ -446,14 +395,14 @@ foreach ($all_riwayat_data as $item) {
     }
 }
 
-// Ambil statistik per jenis layanan (DIPERBARUI dengan Laporan Peristiwa)
+// Ambil statistik per jenis layanan
 $jenis_stats = [
     'Kartu Keluarga' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Akta Kelahiran' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Akta Kematian' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Pindah Alamat' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Pindah Masuk' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
-    'Laporan Peristiwa' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
+    'Cetak KTP-el' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
 ];
 
 foreach ($all_riwayat_data as $item) {
@@ -509,7 +458,8 @@ error_log("=== END RIWAYAT OPERATOR ===");
             <ul>
                 <li><a href="dashboard_operator.php">Dashboard</a></li>
                 <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
+                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
+                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
                 <li class="active">Riwayat</li>
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
                 <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
@@ -745,8 +695,7 @@ error_log("=== END RIWAYAT OPERATOR ===");
                             <option value="Akta Kematian" <?= $filter_type === 'Akta Kematian' ? 'selected' : '' ?>>Akta Kematian</option>
                             <option value="Pindah Alamat" <?= $filter_type === 'Pindah Alamat' ? 'selected' : '' ?>>Pindah Alamat</option>
                             <option value="Pindah Masuk" <?= $filter_type === 'Pindah Masuk' ? 'selected' : '' ?>>Pindah Masuk</option>
-                            <!-- DITAMBAH: Laporan Peristiwa -->
-                            <option value="Laporan Peristiwa" <?= $filter_type === 'Laporan Peristiwa' ? 'selected' : '' ?>>Laporan Peristiwa</option>
+                            <option value="Cetak KTP-el" <?= $filter_type === 'Cetak KTP-el' ? 'selected' : '' ?>>Cetak KTP-el</option>
                         </select>
                     </div>
                     
@@ -837,7 +786,7 @@ error_log("=== END RIWAYAT OPERATOR ===");
                                     'Akta Kematian' => 'jenis-akta-mati',
                                     'Pindah Alamat' => 'jenis-pindah-alamat',
                                     'Pindah Masuk' => 'jenis-pindah-masuk',
-                                    'Laporan Peristiwa' => 'jenis-laporan-peristiwa',
+                                    'Cetak KTP-el' => 'jenis-ktp',
                                     default => ''
                                 };
                             ?>
@@ -993,7 +942,7 @@ error_log("=== END RIWAYAT OPERATOR ===");
                                 'Akta Kematian' => 'jenis-akta-mati',
                                 'Pindah Alamat' => 'jenis-pindah-alamat',
                                 'Pindah Masuk' => 'jenis-pindah-masuk',
-                                'Laporan Peristiwa' => 'jenis-laporan-peristiwa',
+                                'Cetak KTP-el' => 'jenis-ktp',
                                 default => ''
                             };
                         ?>

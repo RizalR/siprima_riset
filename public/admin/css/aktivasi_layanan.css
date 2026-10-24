@@ -1,0 +1,13 @@
+/* Admin -> Aktivasi Layanan. Dasar tampilan dari pengaturan_layanan.css; berkas ini hanya tab pintu dan sakelar. */
+.service-settings .la-tabs { gap: 8px; }
+.service-settings .la-tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1e293b; font-weight: 600; text-decoration: none; }
+.service-settings .la-tabs a[aria-current="page"] { background: #0e7490; border-color: #0e7490; color: #fff; }
+.service-settings .la-item legend { padding: 0 6px; font-weight: 700; }
+.service-settings .la-item .check { min-height: 44px; margin: 4px 0; font-weight: 600; }
+.service-settings .la-item .check input { width: 22px; height: 22px; flex: 0 0 auto; padding: 0; }
+.service-settings .la-sub { margin-left: 30px; padding-left: 12px; border-left: 3px solid #e2e8f0; }
+.service-settings .la-sub .check { font-weight: 400; }
+@media (max-width: 700px) {
+    .service-settings .la-tabs a { flex: 1 1 100%; justify-content: space-between; }
+    .service-settings .la-sub { margin-left: 10px; }
+}

@@ -10,6 +10,11 @@ error_log("Kecamatan nama: " . print_r($_SESSION['kecamatan_nama'] ?? [], true))
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';
+// Cetak KTP-el diproses di menu operator tersendiri; tautan lama diarahkan ke sana.
+if (($_GET['table'] ?? '') === 'tb_cetak_ktp') {
+    header('Location: proses_cetak_ktp.php' . (isset($_GET['detail_id']) ? '?detail_id=' . (int)$_GET['detail_id'] : ''));
+    exit;
+}
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
@@ -802,7 +807,7 @@ if (empty($allowed_kecamatan_names)) {
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20260908-2">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261017-2">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -816,7 +821,8 @@ if (empty($allowed_kecamatan_names)) {
             <ul>
                 <li><a href="dashboard_operator.php">Dashboard</a></li>
                 <li class="active">Proses Pengajuan</li>
-                <li><a href="lapor_peristiwa_opr.php">Laporan Peristiwa</a></li>
+                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
+                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
                 <li><a href="riwayat_operator.php">Riwayat</a></li>  
                 <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
                 <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>

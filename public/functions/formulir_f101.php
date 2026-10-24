@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/formulir_render.php';
+require_once __DIR__ . '/kk_kategori.php';
 
 // Lembar data setara Formulir F-1.01 (Biodata Keluarga) yang digambar sendiri oleh sistem.
 //
@@ -143,9 +144,10 @@ function siprima_f101_validate_fields(array $post, ?array &$fields): array
 /**
  * Membangun daftar anggota dari $_POST. Hanya key yang benar-benar terisi yang ditulis, sehingga
  * ada-tidaknya key menjadi penanda "field ini yang ingin diubah".
+ * $tambahan: field teks ekstra per anggota [key => label], mis. nama ayah/ibu pada KK Baru.
  * Mengembalikan daftar pesan error; hasilnya ditulis ke $anggota.
  */
-function siprima_f101_validate_anggota(array $post, ?array &$anggota): array
+function siprima_f101_validate_anggota(array $post, ?array &$anggota, array $tambahan = []): array
 {
     $errors = [];
     $anggota = [];
@@ -156,7 +158,7 @@ function siprima_f101_validate_anggota(array $post, ?array &$anggota): array
         return $errors;
     }
 
-    $kolom = array_merge(['nama', 'nik', 'hubungan'], array_keys(siprima_f101_field_opsional()));
+    $kolom = array_merge(['nama', 'nik', 'hubungan'], array_keys(siprima_f101_field_opsional()), array_keys($tambahan));
     $jumlah = count($nama);
 
     // Deteksi pemotongan max_input_vars: PHP memotong per-variabel tanpa pesan apa pun, sehingga
@@ -216,6 +218,10 @@ function siprima_f101_validate_anggota(array $post, ?array &$anggota): array
 
             if ($nilai !== '') $item[$key] = $nilai;
         }
+        foreach (array_keys($tambahan) as $key) {
+            $nilai = siprima_f101_bersihkan((string)($post['anggota_' . $key][$i] ?? ''), 100);
+            if ($nilai !== '') $item[$key] = $nilai;
+        }
 
         $anggota[] = $item;
     }
@@ -254,7 +260,7 @@ function siprima_f101_data_kartu_keluarga(
 function siprima_f101_tinggi_blok(array $anggota): int
 {
     $terisi = 0;
-    foreach (array_keys(siprima_f101_field_opsional()) as $key) {
+    foreach (array_keys(siprima_f101_field_opsional() + siprima_kk_perubahan_field_tambahan()) as $key) {
         if (($anggota[$key] ?? '') !== '') $terisi++;
     }
     return 34 + (int)ceil($terisi / 2) * 26 + 18;
@@ -312,7 +318,8 @@ function siprima_f101_render(array $data, string $binaryPng): array
     $daftar = is_array($data['anggota'] ?? null) ? array_values($data['anggota']) : [];
     $halaman = siprima_f101_paginate($daftar);
     $total = count($halaman);
-    $labels = siprima_f101_field_opsional();
+    // Nama ayah/ibu per anggota ikut dicetak bila diisi (KK Baru dan perubahan data).
+    $labels = siprima_f101_field_opsional() + siprima_kk_perubahan_field_tambahan();
     $dibuatAt = (string)($data['dibuat_at'] ?? date('Y-m-d H:i:s'));
 
     $pageW = 1240;

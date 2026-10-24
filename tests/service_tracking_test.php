@@ -40,6 +40,20 @@ $shortCycle[2]['epoch'] = 114;
 verify(str_contains(serviceTrackingHtml($shortCycle), 'Waktu proses: 0 hari 0 jam 0 menit 0 detik'), 'True zero duration stays zero');
 $shortCycle[2]['epoch'] = 114 + 90061;
 verify(str_contains(serviceTrackingHtml($shortCycle), 'Waktu proses: 1 hari 1 jam 1 menit 1 detik'), 'Day hour minute second boundaries');
+// Konsultasi Data: tahap 'proses_cek' tampil "Proses Cek", berwarna seperti diproses, dan dihitung untuk durasi.
+$konsultasi = [
+    ['id'=>0,'status'=>'diajukan','event_type'=>'submission_reference','epoch'=>0,'created_at_formatted'=>'08:00 WITA'],
+    ['id'=>1,'status'=>'proses_cek','event_type'=>'status_update','epoch'=>600,'created_at_formatted'=>'08:10 WITA'],
+    ['id'=>2,'status'=>'proses_cek','event_type'=>'progress_update','epoch'=>900,'created_at_formatted'=>'08:15 WITA','alasan'=>'Komentar operator dikirim'],
+    ['id'=>3,'status'=>'selesai','event_type'=>'status_update','epoch'=>4200,'created_at_formatted'=>'09:10 WITA','alasan'=>'Data sudah sesuai.'],
+];
+$konsultasiHtml = serviceTrackingHtml($konsultasi, true, 'selesai');
+verify(str_contains($konsultasiHtml, 'service-timeline-event is-diproses') && str_contains($konsultasiHtml, 'is-diproses">Proses Cek</span>') && !str_contains($konsultasiHtml, 'is-unknown'), 'proses_cek rendered as Proses Cek with diproses style');
+verify(str_contains($konsultasiHtml, 'Waktu tunggu: 0 hari 0 jam 10 menit 0 detik') && str_contains($konsultasiHtml, 'Waktu proses: 0 hari 1 jam 0 menit 0 detik') && str_contains($konsultasiHtml, 'Total pelayanan: 0 hari 1 jam 10 menit 0 detik'), 'proses_cek counts as processing for durations');
+verify(str_contains(serviceTrackingHtml(array_slice($konsultasi, 0, 2), true, 'proses_cek'), '<dd><span class="service-timeline-badge is-diproses">Proses Cek</span></dd>'), 'Current proses_cek status summarised');
+verify(str_contains(serviceTrackingHtml(array_slice($konsultasi, 0, 2)), '<strong>Proses Cek</strong>'), 'Plain timeline labels proses_cek');
+verify(!in_array('tb_konsultasi_data', serviceTrackingTables(), true) && in_array('tb_konsultasi_data', serviceTrackingReadTables(), true), 'Konsultasi readable but not in update whitelist');
+verify(str_contains($html, '<strong>Diproses</strong>') && !str_contains($html, 'Proses Cek'), 'Other services keep their labels');
 echo "Unit checks: $count passed\n";
 if (!in_array('--integration', $argv, true)) exit;
 require_once __DIR__ . '/../app/config/env_loader.php';

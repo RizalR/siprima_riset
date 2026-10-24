@@ -538,7 +538,7 @@
             background: #f8f9fa;
         }
         
-        /* Jenis Layanan Badge - DITAMBAH untuk Laporan Peristiwa */
+        /* Jenis Layanan Badge */
         .jenis-badge {
             display: inline-block;
             padding: 5px 10px;
@@ -579,11 +579,11 @@
             color: #239b56;
             border: 1px solid #239b56;
         }
-        
-        .jenis-laporan-peristiwa {
-            background: #fef9e7;
-            color: #b7950b;
-            border: 1px solid #b7950b;
+
+        .jenis-ktp {
+            background: #ede9fe;
+            color: #5b21b6;
+            border: 1px solid #5b21b6;
         }
         
         /* Modal Overlay */

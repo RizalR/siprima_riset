@@ -8,6 +8,7 @@ require_once __DIR__ . '/../functions/dokumen_hasil.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/formulir_f101.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
+require_once __DIR__ . '/../functions/cetak_ktp.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
@@ -29,7 +30,7 @@ $user_id = (int)$_SESSION['id_user'];
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $jenis = isset($_GET['jenis']) ? $_GET['jenis'] : '';
 
-if (!$id || !in_array($jenis, ['kelahiran', 'kematian', 'kk', 'pindah', 'pindah_online', 'laporan'])) {
+if (!$id || !in_array($jenis, ['kelahiran', 'kematian', 'kk', 'pindah', 'pindah_online', 'laporan', 'ktp'])) {
     header('Content-Type: application/json');
     echo json_encode(['error' => 'Invalid parameters']);
     exit;
@@ -43,6 +44,7 @@ function mapJenisToSourceTable(string $jenis): ?string {
         'pindah' => 'tb_pindah_alamat',
         'pindah_online' => 'tb_pindah_online',
         'laporan' => 'tb_laporan_peristiwa',
+        'ktp' => 'tb_cetak_ktp',
         default => null
     };
 }
@@ -218,6 +220,20 @@ elseif ($jenis == 'laporan') {
         WHERE l.id_lapor = ? AND l.id_user = ?
     ");
 }
+elseif ($jenis == 'ktp') {
+    $query = $koneksi->prepare("
+        SELECT
+            c.*,
+            u.nama as nama_pemohon_full,
+            u.nik as nik_pemohon_full,
+            u.no_hp as no_hp_pemohon,
+            u.email as email_pemohon,
+            DATE_FORMAT(c.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan
+        FROM tb_cetak_ktp c
+        LEFT JOIN tb_users u ON c.id_user = u.id
+        WHERE c.id = ? AND c.id_user = ?
+    ");
+}
 
 // Cek apakah query berhasil dipersiapkan
 if (!$query) {
@@ -238,6 +254,13 @@ if ($result->num_rows === 0) {
 
 $data = $result->fetch_assoc();
 $data['dokumen_hasil_enabled'] = dokumen_hasil_is_enabled();
+if ($jenis === 'ktp') {
+    // Hasil Cetak KTP-el berupa kartu fisik: selesai berarti siap diambil, tanpa dokumen hasil/email.
+    $data['jenis_permohonan_label'] = siprima_cetak_ktp_jenis_label($data['jenis_permohonan'] ?? null, !empty($data['satu_kk']));
+    $data['daftar_pemilik_teks'] = siprima_cetak_ktp_pemilik_teks($data);
+    $data['status_label'] = siprima_cetak_ktp_status_label($data['status'] ?? '');
+    $data['dokumen_hasil_enabled'] = false;
+}
 $source_table = mapJenisToSourceTable($jenis);
 if ($source_table !== null) {
     $data['alasan_history'] = getPermohonanRejectionHistory($koneksi, $source_table, $id, 10);

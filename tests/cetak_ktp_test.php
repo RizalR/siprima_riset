@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+// Uji aturan layanan Cetak KTP-el (jenis, satu KK, dokumen per orang, daftar pemilik, validasi) dan
+// pendaftaran tb_cetak_ktp di daftar layanan bersama, tanpa menyentuh database maupun sesi.
+// Jalankan: php tests/cetak_ktp_test.php
+
+require_once __DIR__ . '/../public/functions/cetak_ktp.php';
+require_once __DIR__ . '/../public/user/service_tracking.php';
+require_once __DIR__ . '/../public/functions/komentar_permohonan.php';
+require_once __DIR__ . '/../public/functions/notifikasi.php';
+require_once __DIR__ . '/../public/functions/dokumen_hasil.php';
+require_once __DIR__ . '/../public/functions/email_delivery.php';
+require_once __DIR__ . '/../app/Laporan/KinerjaOperator.php';
+require_once __DIR__ . '/../app/Laporan/LaporanFilter.php';
+
+$failures = 0;
+
+function cek(string $judul, bool $lulus, string $catatan = ''): void
+{
+    global $failures;
+    if (!$lulus) $failures++;
+    printf("  [%s] %s%s\n", $lulus ? ' OK ' : 'GAGAL', $judul, $catatan === '' ? '' : ' — ' . $catatan);
+}
+
+echo "Jenis permohonan\n";
+cek('dua jenis tersedia', array_keys(siprima_cetak_ktp_jenis_options()) === ['milik_sendiri', 'milik_orang_lain']);
+cek('nilai asing kembali ke milik_sendiri', siprima_cetak_ktp_jenis_normalize('admin') === 'milik_sendiri');
+cek('array dari URL ditolak', siprima_cetak_ktp_jenis_normalize(['milik_orang_lain']) === 'milik_sendiri');
+cek('milik_orang_lain dipertahankan', siprima_cetak_ktp_jenis_normalize(' milik_orang_lain ') === 'milik_orang_lain');
+cek('label anggota 1 KK hanya untuk milik sendiri',
+    siprima_cetak_ktp_jenis_label('milik_sendiri', true) === 'KTP-el Milik Sendiri (Anggota 1 KK)'
+    && siprima_cetak_ktp_jenis_label('milik_orang_lain', true) === 'KTP-el Milik Orang Lain');
+
+echo "Dokumen per orang dan bersama\n";
+$perOrang = siprima_cetak_ktp_dokumen_per_orang();
+cek('per orang: KTP/suket hilang + selfie', array_keys($perOrang) === ['ktp_suket_hilang', 'foto_selfie']);
+cek('label suket menyebut Polsek', str_contains($perOrang['ktp_suket_hilang'], 'Polsek'));
+cek('milik sendiri sendirian: tanpa berkas bersama', siprima_cetak_ktp_dokumen_bersama('milik_sendiri') === []);
+cek('milik sendiri + 1 KK: foto KK + satu selfie pemohon, tanpa surat kuasa', array_keys(siprima_cetak_ktp_dokumen_bersama('milik_sendiri', true)) === ['foto_kk', 'selfie_pemohon_kk']);
+cek('1 KK: per anggota hanya KTP/Suket (tanpa selfie)', array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_sendiri', true)) === ['ktp_suket_hilang']);
+cek('hanya milik saya tetap minta selfie per orang', array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_sendiri', false)) === ['ktp_suket_hilang', 'foto_selfie']);
+cek('label selfie pemohon 1 KK', str_contains(siprima_cetak_ktp_dokumen_label('selfie_pemohon_kk'), 'Pemohon Memegang KK'));
+// Milik orang lain: tanpa berkas bersama; tiap pemilik = KTP/Suket + surat kuasa sendiri + selfie memegang surat kuasa.
+$kuasaLine = siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'line');
+$kuasaAdd = siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'add');
+cek('milik orang lain (umum): KTP/Suket, surat kuasa, foto pemohon memegang surat kuasa',
+    array_keys($kuasaLine) === ['ktp_suket_hilang', 'surat_kuasa_f107', 'selfie_kuasa_pemohon']
+    && $kuasaLine['selfie_kuasa_pemohon'] === 'Foto Pemohon Memegang Surat Kuasa');
+cek('milik orang lain (petugas desa): selfie pemohon KTP dan petugas desa memegang surat kuasa',
+    array_keys($kuasaAdd) === ['ktp_suket_hilang', 'surat_kuasa_f107', 'selfie_kuasa_petugas']
+    && $kuasaAdd['selfie_kuasa_petugas'] === 'Foto Selfie Pemohon KTP dan Petugas Desa Memegang Surat Kuasa');
+cek('surat kuasa per pemilik: label foto surat kuasa F-1.07 bermaterai', str_contains($kuasaLine['surat_kuasa_f107'], 'Foto Surat Kuasa') && str_contains($kuasaLine['surat_kuasa_f107'], 'materai'));
+cek('milik orang lain tanpa Dokumen Bersama (dengan/tanpa satu_kk)', siprima_cetak_ktp_dokumen_bersama('milik_orang_lain') === [] && siprima_cetak_ktp_dokumen_bersama('milik_orang_lain', true) === []);
+cek('satu_kk tidak berlaku untuk milik orang lain', array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', true, 'line')) === array_keys($kuasaLine));
+cek('label berkas baru & lama tersedia untuk operator', siprima_cetak_ktp_dokumen_label('selfie_kuasa_petugas') === $kuasaAdd['selfie_kuasa_petugas']
+    && str_contains(siprima_cetak_ktp_dokumen_label('foto_selfie'), 'Memegang KTP-el'));
+cek('label dokumen pendukung', siprima_cetak_ktp_dokumen_label('lainnya') === 'Dokumen Pendukung');
+
+$d = fn(string $tipe, ?int $owner = null) => ['type' => $tipe] + ($owner === null ? [] : ['owner' => $owner]);
+$lengkap1 = [$d('ktp_suket_hilang', 0), $d('foto_selfie', 0)];
+cek('milik sendiri 1 orang lengkap', siprima_cetak_ktp_dokumen_kurang('milik_sendiri', false, 1, $lengkap1) === []);
+cek('1 KK 3 orang: KTP anggota ke-2/3 + foto KK + selfie pemohon kurang',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_sendiri', true, 3, $lengkap1)) === 4);
+$lengkap3 = [$d('ktp_suket_hilang', 0), $d('ktp_suket_hilang', 1), $d('ktp_suket_hilang', 2), $d('foto_kk'), $d('selfie_pemohon_kk')];
+cek('1 KK 3 orang lengkap tanpa selfie per anggota', siprima_cetak_ktp_dokumen_kurang('milik_sendiri', true, 3, $lengkap3) === []);
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_sendiri', true, 2, [$d('ktp_suket_hilang', 0), $d('ktp_suket_hilang', 1), $d('foto_kk'), $d('foto_selfie', 0)]);
+cek('selfie per anggota tidak menggantikan selfie pemohon bersama', count($kurang) === 1 && str_contains($kurang[0], 'Pemohon Memegang KK'));
+$pemilik = fn(int $o, string $selfie = 'selfie_kuasa_pemohon') => [$d('ktp_suket_hilang', $o), $d('surat_kuasa_f107', $o), $d($selfie, $o)];
+cek('milik orang lain 2 pemilik lengkap (umum)', siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0), $pemilik(1))) === []);
+cek('milik orang lain 2 pemilik lengkap (petugas desa)',
+    siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0, 'selfie_kuasa_petugas'), $pemilik(1, 'selfie_kuasa_petugas')), 'add') === []);
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0), [$d('ktp_suket_hilang', 1), $d('selfie_kuasa_pemohon', 1)]));
+cek('surat kuasa wajib untuk tiap pemilik', count($kurang) === 1 && str_contains($kurang[0], 'Surat Kuasa') && str_contains($kurang[0], 'pemilik ke-2'));
+cek('surat kuasa pemilik 1 tidak menggantikan pemilik 2',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0), [$d('surat_kuasa_f107', 0), $d('ktp_suket_hilang', 1), $d('selfie_kuasa_pemohon', 1)]))) === 1);
+cek('selfie umum tidak memenuhi syarat petugas desa',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 1, $pemilik(0), 'add')) === 1);
+cek('selfie memegang KTP (lama) tidak menggantikan selfie memegang surat kuasa',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 1, [$d('ktp_suket_hilang', 0), $d('surat_kuasa_f107', 0), $d('foto_selfie', 0)])) === 1);
+cek('dokumen lainnya tidak menggantikan dokumen wajib', count(siprima_cetak_ktp_dokumen_kurang('milik_sendiri', false, 1, [$d('lainnya'), $d('lainnya')])) === 2);
+
+echo "Pengajuan lama tanpa 'owner'\n";
+$lama = siprima_cetak_ktp_normalisasi_dokumen([5 => ['type' => 'ktp_suket_hilang'], 6 => ['type' => 'foto_selfie'], 7 => ['type' => 'surat_kuasa_f107']]);
+cek('berkas per orang tanpa owner = pemilik pertama (termasuk surat kuasa lama), kunci array tetap', $lama[5]['owner'] === 0 && $lama[6]['owner'] === 0 && $lama[7]['owner'] === 0);
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 1, [['type' => 'ktp_suket_hilang'], ['type' => 'foto_selfie'], ['type' => 'surat_kuasa_f107']]);
+cek('pengajuan lama 1 orang diedit: surat kuasa lama terpakai, hanya kurang foto memegang surat kuasa', count($kurang) === 1 && str_contains($kurang[0], 'Memegang Surat Kuasa'));
+$grup = siprima_cetak_ktp_dokumen_per_pemilik([0 => $d('surat_kuasa_f107'), 1 => $d('ktp_suket_hilang', 1), 2 => ['type' => 'foto_selfie'], 3 => $d('lainnya')]);
+cek('pengelompokan: surat kuasa lama ke pemilik 1, lainnya tetap bersama', array_keys($grup['bersama']) === [3] && isset($grup[0][0], $grup[0][2]) && isset($grup[1][1]));
+
+echo "Daftar pemilik\n";
+$akun = ['nama' => 'Siti Akun', 'nik' => '7501000000000100'];
+$post = fn(array $nama, array $nik) => ['pemilik_nama' => $nama, 'pemilik_nik' => $nik];
+cek('hanya milik saya: POST diabaikan, pemilik = akun',
+    siprima_cetak_ktp_pemilik_validasi($post(['X'], ['7501999999999999']), $akun, true, true, $dp) === [] && $dp === [$akun]);
+cek('1 KK: orang pertama dipaksa akun, anggota dari POST',
+    siprima_cetak_ktp_pemilik_validasi($post(['Palsu', 'Budi'], ['7501999999999999', '7501000000000101']), $akun, true, false, $dp) === []
+    && $dp[0] === $akun && $dp[1] === ['nama' => 'Budi', 'nik' => '7501000000000101']);
+cek('milik orang lain: tiap orang bebas', siprima_cetak_ktp_pemilik_validasi($post(['A', 'B'], ['7501000000000201', '7501000000000202']), $akun, false, false, $dp) === [] && count($dp) === 2);
+cek('NIK kembar ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['A', 'B'], ['7501000000000201', '7501000000000201']), $akun, false, false, $dp)) === 1);
+cek('NIK anggota sama dengan NIK akun ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['Palsu', 'Budi'], ['x', '7501000000000100']), $akun, true, false, $dp)) === 1);
+cek('NIK 15 digit / berhuruf ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['A'], ['750100000000020']), $akun, false, false, $dp)) === 1
+    && count(siprima_cetak_ktp_pemilik_validasi($post(['A'], ['75010000000002a1']), $akun, false, false, $dp)) === 1);
+cek('spasi/baris baru di tepi NIK dibersihkan sebelum disimpan',
+    siprima_cetak_ktp_pemilik_validasi($post(['A'], [" 7501000000000201\n"]), $akun, false, false, $dp) === [] && $dp[0]['nik'] === '7501000000000201');
+cek('NIK dengan spasi di tengah ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['A'], ['7501 00000000201']), $akun, false, false, $dp)) === 1);
+cek('nama kosong ditolak', count(siprima_cetak_ktp_pemilik_validasi($post([' '], ['7501000000000201']), $akun, false, false, $dp)) === 1);
+cek('jumlah nama dan NIK tidak sama ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['A', 'B'], ['7501000000000201']), $akun, false, false, $dp)) === 1);
+$banyak = array_map(fn($i) => '75010000000003' . str_pad((string)$i, 2, '0', STR_PAD_LEFT), range(1, CETAK_KTP_MAKS_PEMILIK + 1));
+cek('lebih dari batas maksimal ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(array_fill(0, CETAK_KTP_MAKS_PEMILIK + 1, 'A'), $banyak), $akun, false, false, $dp)) === 1);
+cek('POST bukan array ditolak', count(siprima_cetak_ktp_pemilik_validasi(['pemilik_nama' => 'A', 'pemilik_nik' => '1'], $akun, false, false, $dp)) === 1);
+cek('akun tanpa NIK valid: pesan profil', str_contains(siprima_cetak_ktp_pemilik_validasi($post(['x'], ['x']), ['nama' => 'S', 'nik' => ''], true, true, $dp)[0], 'profil'));
+cek('keterangan > 255 ditolak', count(siprima_cetak_ktp_validasi_keterangan(str_repeat('a', 256))) === 1 && siprima_cetak_ktp_validasi_keterangan('ok') === []);
+cek('daftar dari baris lama (tanpa daftar_pemilik) = satu pemilik',
+    siprima_cetak_ktp_daftar_dari_baris(['nama_pemilik' => 'Budi', 'nik_pemilik' => '7501000000000201']) === [['nama' => 'Budi', 'nik' => '7501000000000201']]);
+cek('daftar dari JSON + teks detail',
+    siprima_cetak_ktp_pemilik_teks(['daftar_pemilik' => json_encode([['nama' => 'A', 'nik' => '1'], ['nama' => 'B', 'nik' => '2']])]) === "1. A (NIK: 1)\n2. B (NIK: 2)");
+
+echo "Status selesai = siap diambil\n";
+cek('label selesai', siprima_cetak_ktp_status_label('selesai') === CETAK_KTP_LABEL_SELESAI);
+cek('label lain tidak berubah', siprima_cetak_ktp_status_label('diproses') === 'Diproses');
+
+echo "Pengambilan: Ambil di Kantor / COD\n";
+cek('label metode & tahap', siprima_cetak_ktp_metode_label('ambil_kantor') === 'Ambil di Kantor' && siprima_cetak_ktp_metode_label('cod') === 'COD Pengiriman'
+    && siprima_cetak_ktp_metode_label(null) === 'Belum memilih' && siprima_cetak_ktp_tahap_label('dikirim') === 'Dikirim' && siprima_cetak_ktp_tahap_label(null) === 'Belum ditandai');
+cek('ambil di kantor valid, alamat/no HP tidak disimpan',
+    siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'ambil_kantor', 'alamat_pengiriman' => 'x', 'no_hp_penerima' => 'y'], $pl) === []
+    && $pl === ['metode' => 'ambil_kantor', 'alamat' => null, 'no_hp' => null]);
+cek('metode asing / array ditolak', count(siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'kurir'], $pl)) === 1 && $pl === null
+    && count(siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => ['cod']], $pl)) === 1);
+cek('COD tanpa alamat ditolak', count(siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => '  ', 'no_hp_penerima' => '081234567890'], $pl)) === 1 && $pl === null);
+cek('COD alamat > 255 ditolak', count(siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => str_repeat('a', 256), 'no_hp_penerima' => '081234567890'], $pl)) === 1);
+$alamatOk = 'Jl. Pangeran Hidayat, Desa Bongomeme';
+foreach (['12345', '0712345678', '+1 8123456789', '08123', '0812345678901234', '0812abc45678'] as $hpSalah) {
+    cek("no HP salah ditolak: $hpSalah", count(siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => $alamatOk, 'no_hp_penerima' => $hpSalah], $pl)) === 1);
+}
+cek('COD lengkap: spasi/strip no HP dibersihkan, baris baru alamat dirapikan',
+    siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => " Jl. Pangeran Hidayat\nDesa Bongomeme ", 'no_hp_penerima' => '0812-3456 7890'], $pl) === []
+    && $pl === ['metode' => 'cod', 'alamat' => 'Jl. Pangeran Hidayat Desa Bongomeme', 'no_hp' => '081234567890']);
+cek('format +62 / 62 diterima', siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => $alamatOk, 'no_hp_penerima' => '+6281234567890'], $pl) === []
+    && siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'cod', 'alamat_pengiriman' => $alamatOk, 'no_hp_penerima' => '6281234567890'], $pl) === []);
+cek('ambil di kantor: belum ditandai -> sudah_diambil', siprima_cetak_ktp_tahap_berikutnya('ambil_kantor', null) === 'sudah_diambil' && siprima_cetak_ktp_tahap_berikutnya('ambil_kantor', '') === 'sudah_diambil');
+cek('ambil di kantor tidak bisa "dikirim"', siprima_cetak_ktp_tahap_berikutnya('ambil_kantor', null) !== 'dikirim' && siprima_cetak_ktp_tahap_berikutnya('ambil_kantor', 'dikirim') === null);
+cek('COD: belum ditandai -> dikirim -> diterima', siprima_cetak_ktp_tahap_berikutnya('cod', null) === 'dikirim' && siprima_cetak_ktp_tahap_berikutnya('cod', 'dikirim') === 'diterima');
+cek('COD tidak bisa loncat ke diterima / sudah_diambil', siprima_cetak_ktp_tahap_berikutnya('cod', null) !== 'diterima' && siprima_cetak_ktp_tahap_berikutnya('cod', 'sudah_diambil') === null);
+cek('tahap final tanpa lanjutan', siprima_cetak_ktp_tahap_berikutnya('cod', 'diterima') === null && siprima_cetak_ktp_tahap_berikutnya('ambil_kantor', 'sudah_diambil') === null);
+cek('belum memilih / metode asing: tidak ada tahap', siprima_cetak_ktp_tahap_berikutnya(null, null) === null && siprima_cetak_ktp_tahap_berikutnya('kurir', null) === null);
+cek('boleh ganti pilihan hanya saat selesai & belum ditandai',
+    siprima_cetak_ktp_boleh_ganti_pilihan(['status' => 'selesai', 'tahap_pengambilan' => null])
+    && !siprima_cetak_ktp_boleh_ganti_pilihan(['status' => 'selesai', 'tahap_pengambilan' => 'dikirim'])
+    && !siprima_cetak_ktp_boleh_ganti_pilihan(['status' => 'diproses', 'tahap_pengambilan' => null]));
+$codA = ['metode_pengambilan' => 'cod', 'alamat_pengiriman' => 'Jl. A No. 1', 'no_hp_penerima' => '081234567890', 'tahap_pengambilan' => null];
+cek('versi pengambilan stabil untuk data sama', siprima_cetak_ktp_versi_pengambilan($codA) === siprima_cetak_ktp_versi_pengambilan($codA));
+cek('versi pengambilan berubah bila alamat/no HP/metode diganti',
+    siprima_cetak_ktp_versi_pengambilan($codA) !== siprima_cetak_ktp_versi_pengambilan(array_merge($codA, ['alamat_pengiriman' => 'Jl. B No. 2']))
+    && siprima_cetak_ktp_versi_pengambilan($codA) !== siprima_cetak_ktp_versi_pengambilan(array_merge($codA, ['no_hp_penerima' => '081299999999']))
+    && siprima_cetak_ktp_versi_pengambilan($codA) !== siprima_cetak_ktp_versi_pengambilan(array_merge($codA, ['metode_pengambilan' => 'ambil_kantor'])));
+$sumberProses = (string)file_get_contents(__DIR__ . '/../public/user/proses_cetak_ktp.php');
+$sumberPilih = (string)file_get_contents(__DIR__ . '/../public/user/cetak_ktp_pengambilan_halaman.php');
+cek('operator mencocokkan versi pengambilan sebelum menandai', str_contains($sumberProses, "hash_equals(siprima_cetak_ktp_versi_pengambilan(\$baris), \$versi_diminta)"));
+cek('UPDATE pengambilan tidak menggeser updated_at', substr_count($sumberProses . $sumberPilih, 'updated_at = updated_at') === 2);
+$riwayat = [
+    ['id' => 1, 'status' => 'diajukan', 'epoch' => 0, 'created_at_formatted' => '08:00 WITA'],
+    ['id' => 2, 'status' => 'diproses', 'epoch' => 3600, 'created_at_formatted' => '09:00 WITA'],
+    ['id' => 3, 'status' => 'selesai', 'epoch' => 9000, 'created_at_formatted' => '10:30 WITA'],
+    ['id' => 4, 'status' => 'selesai', 'event_type' => 'pengambilan_pilih', 'epoch' => 90000, 'created_at_formatted' => 'besok', 'alasan' => 'Cara pengambilan dipilih: COD Pengiriman'],
+    ['id' => 5, 'status' => 'selesai', 'event_type' => 'pengambilan_update', 'epoch' => 190000, 'created_at_formatted' => 'lusa', 'alasan' => 'Pengambilan KTP-el: Dikirim'],
+];
+foreach ([false, true] as $visual) {
+    $timeline = serviceTrackingHtml($riwayat, $visual, 'selesai');
+    cek('riwayat: event pengambilan tidak menggeser durasi' . ($visual ? ' (visual)' : ''),
+        str_contains($timeline, 'Total pelayanan: 0 hari 2 jam 30 menit') && str_contains($timeline, 'Waktu proses: 0 hari 1 jam 30 menit')
+        && str_contains($timeline, 'Pengambilan KTP-el'));
+}
+
+echo "Pengambilan: pemeriksaan statis\n";
+$migrasi = (string)@file_get_contents(__DIR__ . '/../sql/20261023_cetak_ktp_pengambilan.sql');
+cek('migrasi idempoten untuk 5 kolom, tanpa DROP/UPDATE data',
+    substr_count($migrasi, 'information_schema.COLUMNS') === 5 && stripos($migrasi, 'DROP') === false && stripos($migrasi, 'UPDATE ') === false
+    && str_contains($migrasi, "ENUM(''ambil_kantor'',''cod'')") && str_contains($migrasi, "ENUM(''sudah_diambil'',''dikirim'',''diterima'')"));
+$halaman = (string)file_get_contents(__DIR__ . '/../public/user/cetak_ktp_pengambilan_halaman.php');
+cek('halaman pemohon: anti-IDOR, CSRF, kunci baris, hanya selesai & belum ditandai',
+    str_contains($halaman, 'WHERE id = ? AND id_user = ?') && str_contains($halaman, 'csrf_validate()') && str_contains($halaman, 'FOR UPDATE')
+    && str_contains($halaman, "AND status = 'selesai' AND tahap_pengambilan IS NULL"));
+cek('entry point pemohon umum & petugas desa memakai guard role',
+    str_contains((string)file_get_contents(__DIR__ . '/../public/user/cetak_ktp_pengambilan.php'), 'middleware/user_only.php')
+    && str_contains((string)file_get_contents(__DIR__ . '/../public/user/petugas_desa_cetak_ktp_pengambilan.php'), 'middleware/petugas_desa_only.php'));
+$operator = (string)file_get_contents(__DIR__ . '/../public/user/proses_cetak_ktp.php');
+$aksi = substr($operator, (int)strpos($operator, "'update_pengambilan'"), 2500);
+cek('aksi operator: $boleh_akses, FOR UPDATE, tahap NULL-safe, terpisah dari serviceTrackingUpdate',
+    str_contains($aksi, '$boleh_akses($baris)') && str_contains($aksi, 'FOR UPDATE') && str_contains($aksi, 'tahap_pengambilan <=> ?')
+    && !str_contains($aksi, 'serviceTrackingUpdate') && !str_contains($aksi, 'SET status'));
+cek('notifikasi selesai mengajak memilih cara pengambilan',
+    str_contains((string)file_get_contents(__DIR__ . '/../public/functions/notifikasi.php'), 'Silakan pilih cara pengambilan: ambil di kantor atau COD.'));
+
+echo "Pendaftaran tabel\n";
+cek('pelacakan status', in_array('tb_cetak_ktp', serviceTrackingTables(), true));
+cek('jenis ktp -> tabel', serviceTrackingTableForKind('ktp') === 'tb_cetak_ktp' && serviceTrackingTableForKind('Cetak KTP-el') === 'tb_cetak_ktp');
+cek('komentar', komentar_permohonan_is_allowed_source_table('tb_cetak_ktp') && komentar_permohonan_map_jenis('ktp') === 'tb_cetak_ktp');
+cek('notifikasi', (notifikasiLayananMap()['tb_cetak_ktp']['subjek'] ?? '') === 'nama_pemilik');
+cek('tautan notifikasi operator ke menu Cetak KTP-el', notifikasiTautanPenerima('operator', 'tb_cetak_ktp', 12) === '../user/proses_cetak_ktp.php?detail_id=12');
+cek('tautan notifikasi operator layanan lain tidak berubah', str_starts_with((string)notifikasiTautanPenerima('operator', 'tb_kartukeluarga', 3), '../user/proses_pengajuan.php?detail_id=3'));
+cek('kinerja operator', isset(kinerjaServices()['tb_cetak_ktp']));
+cek('filter laporan admin', in_array('Cetak KTP-el', LaporanFilter::LAYANAN, true));
+cek('tanpa dokumen hasil PDF (kartu fisik)', !in_array('tb_cetak_ktp', dokumen_hasil_allowed_source_tables(), true));
+cek('tanpa konfirmasi email (kartu fisik)', !in_array('tb_cetak_ktp', email_delivery_tables(), true));
+
+echo "\n" . ($failures === 0 ? "SEMUA PEMERIKSAAN LULUS\n" : "{$failures} PEMERIKSAAN GAGAL\n");
+exit($failures === 0 ? 0 : 1);

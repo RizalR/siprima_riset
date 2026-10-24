@@ -254,6 +254,12 @@ final class LaporanRepository
                    (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1), u.id_kua
             FROM tb_pindah_online po LEFT JOIN tb_users u ON po.id_user = u.id
             UNION ALL
+            SELECT ck.id, 'Cetak KTP-el', ck.status, ck.created_at, ck.updated_at,
+                   ck.nama_pemilik, ck.nik_pemohon, ck.nama_kecamatan, ck.nama_desa,
+                   u.nama, LOWER(TRIM(COALESCE(u.role, ''))),
+                   (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1), u.id_kua
+            FROM tb_cetak_ktp ck LEFT JOIN tb_users u ON ck.id_user = u.id
+            UNION ALL
             SELECT lp.id_lapor, 'SIP PKK', lp.status, lp.created_at, lp.updated_at,
                    lp.nama_subjek, lp.nik_pelapor, lp.nama_kecamatan, lp.nama_desa,
                    u.nama, LOWER(TRIM(COALESCE(u.role, ''))),

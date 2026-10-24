@@ -1,16 +1,24 @@
 <?php
 require_once __DIR__ . '/status_history_helper.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 function serviceTrackingTables(): array
 {
     return ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat',
         'tb_pindah_online', 'tb_akta_kelahiran_rs', 'tb_akta_kematian_rs',
-        'tb_kartukeluarga_kua', 'tb_akta_kelahiran_ahlak'];
+        'tb_kartukeluarga_kua', 'tb_akta_kelahiran_ahlak', 'tb_cetak_ktp'];
+}
+
+// Tabel yang riwayatnya boleh DIBACA. Konsultasi Data mencatat riwayatnya sendiri (functions/konsultasi_data.php),
+// jadi tidak masuk serviceTrackingTables() yang menjadi whitelist serviceTrackingUpdate().
+function serviceTrackingReadTables(): array
+{
+    return array_merge(serviceTrackingTables(), ['tb_konsultasi_data']);
 }
 
 function serviceTrackingHistory(mysqli $db, string $table, int $id, bool $staff = false): array
 {
-    if (!in_array($table, serviceTrackingTables(), true) || $id < 1) return [];
+    if (!in_array($table, serviceTrackingReadTables(), true) || $id < 1) return [];
     $exists = $db->query("SHOW TABLES LIKE 'tb_permohonan_status_history'");
     if (!$exists || !$exists->num_rows) return serviceTrackingSubmission($db, $table, $id, $staff);
     $stmt = $db->prepare("SELECT h.*, UNIX_TIMESTAMP(h.created_at) AS event_epoch, u.nama AS actor_name
@@ -60,18 +68,20 @@ function serviceTrackingUpdatedLabel(mysqli $db, string $table, int $id): string
     static $labels = [];
     $key = spl_object_id($db) . ':' . $table . ':' . $id;
     if (isset($labels[$key])) return $labels[$key];
-    if (!in_array($table, serviceTrackingTables(), true) || $id < 1) return 'Belum tercatat';
+    if (!in_array($table, serviceTrackingReadTables(), true) || $id < 1) return 'Belum tercatat';
     $exists = $db->query("SHOW TABLES LIKE 'tb_permohonan_status_history'");
     if (!$exists || !$exists->num_rows) return 'Belum tercatat';
-    $stmt = $db->prepare('SELECT UNIX_TIMESTAMP(MAX(created_at)) AS epoch FROM tb_permohonan_status_history WHERE source_table=? AND permohonan_id=?');
-    $stmt->bind_param('si', $table, $id); $stmt->execute(); $row = $stmt->get_result()->fetch_assoc(); $stmt->close();
+    // Event pengambilan KTP-el (pengambilan_*) bukan perubahan status, jadi tidak menggeser label ini.
+    $stmt = $db->prepare("SELECT UNIX_TIMESTAMP(MAX(created_at)) AS epoch FROM tb_permohonan_status_history WHERE source_table=? AND permohonan_id=? AND COALESCE(event_type,'') NOT LIKE ?");
+    $ambilPrefix = 'pengambilan\_%';
+    $stmt->bind_param('sis', $table, $id, $ambilPrefix); $stmt->execute(); $row = $stmt->get_result()->fetch_assoc(); $stmt->close();
     return $labels[$key] = empty($row['epoch']) ? 'Belum tercatat' : (new DateTimeImmutable('@' . $row['epoch']))->setTimezone(new DateTimeZone('Asia/Makassar'))->format('d-m-Y H:i:s') . ' WITA';
 }
 
 function serviceTrackingTableForKind(string $kind): string
 {
     return ['kk' => 'tb_kartukeluarga', 'kelahiran' => 'tb_akta_kelahiran', 'kematian' => 'tb_akta_kematian',
-        'pindah' => 'tb_pindah_alamat', 'pindah_online' => 'tb_pindah_online',
+        'pindah' => 'tb_pindah_alamat', 'pindah_online' => 'tb_pindah_online', 'ktp' => 'tb_cetak_ktp', 'Cetak KTP-el' => 'tb_cetak_ktp',
         'Kartu Keluarga' => 'tb_kartukeluarga', 'Cetak Biodata' => 'tb_kartukeluarga', 'Akta Kelahiran' => 'tb_akta_kelahiran',
         'Akta Kematian' => 'tb_akta_kematian', 'Pindah Alamat' => 'tb_pindah_alamat', 'Pindah Masuk' => 'tb_pindah_online',
         'KK KUA (PASUTRI)' => 'tb_kartukeluarga_kua', 'Akta Kelahiran (AHLAK)' => 'tb_akta_kelahiran_ahlak',
@@ -81,6 +91,9 @@ function serviceTrackingTableForKind(string $kind): string
 function serviceTrackingHtml(array $history, bool $visual = false, ?string $currentStatus = null): string
 {
     $escape = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    // Konsultasi Data memakai tahap 'proses_cek': tampil sebagai "Proses Cek" dan diperlakukan setara 'diproses'.
+    $statusClassOf = static fn($s) => $s === 'proses_cek' ? 'diproses' : (in_array($s, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) ? $s : 'unknown');
+    $statusLabel = static fn($s) => $s === 'proses_cek' ? 'Proses Cek' : ucfirst((string)$s);
     $html = $visual
         ? '<section class="service-timeline-visual" aria-label="Riwayat pelayanan"><h3>Riwayat Pelayanan</h3>'
         : '<section class="service-timeline" aria-label="Riwayat pelayanan" style="margin:16px 0;padding:16px;border:1px solid #dbe3ec;border-radius:10px;background:#f8fafc"><h3 style="margin:0 0 12px;font-weight:600">Riwayat Pelayanan</h3>';
@@ -88,18 +101,21 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
     $last = end($history);
     $html .= $visual ? '<!--service-summary--><ol class="service-timeline-events">' : '<p>Pembaruan terakhir: <strong>' . ($last['id'] ? $escape($last['created_at_formatted']) : 'Riwayat perubahan belum tercatat') . '</strong></p><ol style="padding-left:22px;margin-top:12px">';
     foreach ($history as $index => $event) {
+        // Cetak KTP-el: pilihan/tahap pengambilan dicatat sebagai event 'selesai' bertipe pengambilan_*.
+        $ambil = str_starts_with((string)($event['event_type'] ?? ''), 'pengambilan_');
         if ($visual) {
-            $statusClass = in_array($event['status'], ['diajukan', 'diproses', 'selesai', 'ditolak'], true) ? $event['status'] : 'unknown';
+            $statusClass = $statusClassOf($event['status']);
             $progress = ($event['event_type'] ?? '') === 'progress_update';
             $latest = $index === array_key_last($history);
-            $html .= '<li class="service-timeline-event is-' . $statusClass . ($progress ? ' is-progress' : '') . ($latest ? ' is-latest' : '') . '"><span class="service-timeline-dot" aria-hidden="true"></span><div class="service-timeline-event-body"><div class="service-timeline-event-heading"><span class="service-timeline-badge is-' . $statusClass . '">' . $escape(ucfirst($event['status'])) . '</span>' . ($latest ? '<span class="service-timeline-latest">Terbaru</span>' : '') . '</div><div class="service-timeline-event-type">' . ($progress ? 'Pembaruan progres' : 'Tahap pelayanan') . '</div><div class="service-timeline-time">' . $escape($event['created_at_formatted']) . '</div>';
+            $html .= '<li class="service-timeline-event is-' . $statusClass . ($progress ? ' is-progress' : '') . ($latest ? ' is-latest' : '') . '"><span class="service-timeline-dot" aria-hidden="true"></span><div class="service-timeline-event-body"><div class="service-timeline-event-heading"><span class="service-timeline-badge is-' . $statusClass . '">' . $escape($statusLabel($event['status'])) . '</span>' . ($latest ? '<span class="service-timeline-latest">Terbaru</span>' : '') . '</div><div class="service-timeline-event-type">' . ($progress ? 'Pembaruan progres' : ($ambil ? 'Pengambilan KTP-el' : 'Tahap pelayanan')) . '</div><div class="service-timeline-time">' . $escape($event['created_at_formatted']) . '</div>';
             if (isset($event['actor_name'])) $html .= '<div class="service-timeline-actor">' . $escape($event['actor_name']) . ' · ' . $escape(str_replace('_', ' ', $event['actor_role'] ?? 'sistem')) . '</div>';
             if (!empty($event['alasan'])) $html .= '<p class="service-timeline-note">' . $escape($event['alasan']) . '</p>';
             $html .= '</div></li>';
             continue;
         }
-        $html .= '<li style="margin:12px 0"><strong>' . $escape(ucfirst($event['status'])) . '</strong> — ' . $escape($event['created_at_formatted']);
+        $html .= '<li style="margin:12px 0"><strong>' . $escape($statusLabel($event['status'])) . '</strong> — ' . $escape($event['created_at_formatted']);
         if (($event['event_type'] ?? '') === 'progress_update') $html .= '<div>Pembaruan progres</div>';
+        if ($ambil) $html .= '<div>Pengambilan KTP-el</div>';
         if (isset($event['actor_name'])) $html .= '<div>' . $escape($event['actor_name']) . ' · ' . $escape(str_replace('_', ' ', $event['actor_role'] ?? 'sistem')) . '</div>';
         if (!empty($event['alasan'])) $html .= '<div style="white-space:pre-wrap">' . $escape($event['alasan']) . '</div>';
         $html .= '</li>';
@@ -108,9 +124,9 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
     // Only measure the latest recorded submission cycle; never infer missing historical times.
     $start = null; $process = null; $finish = null; $processLabel = null;
     foreach ($history as $event) {
-        if (($event['event_type'] ?? '') === 'progress_update') continue;
+        if (($event['event_type'] ?? '') === 'progress_update' || str_starts_with((string)($event['event_type'] ?? ''), 'pengambilan_')) continue;
         if ($event['status'] === 'diajukan') { $start = $event['epoch']; $process = null; $finish = null; $processLabel = null; }
-        if ($event['status'] === 'diproses') {
+        if ($statusClassOf($event['status']) === 'diproses') {
             if ($finish !== null) { $start = null; $process = null; $finish = null; $processLabel = null; }
             if ($process === null) { $process = $event['epoch']; $processLabel = $event['created_at_formatted']; }
         }
@@ -122,8 +138,8 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
     };
     if ($visual) {
         $status = $currentStatus ?? ($last['id'] ? $last['status'] : 'Belum diketahui');
-        $statusClass = in_array($status, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) ? $status : 'unknown';
-        $summary = '<dl class="service-timeline-summary"><div><dt>Status saat ini</dt><dd><span class="service-timeline-badge is-' . $statusClass . '">' . $escape(ucfirst($status)) . '</span></dd></div><div><dt>Mulai diproses</dt><dd>' . ($processLabel !== null ? $escape($processLabel) : 'Belum tercatat') . '</dd></div><div><dt>Pembaruan terakhir</dt><dd>' . ($last['id'] ? $escape($last['created_at_formatted']) : 'Belum tercatat') . '</dd></div></dl>';
+        $statusClass = $statusClassOf($status);
+        $summary = '<dl class="service-timeline-summary"><div><dt>Status saat ini</dt><dd><span class="service-timeline-badge is-' . $statusClass . '">' . $escape($statusLabel($status)) . '</span></dd></div><div><dt>Mulai diproses</dt><dd>' . ($processLabel !== null ? $escape($processLabel) : 'Belum tercatat') . '</dd></div><div><dt>Pembaruan terakhir</dt><dd>' . ($last['id'] ? $escape($last['created_at_formatted']) : 'Belum tercatat') . '</dd></div></dl>';
         $html = str_replace('<!--service-summary-->', $summary, $html);
         $html .= '<div class="service-timeline-durations">';
     } else {
@@ -151,7 +167,7 @@ function serviceTrackingUpdate(mysqli $db, array $tables, callable $canAccess): 
     $status = trim((string)($_POST['status'] ?? ''));
     $note = trim((string)($_POST['alasan'] ?? ''));
     $ajax = ($_POST['status_ajax'] ?? '') === '1';
-    $transaction = false; $changed = false; $uploadCount = 0;
+    $transaction = false; $changed = false; $uploadCount = 0; $laporanSelesai = [];
     $response = ['success' => false]; $code = 422;
     try {
         if ($id < 1 || !in_array($table, $tables, true) || !in_array($table, serviceTrackingTables(), true)
@@ -197,6 +213,8 @@ function serviceTrackingUpdate(mysqli $db, array $tables, callable $canAccess): 
             if (!logPermohonanStatusHistory($db, $table, $id, $status, $note ?: null,
                 (int)$_SESSION['id_user'], (string)$_SESSION['role'], $progress ? 'progress_update' : 'status_update',
                 ['status_from' => $record['status'], 'actor_name' => (string)($_SESSION['nama'] ?? '')])) throw new RuntimeException('Gagal menyimpan riwayat status.');
+            // SIP PKK: laporan peristiwa yang ditindaklanjuti menjadi permohonan ini ikut Selesai.
+            if ($changed && $status === 'selesai') $laporanSelesai = siprima_laporan_ikut_selesai($db, $table, $id);
             $emailTable = $changed ? $db->query("SHOW TABLES LIKE 'tb_konfirmasi_dokumen_email'") : null;
             if ($emailTable && $emailTable->num_rows) {
                 $cancel = $db->prepare("UPDATE tb_konfirmasi_dokumen_email SET status_konfirmasi='dibatalkan', operator_id=NULL, operator_confirmed_at=NULL WHERE source_table=? AND permohonan_id=?");
@@ -228,6 +246,12 @@ function serviceTrackingUpdate(mysqli $db, array $tables, callable $canAccess): 
                 && buatNotifikasiStatusPermohonan($db, (int)$record['id_user'], $table, $id, $status, $note);
             if (!$notified && ($changed || $progress || $uploadCount) && function_exists('buatNotifikasi')) {
                 buatNotifikasi($db, (int)$record['id_user'], 'Pelayanan Diperbarui', $progress ? 'Permohonan masih Diproses. Catatan: ' . $note : ($changed ? 'Status permohonan menjadi ' . ucfirst($status) . ($note !== '' ? '. Catatan: ' . $note : '.') : 'Dokumen hasil tersedia pada detail permohonan.'), 'info', null, $table, $id);
+            }
+            foreach ($laporanSelesai as $lp) {
+                if (!function_exists('buatNotifikasi') || empty($lp['id_user'])) continue;
+                $jenisLaporan = siprima_laporan_jenis_label((string)$lp['jenis_peristiwa']);
+                buatNotifikasi($db, (int)$lp['id_user'], "Laporan $jenisLaporan Selesai",
+                    "Laporan $jenisLaporan untuk {$lp['nama_subjek']} selesai: permohonan " . siprima_laporan_layanan_label($table) . ' sudah diselesaikan Dukcapil.', 'success');
             }
         } catch (Throwable $e) { error_log('Notifikasi tracking gagal: ' . $e->getMessage()); }
         $response['history_html'] = serviceTrackingHtml($updatedHistory, true, $status);

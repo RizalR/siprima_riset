@@ -9,6 +9,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
 }
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 $notifikasi_candidates = [
     __DIR__ . '/../functions/notifikasi.php',
     dirname(__DIR__) . '/functions/notifikasi.php',
@@ -80,7 +81,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         error_log("Update status: ID=$id, Status=$status_baru, Alasan=$alasan");
 
-        if ($id <= 0 || !in_array($status_baru, ['diajukan', 'diproses', 'selesai', 'ditolak'])) {
+        // Penerimaan laporan dilakukan dengan membuat permohonan baru (status ikut permohonan),
+        // jadi di sini hanya penolakan yang diproses.
+        if ($id <= 0 || $status_baru !== 'ditolak') {
             $_SESSION['error_message'] = 'Data tidak valid.';
             error_log("Invalid data: ID=$id, Status=$status_baru");
             header('Location: petugas_desa_lapor_peristiwa.php');
@@ -125,8 +128,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             exit;
         }
 
-        // Update status di tb_laporan_peristiwa
-        $stmt = $koneksi->prepare("UPDATE tb_laporan_peristiwa SET status = ?, alasan = ?, updated_at = NOW() WHERE id_lapor = ?");
+        // Update status di tb_laporan_peristiwa (hanya laporan yang belum ditindaklanjuti)
+        $stmt = $koneksi->prepare("UPDATE tb_laporan_peristiwa SET status = ?, alasan = ?, updated_at = NOW()
+            WHERE id_lapor = ? AND permohonan_id IS NULL AND status IN ('diajukan', 'diproses')");
         if (!$stmt) {
             $_SESSION['error_message'] = 'Error preparing statement: ' . $koneksi->error;
             error_log("Prepare error: " . $koneksi->error);
@@ -142,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         error_log("Error: " . $stmt->error);
 
         if ($stmt->affected_rows === 0) {
-            $_SESSION['error_message'] = 'Tidak ada perubahan atau data sudah diproses.';
+            $_SESSION['error_message'] = 'Laporan sudah ditindaklanjuti atau sudah ditolak sebelumnya.';
         } else {
             // Ambil user_id pelapor untuk notifikasi
             $stmt_user = $koneksi->prepare("SELECT id_user, jenis_peristiwa, nama_subjek FROM tb_laporan_peristiwa WHERE id_lapor = ?");
@@ -174,22 +178,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         'danger'
                     );
                     $_SESSION['success_message'] = 'Status diubah ke Ditolak & notifikasi dikirim.';
-                } elseif ($status_baru === 'diproses') {
-                    buatNotifikasi($koneksi, $user_id_pelapor,
-                        "Laporan $jenis_label Sedang Diproses",
-                        "Laporan $jenis_label untuk $nama_subjek sedang diproses oleh petugas desa.",
-                        'info'
-                    );
-                    $_SESSION['success_message'] = 'Status diubah ke Diproses & notifikasi dikirim.';
-                } elseif ($status_baru === 'selesai') {
-                    buatNotifikasi($koneksi, $user_id_pelapor,
-                        "Laporan $jenis_label Selesai",
-                        "Laporan $jenis_label untuk $nama_subjek telah selesai diproses oleh petugas desa.",
-                        'success'
-                    );
-                    $_SESSION['success_message'] = 'Status diubah ke Selesai & notifikasi dikirim.';
-                } else {
-                    $_SESSION['success_message'] = 'Status berhasil diubah.';
                 }
             } else {
                 $_SESSION['success_message'] = 'Status diubah (user tidak ditemukan).';
@@ -200,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         
         // Redirect dengan parameter yang benar
         if (isset($_GET['detail_id'])) {
-            header('Location: petugas_desa_lapor_peristiwa.php?detail_id=' . $_GET['detail_id']);
+            header('Location: petugas_desa_lapor_peristiwa.php?detail_id=' . (int)$_GET['detail_id']);
         } else {
             header('Location: petugas_desa_lapor_peristiwa.php');
         }
@@ -406,8 +394,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($_GET['detail_id']) ? 'Detail Laporan Peristiwa' : 'Laporan Peristiwa' ?> - Petugas Desa</title>
-    <link rel="stylesheet" href="../admin.css">
-    <link rel="stylesheet" href="css/petugas_desa_lapor_peristiwa.css">
+    <link rel="stylesheet" href="css/petugas_desa_lapor_peristiwa.css?v=20261023-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
 </head>
@@ -561,6 +548,22 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 <div class="detail-value"><?= esc($detail_data['nama_ibu']) ?></div>
                             </div>
                         </div>
+
+                        <?php if ($detail_data['jenis_peristiwa'] === 'mati'): ?>
+                        <!-- Data Buku Pokok Pemakaman -->
+                        <div class="detail-card">
+                            <h3>Data Buku Pokok Pemakaman</h3>
+                            <?php foreach (siprima_pemakaman_isian() as $nama_isian => [$label_isian]):
+                                $nilai_isian = $detail_data[$nama_isian] ?? null;
+                                if ($nama_isian === 'jenis_kelamin') $nilai_isian = ['L' => 'Laki-laki', 'P' => 'Perempuan'][$nilai_isian] ?? null;
+                                if ($nama_isian === 'tanggal_dimakamkan' && $nilai_isian) $nilai_isian = date('d M Y', strtotime($nilai_isian)); ?>
+                            <div class="detail-row">
+                                <div class="detail-label"><?= esc($label_isian) ?></div>
+                                <div class="detail-value"><?= esc($nilai_isian) ?></div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php endif; ?>
                         
                         <!-- Keterangan -->
                         <?php if (!empty($detail_data['keterangan'])): ?>
@@ -623,22 +626,35 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                     </div>
                     <?php endif; ?>
                     
-                    <!-- Form Update Status -->
+                    <!-- Tindak lanjut: terima = buat permohonan baru (status laporan ikut permohonan), atau tolak -->
                     <div class="status-form-container">
-                        <h3>Ubah Status Laporan</h3>
-                        <form method="POST" class="status-form" action="petugas_desa_lapor_peristiwa.php?detail_id=<?= $detail_data['id_lapor'] ?>
-<?php echo csrf_input(); ?>">
+                        <?php if (siprima_laporan_bisa_ditindaklanjuti($detail_data)): ?>
+                        <h3>Tindak Lanjut Laporan</h3>
+                        <p class="tindak-lanjut-info">Jika laporan benar, buat permohonan
+                            <strong><?= esc(siprima_laporan_layanan_label(SIPRIMA_LAPORAN_TUJUAN[$detail_data['jenis_peristiwa']] ?? '')) ?></strong>
+                            ke Dukcapil. Data laporan terisi otomatis; lengkapi berkas lalu kirim.</p>
+                        <a class="update-btn btn-terima" href="<?= esc(siprima_laporan_url_permohonan($detail_data)) ?>">Terima &amp; Buat Permohonan</a>
+                        <form method="POST" class="status-form" action="petugas_desa_lapor_peristiwa.php?detail_id=<?= (int)$detail_data['id_lapor'] ?>">
+                            <?php echo csrf_input(); ?>
                             <input type="hidden" name="action" value="update_status_peristiwa">
-                            <input type="hidden" name="id" value="<?= $detail_data['id_lapor'] ?>">
-                            <select name="status" class="status-select" onchange="toggleAlasan(this)">
-                                <option value="diajukan" <?= ($detail_data['status'] ?? '') === 'diajukan' ? 'selected' : '' ?>>Diajukan</option>
-                                <option value="diproses" <?= ($detail_data['status'] ?? '') === 'diproses' ? 'selected' : '' ?>>Diproses</option>
-                                <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
-                            </select>
-                            <textarea name="alasan" placeholder="Tuliskan alasan penolakan (jika status ditolak)..." rows="3"><?= esc($detail_data['alasan'] ?? '') ?></textarea>
-                            <button type="submit" class="update-btn">Update Status</button>
+                            <input type="hidden" name="id" value="<?= (int)$detail_data['id_lapor'] ?>">
+                            <input type="hidden" name="status" value="ditolak">
+                            <label for="alasanTolak" class="tindak-lanjut-info">Atau tolak laporan (alasan wajib, dikirim ke pelapor):</label>
+                            <textarea id="alasanTolak" name="alasan" required maxlength="255" placeholder="Tuliskan alasan penolakan..." rows="3"></textarea>
+                            <button type="submit" class="update-btn btn-tolak">Tolak Laporan</button>
                         </form>
+                        <?php elseif (!empty($detail_data['permohonan_id'])): ?>
+                        <h3>Permohonan Tertaut</h3>
+                        <p class="tindak-lanjut-info">Laporan ini sudah diajukan sebagai permohonan
+                            <strong><?= esc(siprima_laporan_layanan_label((string)$detail_data['permohonan_tabel'])) ?> #<?= (int)$detail_data['permohonan_id'] ?></strong>.
+                            Status laporan mengikuti status permohonan di Dukcapil.</p>
+                        <a class="update-btn btn-terima" href="petugas_desa_status_permohonan.php">Lihat Status Permohonan</a>
+                        <?php else: ?>
+                        <h3>Status Laporan</h3>
+                        <p class="tindak-lanjut-info"><?= ($detail_data['status'] ?? '') === 'ditolak'
+                            ? 'Laporan ditolak. Menunggu pelapor memperbaiki dan mengajukan ulang.'
+                            : 'Laporan sudah selesai.' ?></p>
+                        <?php endif; ?>
                     </div>
                 </div>
                 
@@ -1007,17 +1023,6 @@ function previewDokumen(url, ext) {
     document.getElementById('previewModal').classList.add('show');
 }
 
-// Toggle Alasan Function
-function toggleAlasan(select) {
-    const textarea = select.parentElement.querySelector('textarea[name="alasan"]');
-    if (textarea) {
-        textarea.style.display = select.value === 'ditolak' ? 'block' : 'none';
-        if (select.value !== 'ditolak') {
-            textarea.value = '';
-        }
-    }
-}
-
 // Auto-hide toast notifications
 document.addEventListener('DOMContentLoaded', function() {
     const toasts = document.querySelectorAll('.toast');
@@ -1026,12 +1031,6 @@ document.addEventListener('DOMContentLoaded', function() {
             toast.remove();
         }, 5000);
     });
-    
-    // Set textarea display berdasarkan status saat ini
-    const statusSelect = document.querySelector('select[name="status"]');
-    if (statusSelect) {
-        toggleAlasan(statusSelect);
-    }
 });
 
 // Tutup modal saat klik luar

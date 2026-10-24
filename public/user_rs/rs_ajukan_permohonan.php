@@ -2,6 +2,8 @@
 require_once '../error_handler.php';
 // Gunakan middleware khusus RS
 include '../../app/middleware/user_rs_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+$aktif = layanan_aktif_pintu('rs');
 
 
 $flash_success = null;
@@ -19,6 +21,7 @@ if (isset($_SESSION['success_message'])) {
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/rs_ajukan_permohonan.css">
+  <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
   <link rel="icon" href="../assets/st sehati.png" type="image/png">
 </head>
 <body>
@@ -74,12 +77,12 @@ if (isset($_SESSION['success_message'])) {
         <div class="service-grid">
 
           <!-- Akta Kelahiran -->
-          <a href="rs_akta_kelahiran.php" class="service-card akta-kelahiran" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['akta_kelahiran'], 'rs_akta_kelahiran.php', 'service-card akta-kelahiran') ?>
             <div class="icon">👶</div>
             <h3>Akta Kelahiran</h3>
             <p>Ajukan permohonan pembuatan Akta Kelahiran untuk bayi yang baru lahir di <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?>. Pastikan Anda memiliki surat keterangan lahir dari dokter/bidan.</p>
             <button class="btn-select">Ajukan Akta Kelahiran</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['akta_kelahiran']) ?>
 
           <a href="rs_generate_nama_bayi.php" class="service-card" style="text-decoration:none;color:inherit">
             <div class="icon" aria-hidden="true">✨</div>
@@ -89,12 +92,12 @@ if (isset($_SESSION['success_message'])) {
           </a>
 
           <!-- Akta Kematian -->
-          <a href="rs_akta_kematian.php" class="service-card akta-kematian" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['akta_kematian'], 'rs_akta_kematian.php', 'service-card akta-kematian') ?>
             <div class="icon">🕊️</div>
             <h3>Akta Kematian</h3>
             <p>Ajukan permohonan pembuatan Akta Kematian untuk pasien yang meninggal di <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?>. Dilengkapi dengan surat keterangan meninggal dari dokter.</p>
             <button class="btn-select">Ajukan Akta Kematian</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['akta_kematian']) ?>
 
         </div>
 

@@ -24,7 +24,8 @@ $tablesToCheck = [
     'tb_akta_kematian',
     'tb_laporan_peristiwa',
     'tb_pindah_alamat',      // TAMBAHKAN TABEL INI
-    'tb_pindah_online'       // TAMBAHKAN TABEL INI
+    'tb_pindah_online',      // TAMBAHKAN TABEL INI
+    'tb_cetak_ktp'
 ];
 
 foreach ($tablesToCheck as $tbl) {

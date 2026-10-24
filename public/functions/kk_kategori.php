@@ -81,7 +81,7 @@ function siprima_kk_layanan_config(string $kategori): ?array
     return $config[$kategori] ?? null;
 }
 
-// Field tambahan kartu perubahan data (tidak ada di formulir F-1.01).
+// Nama ayah/ibu per anggota: field tambahan kartu perubahan data dan KK Baru (ikut dicetak di F-1.01).
 function siprima_kk_perubahan_field_tambahan(): array
 {
     return [
@@ -220,62 +220,14 @@ function siprima_kk_layanan_validasi(array $config, string $nama, string $nik, s
 }
 
 /**
- * Menyimpan unggahan $_FILES['dokumen'] ke folder permohonan. Tipe dokumen berasal dari klien,
- * jadi dibatasi pada dokumen wajib kategori + 'lainnya'; tipe lain dicatat sebagai 'lainnya'.
- * Membutuhkan upload_compat.php. Pesan gagal ditambahkan ke $errors.
+ * Menyimpan unggahan $_FILES['dokumen'] ke folder permohonan; tipe dokumen dibatasi pada dokumen
+ * wajib kategori + 'lainnya'. Membutuhkan upload_compat.php. Pesan gagal ditambahkan ke $errors.
  */
 function siprima_kk_layanan_simpan_unggahan(string $kategori, array $docTypes, string $folderAbs, string $folderRel, array &$errors): array
 {
-    $files = $_FILES['dokumen'] ?? null;
-    if (!is_array($files) || !is_array($files['name'] ?? null)) return [];
-
-    if (!is_dir($folderAbs) && !mkdir($folderAbs, 0755, true)) {
-        $errors[] = 'Gagal membuat folder penyimpanan dokumen.';
-        return [];
-    }
-    if (!file_exists($folderAbs . '.htaccess')) {
-        file_put_contents($folderAbs . '.htaccess',
-            "Order Deny,Allow\nDeny from all\n<Files ~ \"\.(jpg|jpeg|png|gif)$\">\nAllow from all\n</Files>");
-    }
-
     $izin = array_keys(siprima_kk_layanan_config($kategori)['wajib'] ?? []);
     $izin[] = 'lainnya';
-    $hasil = [];
-    foreach ($files['name'] as $i => $nama) {
-        $kode = (int)($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
-        if ($kode === UPLOAD_ERR_NO_FILE) continue;
-        $fileName = basename((string)$nama);
-        if ($kode !== UPLOAD_ERR_OK) {
-            $errors[] = "File {$fileName}: " . siprima_upload_error_message($kode);
-            continue;
-        }
-
-        $docType = (string)($docTypes[$i] ?? 'lainnya');
-        if (!in_array($docType, $izin, true)) $docType = 'lainnya';
-        $fileSize = (int)$files['size'][$i];
-        $fileType = '';
-        $ext = '';
-        $pesan = siprima_validate_uploaded_image($files['tmp_name'][$i], $fileName, $fileSize, 1024 * 1024, $fileType, $ext);
-        if ($pesan !== '') {
-            $errors[] = $pesan;
-            continue;
-        }
-
-        $newName = $docType . '_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-        if (!move_uploaded_file($files['tmp_name'][$i], $folderAbs . $newName)) {
-            $errors[] = "File {$fileName}: Gagal menyimpan file";
-            continue;
-        }
-        $hasil[] = [
-            'path' => $folderRel . $newName,
-            'type' => $docType,
-            'original_name' => $fileName,
-            'uploaded_name' => $newName,
-            'size' => $fileSize,
-            'uploaded_at' => date('Y-m-d H:i:s'),
-        ];
-    }
-    return $hasil;
+    return siprima_simpan_unggahan_dokumen($izin, $docTypes, $folderAbs, $folderRel, $errors);
 }
 
 // Label dokumen wajib yang belum ada di daftar dokumen final (lama yang dipertahankan + baru).

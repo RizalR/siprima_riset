@@ -75,7 +75,7 @@ function service_hours_register_notice(): void
         $script = '<script type="application/json" id="service-availability-state">' . $state . '</script>'
             . '<link rel="stylesheet" href="../assets/css/service-notice.css?v=20260906-2">'
             . '<script src="../assets/js/service-notice.js?v=20260906-1"></script>'
-            . '<script src="../assets/js/service-availability.js?v=20260906-3"></script>';
+            . '<script src="../assets/js/service-availability.js?v=20261024-1"></script>';
         return str_ireplace('</body>', $script . '</body>', $html);
     });
 }

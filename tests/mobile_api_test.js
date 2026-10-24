@@ -37,7 +37,7 @@ function worker(command,input) {
   env={...process.env,SIPRIMA_ISOLATED_TEST:'1',MOBILE_API_TEST_ROOT:app,TEST_DB_PORT:String(dbPort),DB_HOST:'127.0.0.1',DB_PORT:String(dbPort),DB_USER:'root',DB_PASS:'',DB_NAME:'siprima_mobile_test',
     APP_ENV:'local',APP_PUBLIC_URL:'https://example.invalid',MOBILE_API_ENABLED:'true',MOBILE_API_ALLOW_HTTP:'true',APP_DEBUG:'false',SMTP_HOST:'',SMTP_USERNAME:'',LOGIN_THROTTLE_DIR:path.join(tmp,'throttle')};
   for(const dir of ['app/Api','app/security','public/functions']) for(const file of fs.readdirSync(path.join(root,dir))) if(file.endsWith('.php'))copy(dir+'/'+file);
-  for(const file of ['app/config/env_loader.php','app/config/service_hours.php','app/config/document_features.php','public/api/v1/index.php','public/user/upload_compat.php','public/user/functions/feedback_validation.php','sql/mobile_api_migrate.php','sql/20260913_mobile_api.sql','tools/mobile_dev_router.php']) copy(file);
+  for(const file of ['app/config/env_loader.php','app/config/service_hours.php','app/config/document_features.php','app/config/layanan_aktif.php','public/api/v1/index.php','public/user/upload_compat.php','public/user/functions/feedback_validation.php','sql/mobile_api_migrate.php','sql/20260913_mobile_api.sql','tools/mobile_dev_router.php']) copy(file);
   for(const file of fs.readdirSync(path.join(root,'app/data/fonts'))) copy('app/data/fonts/'+file);
   const data=path.join(tmp,'mysql');
   run(mysqld,['--no-defaults','--initialize-insecure','--basedir='+path.dirname(path.dirname(mysqld)),'--datadir='+data]);

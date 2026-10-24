@@ -5,7 +5,11 @@ require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
 require_once __DIR__ . '/../../app/config/document_features.php';
 include '../../app/middleware/petugas_desa_only.php';
 service_hours_guard_submission();
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('add', 'akta_kematian');
 include '../../app/config/koneksi.php';;
+require_once __DIR__ . '/../functions/notifikasi.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -56,6 +60,23 @@ $selected_desa = $user_desa_id; // SELALU sesuai user
 $pre_nama_kecamatan = $nama_kecamatan_user;
 $pre_nama_desa = $nama_desa_user;
 
+// SIP PKK: tindak lanjut laporan peristiwa warga (tombol "Terima & Buat Permohonan").
+$lapor_id = (int)($_POST['lapor_id'] ?? $_GET['lapor_id'] ?? 0);
+$laporan = $lapor_id ? siprima_laporan_tindak_lanjut($koneksi, $lapor_id, 'tb_akta_kematian', (int)$user_desa_id, (string)$nama_desa_user) : null;
+if ($lapor_id && !$laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $_SESSION['error_message'] = 'Laporan tidak ditemukan atau sudah ditindaklanjuti.';
+    header('Location: petugas_desa_lapor_peristiwa.php');
+    exit;
+}
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    // Isian awal dari laporan; form mengisi nilai dari $_POST (pola isi ulang yang sudah ada).
+    $_POST += [
+        'nama_meninggal' => $laporan['nama_subjek'], 'nik_meninggal' => $laporan['nik_subjek'],
+        'tempat' => $laporan['tempat_lahir_mati'], 'tanggal_kematian' => $laporan['tanggal_lahir_mati'],
+        'nama_ayah' => $laporan['nama_ayah'], 'nama_ibu' => $laporan['nama_ibu'], 'dusun' => $laporan['dusun'] ?? '',
+    ];
+}
+
 // Jika form disubmit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validasi: Pastikan kecamatan/desa sesuai dengan user
@@ -68,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         (isset($_POST['id_desa']) && (int)$_POST['id_desa'] != $user_desa_id)) {
         $errors[] = 'Anda tidak memiliki akses untuk mengubah kecamatan/desa tujuan.';
     }
+    if ($lapor_id && !$laporan) $errors[] = 'Laporan yang ditindaklanjuti tidak ditemukan atau sudah ditindaklanjuti.';
 
     // data orang yang meninggal
     $dusun = trim($_POST['dusun'] ?? '');
@@ -127,6 +149,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $today = date('Y-m-d');
     if ($tanggal_kematian > $today) {
         $errors[] = 'Tanggal kematian tidak boleh lebih dari hari ini.';
+    }
+
+    // Data Buku Pokok Pemakaman: hanya input langsung; tindak lanjut laporan sudah membawanya di laporan.
+    $pemakaman = siprima_pemakaman_kosong();
+    if (!$laporan) {
+        [$pemakaman, $errors_pemakaman] = siprima_pemakaman_dari_post($_POST, $tanggal_kematian);
+        $errors = array_merge($errors, $errors_pemakaman);
     }
 
     // Formulir F-2.01 dibuat sistem: pernyataan dan tanda tangan petugas (sebagai pemohon) wajib.
@@ -315,14 +344,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              nama_kecamatan, nama_desa, dusun, Nama_meninggal, Nik_meninggal, 
              tanggal_kematian, Tempat, Nama_Ayah, Nik_ayah, Nama_Ibu, Nik_ibu,
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
-             dokumen, keterangan, status, nama_folder, formulir_dibuat_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+             dokumen, keterangan, status, nama_folder, formulir_dibuat_at,
+             jenis_kelamin, umur, rt, rw, sebab_kematian, tanggal_dimakamkan, lokasi_makam, nomor_makam,
+             nama_ahli_waris, no_hp_ahli_waris, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
         
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
         } else {
-            // 27 parameter, urut sama dengan daftar kolom di atas.
-            $stmt->bind_param("iiissssssssssssssssssssssss",
+            // 37 parameter, urut sama dengan daftar kolom di atas (10 terakhir: data pemakaman, NULL bila tindak lanjut laporan).
+            $stmt->bind_param("iiisssssssssssssssssssssssssissssssss",
                 $user_id,           // i
                 $id_kecamatan,      // i
                 $id_desa,           // i
@@ -349,15 +381,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $keterangan,        // s
                 $status,            // s
                 $folderName,        // s - nama folder
-                $formulir_dibuat_at // s (string|null)
+                $formulir_dibuat_at, // s (string|null)
+                $pemakaman['jenis_kelamin'],
+                $pemakaman['umur'],  // i
+                $pemakaman['rt'],
+                $pemakaman['rw'],
+                $pemakaman['sebab_kematian'],
+                $pemakaman['tanggal_dimakamkan'],
+                $pemakaman['lokasi_makam'],
+                $pemakaman['nomor_makam'],
+                $pemakaman['nama_ahli_waris'],
+                $pemakaman['no_hp_ahli_waris']
             );
             
-            if ($stmt->execute()) {
+            // Permohonan dan tautan laporan disimpan dalam satu transaksi.
+            if ($laporan) $koneksi->begin_transaction();
+            $tersimpan = $stmt->execute()
+                && (!$laporan || siprima_laporan_tautkan($koneksi, $laporan, 'tb_akta_kematian', (int)$stmt->insert_id));
+            if ($tersimpan) {
+                if ($laporan) {
+                    $koneksi->commit();
+                    siprima_laporan_notif_diproses($koneksi, $laporan, 'Akta Kematian');
+                }
                 $_SESSION['success_message'] = 'Permohonan Akta Kematian berhasil diajukan untuk ' . $nama_kecamatan_user . ' / ' . $nama_desa_user . '.';
                 header('Location: petugas_desa_status_permohonan.php');
                 exit;
             } else {
-                $errors[] = 'Database error: ' . $stmt->error;
+                if ($laporan) $koneksi->rollback();
+                $errors[] = $stmt->error !== '' ? 'Database error: ' . $stmt->error
+                    : 'Laporan sudah ditindaklanjuti petugas lain. Permohonan tidak disimpan.';
             }
             $stmt->close();
         }
@@ -532,8 +584,15 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             <p><strong>Kecamatan:</strong> <?= esc($nama_kecamatan_user) ?> | <strong>Desa:</strong> <?= esc($nama_desa_user) ?></p>
           </div>
 
+            <?php if ($laporan): ?>
+            <div class="info-box">
+              <p><strong>Tindak lanjut laporan #<?= (int)$laporan['id_lapor'] ?></strong> dari <?= esc($laporan['nama_pelapor']) ?>.
+                Data laporan sudah terisi; periksa dan lengkapi berkas akta kematian, lalu kirim.</p>
+            </div>
+            <?php endif; ?>
           <form method="POST" enctype="multipart/form-data" class="space-y-4" id="aktaKematianForm">
 <?php echo csrf_input(); ?>
+            <?php if ($laporan): ?><input type="hidden" name="lapor_id" value="<?= (int)$laporan['id_lapor'] ?>"><?php endif; ?>
 
             <!-- Data Pemohon (otomatis terisi) -->
             <div class="form-grid-2">
@@ -626,6 +685,21 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                 <input type="date" name="tanggal_kematian" id="tanggal_kematian" value="<?= esc($_POST['tanggal_kematian'] ?? '') ?>" required class="input" max="<?php echo date('Y-m-d'); ?>">
               </div>
             </div>
+
+            <?php if (!$laporan): ?>
+            <!-- Data Buku Pokok Pemakaman (input langsung; dusun memakai isian Alamat/Dusun di atas) -->
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">Data Buku Pokok Pemakaman</h3>
+            <p class="helper">Data ini langsung tercatat di Buku Pokok Pemakaman desa.</p>
+            <div class="form-grid-2" id="dataPemakaman">
+              <?php foreach (siprima_pemakaman_kolom_akta() as $nama_isian): [$label_isian, , $wajib_isian] = siprima_pemakaman_isian()[$nama_isian]; ?>
+              <div>
+                <label class="field-label"><?= esc($label_isian) ?><?= $wajib_isian ? ' <span style="color:red">*</span>' : ' (Opsional)' ?></label>
+                <?= siprima_pemakaman_input($nama_isian, $_POST[$nama_isian] ?? '', $nama_isian === 'jenis_kelamin' ? 'select' : 'input') ?>
+              </div>
+              <?php endforeach; ?>
+            </div>
+            <script>document.querySelectorAll('#dataPemakaman [data-wajib]').forEach((el) => { el.required = true; });</script>
+            <?php endif; ?>
 
             <!-- Data Orang Tua (REQUIRED) -->
             <h3 style="margin-top: 30px; margin-bottom: 15px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;">Data Orang Tua <span style="color:red">*</span></h3>

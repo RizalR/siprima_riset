@@ -26,13 +26,58 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     catch (Throwable $e) { $koneksi->rollback(); $error = 'Password belum dapat diubah. Hubungi administrator.'; }
 }
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ganti Password Sementara — SIPRIMA</title><link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1"><script src="assets/js/password_rules.js?v=20260922-1" defer></script></head><body><main>
-<h1>Ganti Password Sementara</h1>
-<?php if ($success): ?><p>Password berhasil diubah. <a href="login.php">Login kembali</a>.</p>
-<?php else: ?><p>Anda perlu mengganti password sementara sebelum menggunakan layanan.</p><p><?=htmlspecialchars($error, ENT_QUOTES, 'UTF-8')?></p><p><?=htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8')?></p>
-<form method="post"><?=csrf_input()?><span data-password-rules-config="<?=htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8')?>" hidden></span>
-<p><label>Password sementara <input type="password" name="current_password" required autocomplete="current-password"></label></p>
-<p><label>Password baru <input type="password" id="newPassword" name="new_password" data-password-rules required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
-<p><label>Konfirmasi password <input type="password" id="confirmPassword" name="confirm_password" data-password-match="newPassword" required minlength="8" maxlength="72" autocomplete="new-password"></label></p>
-<button type="submit">Simpan password</button></form><p><a href="logout.php">Keluar</a></p>
-<?php endif; ?></main></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Ganti Password Sementara — SIPRIMA</title>
+    <link rel="stylesheet" href="assets/css/password_reset.css">
+    <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
+    <script src="assets/js/security_password.js" defer></script>
+    <script src="assets/js/password_rules.js?v=20260922-1" defer></script>
+</head>
+<body>
+<main class="reset-page">
+    <a class="brand" href="login.php" aria-label="SIPRIMA — halaman login"><span class="brand-mark" aria-hidden="true">S</span><span>SIPRIMA<small>KABUPATEN GORONTALO</small></span></a>
+    <section class="reset-card" aria-labelledby="reset-title">
+        <header class="card-header"><span class="eyebrow">KEAMANAN AKUN</span><span class="secure-badge">Password sementara</span></header>
+        <div class="card-content">
+        <?php if ($success): ?>
+            <div class="status-icon" aria-hidden="true">✓</div>
+            <h1 id="reset-title">Password berhasil diubah</h1>
+            <p class="intro" role="status">Akun Anda siap digunakan. Silakan masuk dengan password baru Anda.</p>
+            <a class="primary-button" href="login.php">Masuk ke akun</a>
+        <?php else: ?>
+            <h1 id="reset-title">Ganti password sementara</h1>
+            <p class="intro">Anda perlu mengganti password sementara dengan password baru sebelum menggunakan layanan.</p>
+            <?php if ($error !== ''): ?>
+                <div class="alert" role="alert"><strong>Password belum diubah</strong><p><?=htmlspecialchars($error, ENT_QUOTES, 'UTF-8')?></p></div>
+            <?php endif; ?>
+            <form method="post" autocomplete="off">
+                <?=csrf_input()?>
+                <span data-password-rules-config="<?=htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8')?>" hidden></span>
+                <div class="field">
+                    <label for="currentPassword">Password sementara</label>
+                    <div class="password-input"><input id="currentPassword" type="password" name="current_password" required autocomplete="current-password"><button class="password-toggle" type="button" data-password-target="currentPassword" aria-controls="currentPassword" aria-label="Tampilkan password sementara" aria-pressed="false" hidden>Lihat</button></div>
+                </div>
+                <div class="field">
+                    <label for="newPassword">Password baru</label>
+                    <div class="password-input"><input id="newPassword" type="password" name="new_password" data-password-rules required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="passwordHelp"><button class="password-toggle" type="button" data-password-target="newPassword" aria-controls="newPassword" aria-label="Tampilkan password baru" aria-pressed="false" hidden>Lihat</button></div>
+                </div>
+                <aside class="password-help" id="passwordHelp"><strong>Gunakan kombinasi yang aman</strong><p><?=htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8')?></p></aside>
+                <div class="field">
+                    <label for="confirmPassword">Konfirmasi password</label>
+                    <div class="password-input"><input id="confirmPassword" type="password" name="confirm_password" data-password-match="newPassword" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="confirmHelp"><button class="password-toggle" type="button" data-password-target="confirmPassword" aria-controls="confirmPassword" aria-label="Tampilkan konfirmasi password" aria-pressed="false" hidden>Lihat</button></div>
+                    <p class="field-note" id="confirmHelp">Ketik ulang password baru Anda.</p>
+                </div>
+                <button class="primary-button" type="submit">Simpan password baru <span aria-hidden="true">→</span></button>
+            </form>
+            <a class="back-link" href="logout.php"><span aria-hidden="true">←</span> Keluar</a>
+        <?php endif; ?>
+        </div>
+    </section>
+    <footer>Jaga kerahasiaan password Anda.<br>Jangan bagikan kepada siapa pun.</footer>
+</main>
+</body>
+</html>

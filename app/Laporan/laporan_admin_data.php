@@ -65,6 +65,7 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
         'Akta Kematian RS (ST SEHATI)' => ['table' => 'tb_akta_kematian_rs', 'pk' => 'id', 'judul' => 'nama_meninggal', 'nik' => 'nik_pemohon'],
         'Pindah Alamat' => ['table' => 'tb_pindah_alamat', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
         'Pindah Masuk' => ['table' => 'tb_pindah_online', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
+        'Cetak KTP-el' => ['table' => 'tb_cetak_ktp', 'pk' => 'id', 'judul' => 'nama_pemilik', 'nik' => 'nik_pemohon'],
         'SIP PKK' => ['table' => 'tb_laporan_peristiwa', 'pk' => 'id_lapor', 'judul' => 'nama_subjek', 'nik' => 'nik_pelapor'],
     ];
 

@@ -1,6 +1,8 @@
 <?php
 require_once '../error_handler.php';
 include '../../app/middleware/user_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+$aktif = layanan_aktif_pintu('umum');
 $flash_success = null;
 if (isset($_SESSION['success_message'])) {
     $flash_success = $_SESSION['success_message'];
@@ -18,6 +20,7 @@ if (isset($_SESSION['success_message'])) {
   <link rel="stylesheet" href="css/ajukan_permohonan.css?v=20260927-2">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
 </head>
 <body>
 
@@ -52,52 +55,68 @@ if (isset($_SESSION['success_message'])) {
         <div class="service-grid">
 
           <!-- Laporkan Peristiwa -->
-          <a href="lapor_peristiwa.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['lapor_peristiwa'], 'lapor_peristiwa.php') ?>
             <div class="icon">⚠️</div>
             <h3>Laporkan Peristiwa</h3>
             <p>Untuk dasawisma melaporkan peristiwa lahir/mati/penduduk rentan adminduk</p>
             <button class="btn-select">Lapor Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['lapor_peristiwa']) ?>
 
           <!-- Kartu Keluarga -->
-          <a href="kk_pilih_jenis.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['kk'], 'kk_pilih_jenis.php') ?>
             <div class="icon">👨‍👩‍👧‍👦</div>
             <h3>Kartu Keluarga</h3>
             <p>Ajukan KK baru, KK hilang, cetak biodata, atau perubahan data Kartu Keluarga.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['kk']) ?>
+
+          <!-- Cetak KTP-el -->
+          <?= layanan_aktif_kartu_buka($aktif['cetak_ktp'], 'ktp_pilih_jenis.php') ?>
+            <div class="icon">🪪</div>
+            <h3>Cetak KTP-el</h3>
+            <p>Cetak ulang KTP-el yang hilang atau rusak, milik sendiri atau milik orang lain (dengan surat kuasa).</p>
+            <button class="btn-select">Ajukan Sekarang</button>
+          <?= layanan_aktif_kartu_tutup($aktif['cetak_ktp']) ?>
 
           <!-- Pindah Alamat -->
-          <a href="pindah_alamat.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['pindah_alamat'], 'pindah_alamat.php') ?>
             <div class="icon">🏠</div>
             <h3>Pindah Alamat</h3>
             <p>Ajukan permohonan pindah alamat antar desa / kecamatan / kab / kota / Provinsi.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['pindah_alamat']) ?>
 
           <!-- Pindah Online / dari luar kabupaten -->
-          <a href="pindah_online.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['pindah_online'], 'pindah_online.php') ?>
             <div class="icon">✈️</div>
             <h3><span class="judul-lengkap">Pindah Masuk (Asal Luar Kab Gorontalo)</span><span class="judul-mobile">Pindah Masuk</span></h3>
             <p>Ajukan permohonan pindah alamat asal alamat luar Kabupaten Gorontalo ke Kabupaten Gorontalo.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['pindah_online']) ?>
 
           <!-- Akta Kelahiran -->
-          <a href="akta_kelahiran_pilih_jenis.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['akta_kelahiran'], 'akta_kelahiran_pilih_jenis.php') ?>
             <div class="icon">👶</div>
             <h3>Akta Kelahiran</h3>
             <p>Akta baru (belum/sudah ber-NIK), akta hilang, atau pembaruan akta lama ke TTE barcode.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['akta_kelahiran']) ?>
 
           <!-- Akta Kematian -->
-          <a href="akta_kematian.php" class="service-card" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['akta_kematian'], 'akta_kematian.php') ?>
             <div class="icon">🕊️</div>
             <h3>Akta Kematian</h3>
             <p>Ajukan permohonan pembuatan Akta Kematian sebagai bukti hukum atas kematian seseorang.</p>
             <button class="btn-select">Ajukan Sekarang</button>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['akta_kematian']) ?>
+
+          <!-- Konsultasi Data -->
+          <?= layanan_aktif_kartu_buka($aktif['konsultasi_data'], 'konsultasi_data_ajukan.php') ?>
+            <div class="icon">🔎</div>
+            <h3>Konsultasi Data</h3>
+            <p>Minta operator kecamatan mengecek data kependudukan atau pemutakhiran data.</p>
+            <button class="btn-select">Ajukan Sekarang</button>
+          <?= layanan_aktif_kartu_tutup($aktif['konsultasi_data']) ?>
         </div>
 
         <!-- Info Box -->

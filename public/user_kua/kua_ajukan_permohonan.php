@@ -2,6 +2,8 @@
 require_once '../error_handler.php';
 // Gunakan user_kua_only.php untuk validasi khusus KUA
 include '../../app/middleware/user_kua_only.php'; // Validasi user KU
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+$aktif = layanan_aktif_pintu('kua');
 
 $flash_success = null;
 if (isset($_SESSION['success_message'])) {
@@ -18,6 +20,7 @@ if (isset($_SESSION['success_message'])) {
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/kua_ajukan_permohonan.css">
+  <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
   <link rel="icon" href="../assets/PASUTRI.png" type="image/png">
 </head>
 <body>
@@ -86,7 +89,7 @@ if (isset($_SESSION['success_message'])) {
 
         <div class="service-grid">
           <!-- Kartu Keluarga Khusus KUA -->
-          <a href="kua_kartukeluarga.php" class="service-card kua" style="text-decoration: none; color: inherit;">
+          <?= layanan_aktif_kartu_buka($aktif['kk'], 'kua_kartukeluarga.php', 'service-card kua') ?>
             <div class="icon">👨‍👩‍👧‍👦</div>
             <h3>Kartu Keluarga</h3>
             <p>Ajukan permohonan pembuatan Kartu Keluarga baru untuk pasangan suami istri yang baru menikah 
@@ -96,7 +99,7 @@ if (isset($_SESSION['success_message'])) {
               Kartu Keluarga orang tua dari suami/istri serta dokumen biodata untuk suami dan istri
             </p>
             <span class="btn-select">Ajukan Sekarang</span>
-          </a>
+          <?= layanan_aktif_kartu_tutup($aktif['kk']) ?>
         </div>
 
         <!-- Info Box Khusus KUA -->

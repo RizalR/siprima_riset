@@ -22,6 +22,8 @@ if ($config === null) {
     header('Location: petugas_desa_kk_pilih_jenis.php');
     exit;
 }
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('add', 'kk', $kategori);
 
 // Ambil data user untuk auto-fill pemohon
 $stmt_user = $koneksi->prepare("SELECT

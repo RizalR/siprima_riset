@@ -73,8 +73,9 @@ $faqBagian = [
                 '<ul><li>Kartu Keluarga: KK baru, tambah anggota, pisah KK, KK hilang, cetak biodata, dan perubahan data</li>'
                 . '<li>Akta Kelahiran: bayi baru lahir, sudah punya NIK tetapi belum punya akta, akta hilang, dan pembaruan akta lama ke akta ber-TTE</li>'
                 . '<li>Akta Kematian</li><li>Pindah Alamat di dalam Kabupaten Gorontalo</li><li>Pindah Masuk dari luar Kabupaten Gorontalo</li>'
+                . '<li>Cetak KTP-el: KTP-el milik sendiri atau milik orang lain (dengan Surat Kuasa F-1.07 bermaterai)</li>'
                 . '<li>Lapor peristiwa lewat ' . $faqMenuLapor . '</li></ul>'
-                . '<p>Perekaman KTP-el memerlukan foto dan sidik jari secara langsung, sehingga belum bisa diajukan lewat SIPRIMA.</p>', ''],
+                . '<p>Perekaman KTP-el memerlukan foto dan sidik jari secara langsung, sehingga belum bisa diajukan lewat SIPRIMA. Menu Cetak KTP-el hanya untuk yang sudah pernah merekam.</p>', ''],
             ['berkas', 'Berkas apa saja yang perlu disiapkan?',
                 '<p>Siapkan foto berkas berikut sesuai layanan yang dipilih:</p>' . $faqHtmlBerkas
                 . '<p>Berkas lain bisa ditambahkan di bagian dokumen opsional bila diperlukan.</p>', ''],
@@ -137,6 +138,12 @@ $faqBagian = [
             ['ktp-luar', 'Bisakah mencetak KTP-el di luar Kabupaten Gorontalo?',
                 '<p>Bisa, bila sudah pernah melakukan perekaman dan KTP-el hilang atau rusak di luar domisili, dengan syarat tidak ada perubahan data.</p>',
                 'Pasal 15 Permendagri Nomor 8 Tahun 2016'],
+            ['ktp-cetak', 'Apa syarat Cetak KTP-el lewat SIPRIMA dan kapan KTP-el bisa diambil?',
+                '<p>KTP-el milik sendiri: foto KTP-el atau Surat Keterangan Hilang KTP-el dari Polsek, dan foto selfie memegang KTP-el/surat keterangan hilang tersebut.</p>'
+                . '<p>KTP-el milik sendiri bersama anggota yang masih 1 KK: foto KTP-el atau Surat Keterangan Hilang KTP-el tiap anggota, satu foto KK, dan satu foto selfie pemohon memegang KK atau surat keterangan hilang. Tidak perlu surat kuasa.</p>'
+                . '<p>KTP-el milik orang lain: untuk setiap pemilik, foto KTP-el/surat keterangan hilang, foto Formulir F-1.07 Surat Kuasa yang ditandatangani di atas materai, dan foto pemohon memegang surat kuasa tersebut (pengajuan lewat petugas desa: foto selfie pemohon KTP bersama petugas desa memegang surat kuasa). Satu pengajuan bisa untuk lebih dari satu orang.</p>'
+                . '<p>Bila status permohonan sudah <strong>Selesai</strong>, KTP-el sudah dicetak. Pilih cara pengambilan di menu Status Permohonan: <strong>ambil di kantor</strong> (lihat catatan petugas untuk lokasi atau jadwal) atau <strong>COD</strong> (dikirim ke alamat Anda, ongkos kirim dibayar kepada kurir). Pilihan dapat diganti selama petugas belum memproses pengambilan.</p>',
+                ''],
             ['ktp-ubah', 'Data di KTP-el berubah atau alamat terdampak pemekaran wilayah. Apakah wajib lapor?',
                 '<p>Ya. Setiap perubahan data di KTP-el wajib dilaporkan ke Disdukcapil untuk diganti, termasuk perubahan alamat karena pemekaran wilayah. Hal ini juga berlaku untuk KK dan KIA.</p><p>Pas foto KTP-el dapat diganti bila terjadi perubahan fisik yang permanen atau KTP-el rusak.</p>',
                 'Pasal 64 ayat (8) UU Nomor 24 Tahun 2013; Pasal 13 Permendagri Nomor 74 Tahun 2015'],

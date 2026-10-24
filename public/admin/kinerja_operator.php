@@ -56,11 +56,11 @@ $stats = $selected ?? ($data['total'] ?? kinerjaEmpty());
         <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
         <li><a href="laporan_admin.php">Laporan &amp; Analisis</a></li>
         <li><a href="kinerja_operator.php" aria-current="page">Kinerja Operator</a></li>
-        <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li>
+        <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li><li><a href="sip_pkk.php">SIP PKK</a></li>
         <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
         <li><a href="whistleblowing.php">Whistleblowing</a></li>
         <li><a href="formulir.php">Formulir Kependudukan</a></li>
-        <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li>
+        <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li><li><a href="aktivasi_layanan.php">Aktivasi Layanan</a></li>
         <li><a href="../logout.php">Logout</a></li>
     </ul></nav>
 </aside>

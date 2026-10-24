@@ -225,6 +225,125 @@
   cursor: default;
 }
 
+/* --- Judul seksi form (latar warna tema, teks kontras) -------------------- */
+.tema-form .f-section-title {
+  margin: 24px 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--form-soft);
+  color: var(--form-primary-hover);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* --- Opt-in ramah HP (dipakai form Cetak KTP-el) --------------------------
+   Target sentuh minimal 44px, teks isian 16px, dan label dokumen panjang boleh
+   turun baris agar halaman tidak melebar di HP. Form lama tidak terpengaruh. */
+.tema-form .form-ramah-hp .input,
+.tema-form .form-ramah-hp .select,
+.tema-form .form-ramah-hp textarea,
+.tema-form .form-ramah-hp .file-type-select {
+  font-size: 16px;
+}
+
+.tema-form .form-ramah-hp .file-label,
+.tema-form .form-ramah-hp .btn-primary,
+.tema-form .form-ramah-hp .btn-secondary,
+.tema-form .form-ramah-hp .btn-remove,
+.tema-form .form-ramah-hp .btn-preview,
+.tema-form .form-ramah-hp .file-type-select {
+  min-height: 44px;
+}
+
+.tema-form .form-ramah-hp .file-label,
+.tema-form .form-ramah-hp .btn-primary,
+.tema-form .form-ramah-hp .btn-secondary,
+.tema-form .form-ramah-hp .btn-remove,
+.tema-form .form-ramah-hp .btn-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tema-form .form-ramah-hp .doc-type-badge {
+  white-space: normal;
+}
+
+.tema-form .form-ramah-hp .doc-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tema-form .form-ramah-hp .existing-doc-item,
+.tema-form .form-ramah-hp .doc-info {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* --- Kartu pemilik KTP-el (Cetak KTP-el) ------------------------------------ */
+.tema-form .pemilik-kartu {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--form-border-strong);
+  border-radius: 12px;
+  background: var(--form-surface);
+}
+
+.tema-form .pemilik-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--form-soft);
+  color: var(--form-primary-hover);
+}
+
+.tema-form .btn-hapus-pemilik {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tema-form .btn-tambah-pemilik {
+  min-height: 44px;
+}
+
+.tema-form .pilihan-radio {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 16px;
+}
+
+.tema-form .pilihan-radio label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--form-border-strong);
+  border-radius: 10px;
+  background: var(--form-surface);
+  font-size: 16px;
+  color: var(--form-label);
+  cursor: pointer;
+}
+
+.tema-form .pilihan-radio input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--form-primary);
+}
+
 /* --- Blok unggah dokumen ------------------------------------------------- */
 
 /* Kotak "Dokumen Wajib" / "Dokumen Opsional". Menggantikan gaya inline biru

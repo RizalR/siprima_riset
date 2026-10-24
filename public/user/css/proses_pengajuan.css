@@ -337,6 +337,23 @@
             color: #239b56;
             border: 1px solid #239b56;
         }
+
+        .jenis-ktp {
+            background: #ede9fe;
+            color: #5b21b6;
+            border: 1px solid #5b21b6;
+        }
+
+        .status-ktp-info {
+            margin: 0 0 12px;
+            padding: 10px 12px;
+            border-left: 4px solid #5b21b6;
+            border-radius: 8px;
+            background: #f5f3ff;
+            color: #3b0764;
+            font-size: 14px;
+            line-height: 1.5;
+        }
         
         /* Dokumen Section */
         .dokumen-section {

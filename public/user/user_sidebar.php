@@ -9,6 +9,9 @@ $_userSidebarPageMap = [
   'lapor_peristiwa.php' => 'ajukan',
   'pindah_alamat.php' => 'ajukan',
   'pindah_online.php' => 'ajukan',
+  'ktp_pilih_jenis.php' => 'ajukan',
+  'cetak_ktp.php' => 'ajukan',
+  'konsultasi_data_ajukan.php' => 'ajukan',
   'status_permohonan.php' => 'status',
   'status_lapor_peristiwa.php' => 'status',
   'edit_lapor_peristiwa.php' => 'status',
@@ -17,8 +20,11 @@ $_userSidebarPageMap = [
   'edit_permohonan_akta_kematian.php' => 'status',
   'edit_pindah_alamat.php' => 'status',
   'edit_pindah_online.php' => 'status',
+  'edit_cetak_ktp.php' => 'status',
+  'cetak_ktp_pengambilan.php' => 'status',
   'profil.php' => 'profil',
   'formulir_user.php' => 'formulir',
+  'konsultasi_data.php' => 'konsultasi',
   'whistleblowing.php' => 'whistleblowing',
   'faq.php' => 'faq',
 ];
@@ -27,10 +33,11 @@ $_userSidebarItems = [
   'dashboard' => ['Dashboard', 'dashboard_user.php'],
   'ajukan' => ['Ajukan Permohonan', 'ajukan_permohonan.php'],
   'status' => ['Status Permohonan', 'status_permohonan.php'],
-  'profil' => ['Profil', 'profil.php'],
-  'formulir' => ['Formulir Kependudukan', 'formulir_user.php'],
+  'konsultasi' => ['Konsultasi Data', 'konsultasi_data.php'],
   'whistleblowing' => ['Whistleblowing', 'whistleblowing.php'],
+  'formulir' => ['Formulir Kependudukan', 'formulir_user.php'],
   'faq' => ['FAQ & Panduan', 'faq.php'],
+  'profil' => ['Profil', 'profil.php'],
 ];
 ?>
 <aside class="sidebar user-sidebar" aria-label="Navigasi akun masyarakat">

@@ -6,6 +6,7 @@ require_once __DIR__.'/../error_handler.php';
 require_once __DIR__.'/../../app/middleware/user_only.php';
 require_once __DIR__.'/../../app/config/koneksi.php';
 require_once __DIR__.'/../functions/whistleblowing.php';
+require_once __DIR__.'/../../app/config/layanan_aktif.php';
 
 $userId = wbs_require_regular_applicant($koneksi);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! csrf_validate()) {
@@ -14,6 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! csrf_validate()) {
 }
 
 $action = (string) ($_POST['action'] ?? '');
+// Hanya aduan baru yang mengikuti sakelar Aktivasi Layanan; balasan aduan lama tetap dapat dikirim.
+if ($action === 'create') {
+    layanan_aktif_guard('umum', 'whistleblowing');
+}
 $storedPaths = [];
 
 try {

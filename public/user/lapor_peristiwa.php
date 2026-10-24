@@ -2,7 +2,10 @@
 require_once '../error_handler.php';
 include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('umum', 'lapor_peristiwa');
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -82,7 +85,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($nama_ibu)) {
         $errors[] = 'Nama ibu wajib diisi';
     }
-    
+
+    // Data Buku Pokok Pemakaman: hanya untuk laporan kematian.
+    $pemakaman = siprima_pemakaman_kosong();
+    if ($jenis_peristiwa === 'mati') {
+        [$pemakaman, $errors_pemakaman] = siprima_pemakaman_dari_post($_POST, $tanggal_lahir_mati);
+        $errors = array_merge($errors, $errors_pemakaman);
+    }
+
     // Ambil nama kecamatan/desa berdasarkan id (jika ada)
     $nama_kecamatan = '';
     $nama_desa = '';
@@ -341,14 +351,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (id_user, id_kecamatan, id_desa, nama_pelapor, nik_pelapor, no_hp, email,
                  nama_kecamatan, nama_desa, jenis_peristiwa, nama_subjek, nik_subjek,
                  tempat_lahir_mati, tanggal_lahir_mati, nama_ayah, nama_ibu,
-                 keterangan, status, nama_folder, dokumen, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-            
+                 keterangan, status, nama_folder, dokumen,
+                 jenis_kelamin, umur, dusun, rt, rw, sebab_kematian, tanggal_dimakamkan,
+                 lokasi_makam, nomor_makam, nama_ahli_waris, no_hp_ahli_waris, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+
             if (!$stmt) {
                 $errors[] = 'Prepare statement error: ' . $koneksi->error;
             } else {
-                // **PERBAIKAN: Parameter harus 20 s sesuai jumlah field (termasuk dokumen)**
-                $stmt->bind_param("iiisssssssssssssssss",
+                // 20 kolom laporan + 11 kolom Buku Pokok Pemakaman (null untuk selain kematian)
+                $stmt->bind_param("iiisssssssssssssssss" . "sisssssssss",
                     $user_id,            // i (integer)
                     $id_kecamatan,       // i (integer)
                     $id_desa,            // i (integer)
@@ -368,7 +381,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $keterangan,         // s (string)
                     $status,             // s (string)
                     $folder_name,        // s (string) - nama_folder
-                    $dokumenJson         // s (string) - dokumen JSON
+                    $dokumenJson,        // s (string) - dokumen JSON
+                    $pemakaman['jenis_kelamin'],
+                    $pemakaman['umur'],  // i
+                    $pemakaman['dusun'],
+                    $pemakaman['rt'],
+                    $pemakaman['rw'],
+                    $pemakaman['sebab_kematian'],
+                    $pemakaman['tanggal_dimakamkan'],
+                    $pemakaman['lokasi_makam'],
+                    $pemakaman['nomor_makam'],
+                    $pemakaman['nama_ahli_waris'],
+                    $pemakaman['no_hp_ahli_waris']
                 );
                 
                 if ($stmt->execute()) {
@@ -449,7 +473,7 @@ if (isset($_SESSION['success_message'])) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lapor Peristiwa Kependudukan</title>
-  <link rel="stylesheet" href="css/lapor_peristiwa.css">
+  <link rel="stylesheet" href="css/lapor_peristiwa.css?v=20261015-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
@@ -645,8 +669,22 @@ if (isset($_SESSION['success_message'])) {
 
               <div>
                 <label class="field-label" id="labelIbu">Nama Ibu <span style="color:red">*</span></label>
-                <input type="text" name="nama_ibu" value="<?= esc($_POST['nama_ibu'] ?? '') ?>" required class="input" 
+                <input type="text" name="nama_ibu" value="<?= esc($_POST['nama_ibu'] ?? '') ?>" required class="input"
                        placeholder="Nama lengkap ibu">
+              </div>
+            </div>
+
+            <!-- Data Buku Pokok Pemakaman (khusus laporan kematian) -->
+            <div id="dataPemakaman" class="pemakaman-box"<?= $selected_jenis_peristiwa === 'mati' ? '' : ' hidden' ?>>
+              <h4 class="pemakaman-box__judul">Data Buku Pokok Pemakaman</h4>
+              <p class="helper">Data ini langsung tercatat di Buku Pokok Pemakaman desa.</p>
+              <div class="form-grid-2">
+                <?php foreach (siprima_pemakaman_isian() as $nama_isian => [$label_isian, , $wajib_isian]): ?>
+                <div>
+                  <label class="field-label"><?= esc($label_isian) ?><?= $wajib_isian ? ' <span style="color:red">*</span>' : ' (Opsional)' ?></label>
+                  <?= siprima_pemakaman_input($nama_isian, $_POST[$nama_isian] ?? '', $nama_isian === 'jenis_kelamin' ? 'select' : 'input') ?>
+                </div>
+                <?php endforeach; ?>
               </div>
             </div>
 
@@ -752,7 +790,12 @@ if (isset($_SESSION['success_message'])) {
     const namaSubjekInput = document.getElementById('namaSubjekInput');
     
     const jenis = jenisSelect.value;
-    
+
+    // Isian Buku Pokok Pemakaman hanya untuk kematian; required ikut tampil/sembunyi.
+    const dataPemakaman = document.getElementById('dataPemakaman');
+    dataPemakaman.hidden = jenis !== 'mati';
+    dataPemakaman.querySelectorAll('[data-wajib]').forEach((el) => { el.required = jenis === 'mati'; });
+
     if (jenis === 'lahir') {
       labelNamaSubjek.innerHTML = 'Nama Bayi <span style="color:red">*</span>';
       labelNikSubjek.innerHTML = 'NIK Bayi (Opsional)';

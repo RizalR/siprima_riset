@@ -8,9 +8,14 @@ require_once __DIR__.'/../../public/functions/formulir_f101.php';
 require_once __DIR__.'/../../public/functions/kk_kategori.php';
 require_once __DIR__.'/../../public/functions/akta_kelahiran_kategori.php';
 require_once __DIR__.'/../config/document_features.php';
+require_once __DIR__.'/../config/layanan_aktif.php';
 
 final class Catalog
 {
+    /** Kode layanan API => kunci layanan di Admin -> Aktivasi Layanan (app/config/layanan_aktif.php). */
+    private const LAYANAN_AKTIF = ['kk'=>'kk','kelahiran'=>'akta_kelahiran','kematian'=>'akta_kematian','pindah'=>'pindah_alamat',
+        'pindah_online'=>'pindah_online','peristiwa'=>'lapor_peristiwa'];
+
     // Formulir F-1.01 yang disusun server dari isian dan tanda tangan, seperti kk.php. Pernyataan sama dengan web.
     private const F101_FORM = ['code'=>'f101','doc_type'=>'formulir_f101','title'=>'Formulir F-1.01 Biodata Keluarga',
         'statement'=>'Demikian formulir ini saya isi dengan sesungguhnya. Apabila keterangan tersebut tidak sesuai dengan keadaan sebenarnya, saya bersedia dikenakan sanksi sesuai ketentuan peraturan perundang-undangan yang berlaku.',
@@ -82,6 +87,13 @@ final class Catalog
             'hilang'=>['fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','nomor_akta_lama'],'required_fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','keterangan'],
                 'required_documents'=>['suket_kehilangan_polisi','foto_selfie'],'optional_documents'=>['kk','lainnya'],'required_document_groups'=>[]],
         ]);
+        // Sakelar Admin -> Aktivasi Layanan, hanya untuk pengajuan baru: metadata() menurunkan can_create untuk klien
+        // dan Applications::create menolak dengan SERVICE_DISABLED. Unggahan, edit, dan ajukan ulang tidak membacanya.
+        $pintu=$add?'add':'umum';
+        foreach (self::LAYANAN_AKTIF as $code=>$key) {
+            $out[$code]['active']=\layanan_aktif_is($pintu,$key);
+            foreach (array_keys($out[$code]['categories']??[]) as $c) $out[$code]['categories'][$c]['active']=\layanan_aktif_is($pintu,$key,(string)$c);
+        }
         return $out;
     }
 
@@ -152,8 +164,22 @@ final class Catalog
     {
         foreach ($service['categories']??[] as $code=>$c) $service['categories'][$code]['field_schema']=self::fieldSchema(self::resolve($service,(string)$code));
         $service['field_schema']=self::fieldSchema(self::resolve($service,null));
-        unset($service['table'],$service['id_column'],$service['subject'],$service['category']);
+        // Aktivasi Layanan: klien menyembunyikan pengajuan baru untuk layanan/kategori yang dinonaktifkan admin.
+        foreach ($service['categories']??[] as $code=>$c) {
+            $service['categories'][$code]['can_create']=$service['can_create'] && ($c['active']??true);
+            unset($service['categories'][$code]['active']);
+        }
+        $service['can_create']=$service['can_create'] && ($service['active']??true);
+        unset($service['table'],$service['id_column'],$service['subject'],$service['category'],$service['active']);
         return $service;
+    }
+
+    /** Pengajuan baru untuk layanan (atau kategori hasil resolve()) yang dinonaktifkan admin ditolak. */
+    public static function guardActive(array $s): void
+    {
+        if ($s['active']??true) return;
+        $label=$s['name'].(isset($s['category'])?' - '.$s['categories'][$s['category']]['label']:'');
+        fail(403,'SERVICE_DISABLED','Layanan '.$label.' sementara tidak tersedia untuk pengajuan baru.');
     }
 
     // Isian per orang pada daftar anggota. KK mengikuti kartu anggota website; pindah tetap tiga isian bebas.

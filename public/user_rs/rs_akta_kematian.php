@@ -2,6 +2,8 @@
 require_once '../error_handler.php';
 // Gunakan middleware khusus RS
 include '../../app/middleware/user_rs_only.php';
+require_once __DIR__ . '/../../app/config/layanan_aktif.php';
+layanan_aktif_guard('rs', 'akta_kematian');
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/formulir_f201_kematian.php';
 require_once __DIR__ . '/../../app/config/document_features.php';

@@ -135,7 +135,9 @@ final class Applications
         $written=[];
         try {
             return idempotent($this->db,(int)$u['id'],'applications.create',$key,$input,function () use ($actor,$u,$s,$fields,$input,$signature,&$written): array {
-                $this->actorLock($actor); Catalog::guard($this->db);
+                // Sakelar layanan (induk + sub, sudah di-resolve) dicek di dalam idempotent seperti jam layanan,
+                // agar retry dengan Idempotency-Key yang sama tetap menerima respons tersimpan.
+                $this->actorLock($actor); Catalog::guard($this->db); Catalog::guardActive($s);
                 $region=Catalog::region($this->db,$fields,$u);
                 $values=$this->values($fields)+$region+['id_user'=>$u['id'],'no_hp'=>$u['no_hp'],'email'=>$u['email'],'status'=>'diajukan','dokumen'=>'[]','nama_folder'=>'mobile'];
                 $values[$s['code']==='peristiwa'?'nama_pelapor':'nama_pemohon']=$u['nama'];
