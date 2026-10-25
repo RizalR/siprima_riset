@@ -9,6 +9,8 @@ require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/sumber_pemohon.php';
+require_once __DIR__ . '/../functions/permohonan_loket.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
 
 const KTP_TABEL = 'tb_cetak_ktp';
@@ -50,7 +52,8 @@ if (empty($allowed_kecamatan_names)) {
 
 function ktp_ambil_baris(mysqli $koneksi, int $id): ?array
 {
-    $stmt = $koneksi->prepare("SELECT *, COALESCE(resubmitted_at, created_at) AS effective_created_at FROM `tb_cetak_ktp` WHERE id = ? LIMIT 1");
+    $stmt = $koneksi->prepare("SELECT *, COALESCE(resubmitted_at, created_at) AS effective_created_at,
+        (SELECT u.role FROM tb_users u WHERE u.id = tb_cetak_ktp.id_user) AS role_pemohon FROM `tb_cetak_ktp` WHERE id = ? LIMIT 1");
     if (!$stmt) return null;
     $stmt->bind_param('i', $id);
     $stmt->execute();
@@ -109,6 +112,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
         $_SESSION['success_message'] = 'Balasan komentar berhasil dikirim.';
         header('Location: ' . $redirect_detail);
+        exit;
+    }
+
+    // Penanda Loket: konfirmasi klaim pemohon, tandai langsung, tolak, atau batalkan (wilayah tugas dicek di fungsi).
+    if ($_POST['action'] === 'ubah_loket') {
+        $permohonan_id = (int)($_POST['permohonan_id'] ?? 0);
+        [$loket_ok, $loket_pesan] = permohonanLoketKonfirmasi($koneksi, KTP_TABEL, $permohonan_id, (string)($_POST['aksi'] ?? ''), (int)($_SESSION['id_user'] ?? 0), $allowed_kecamatan_names);
+        $_SESSION[$loket_ok ? 'success_message' : 'error_message'] = $loket_pesan;
+        header('Location: proses_cetak_ktp.php' . ($permohonan_id > 0 ? '?detail_id=' . $permohonan_id : ''));
         exit;
     }
 
@@ -262,9 +274,20 @@ if (!isset($_GET['detail_id'])) {
 
     // Tanpa migrasi pengambilan, kolomnya diganti NULL agar daftar tetap tampil (hanya badge pengambilan yang hilang).
     $kolomAmbil = siprima_cetak_ktp_pengambilan_aktif($koneksi) ? 't.metode_pengambilan, t.tahap_pengambilan' : 'NULL AS metode_pengambilan, NULL AS tahap_pengambilan';
+    // Antrean kerja: yang masih perlu ditangani operator dulu (Diajukan, Diproses, Selesai yang pengambilannya belum tuntas); LOKET terkonfirmasi lebih dulu;
+    // lalu paling lama pertama (No 1 = yang pertama mengajukan). Di bawah: Ditolak, Selesai tanpa pilihan pengambilan, dan Selesai yang pengambilannya tuntas.
+    $urutBawah = siprima_cetak_ktp_pengambilan_aktif($koneksi)
+        ? "(t.status = 'ditolak' OR (t.status = 'selesai' AND (COALESCE(t.metode_pengambilan, '') = ''
+            OR (t.metode_pengambilan = 'ambil_kantor' AND COALESCE(t.tahap_pengambilan, '') = 'sudah_diambil')
+            OR (t.metode_pengambilan = 'cod' AND COALESCE(t.tahap_pengambilan, '') = 'diterima'))))"
+        : "(t.status IN ('selesai', 'ditolak'))";
+    $urutLoket = permohonanLoketAktif($koneksi)
+        ? "NOT EXISTS (SELECT 1 FROM tb_permohonan_loket l WHERE l.tabel = '" . KTP_TABEL . "' AND l.id_permohonan = t.id AND l.status = 'loket' AND " . permohonanLoketTandaBaru($koneksi, KTP_TABEL, 't') . "), "
+        : '';
     $stmtList = $koneksi->prepare("SELECT t.id, t.status, t.nama_kecamatan, t.nama_desa, t.nama_pemohon, t.nama_pemilik, t.nik_pemilik,
-            t.daftar_pemilik, t.jenis_permohonan, t.satu_kk, $kolomAmbil, COALESCE(t.resubmitted_at, t.created_at) AS created_at, t.updated_at
-        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY COALESCE(t.resubmitted_at, t.created_at) DESC, t.id DESC LIMIT ? OFFSET ?");
+            t.daftar_pemilik, t.jenis_permohonan, t.satu_kk, $kolomAmbil, COALESCE(t.resubmitted_at, t.created_at) AS created_at, t.updated_at,
+            (SELECT u.role FROM tb_users u WHERE u.id = t.id_user) AS role_pemohon
+        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY $urutBawah, $urutLoket COALESCE(t.resubmitted_at, t.created_at) ASC, t.id ASC LIMIT ? OFFSET ?");
     if ($stmtList) {
         $paramsList = array_merge($params, [$per_page, $offset]);
         $stmtList->bind_param($types . 'ii', ...$paramsList);
@@ -312,7 +335,7 @@ $dokumen_kartu = static function (array $file): void {
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261017-2">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -422,6 +445,13 @@ $dokumen_kartu = static function (array $file): void {
                         <div class="detail-card">
                             <h3>Informasi Pemohon</h3>
                             <div class="detail-row"><div class="detail-label">Nama Pemohon</div><div class="detail-value"><?= esc($detail_data['nama_pemohon'] ?? '-') ?></div></div>
+                            <?php if ($sumber_badge = sumberPemohonBadge($detail_data['role_pemohon'] ?? null)): ?>
+                            <div class="detail-row"><div class="detail-label">Sumber Pengajuan</div><div class="detail-value"><?= $sumber_badge ?></div></div>
+                            <?php endif; ?>
+                            <?php if (permohonanLoketAktif($koneksi)): ?>
+                            <?php $loket_kunci = KTP_TABEL . ':' . (int)$detail_data['id']; $loket_detail = permohonanLoketSet($koneksi, [$loket_kunci])[$loket_kunci] ?? null; ?>
+                            <div class="detail-row"><div class="detail-label">Penanda Loket</div><div class="detail-value"><?= loketBadge($loket_detail) ?><?= loketAksiOperator(KTP_TABEL, (int)$detail_data['id'], $loket_detail, in_array(strtolower((string)($detail_data['status'] ?? '')), ['diajukan', 'diproses'], true)) ?></div></div>
+                            <?php endif; ?>
                             <div class="detail-row"><div class="detail-label">NIK Pemohon</div><div class="detail-value"><?= esc($detail_data['nik_pemohon'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">No HP</div><div class="detail-value"><?= esc($detail_data['no_hp'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">Email</div><div class="detail-value"><?= esc($detail_data['email'] ?? '-') ?></div></div>
@@ -444,10 +474,24 @@ $dokumen_kartu = static function (array $file): void {
                                 <div class="detail-label">Jumlah KTP-el</div>
                                 <div class="detail-value"><?= count($daftar_pemilik) ?> orang</div>
                             </div>
+                            <?php if (siprima_cetak_ktp_wajib_datang_kantor($detail_data)): ?>
                             <div class="detail-row">
-                                <div class="detail-label">Pemilik</div>
-                                <div class="detail-value" style="white-space:pre-line"><?= esc(siprima_cetak_ktp_pemilik_teks($detail_data)) ?></div>
+                                <div class="detail-label">Ganti Foto</div>
+                                <div class="detail-value"><span class="ganti-foto-badge">Ganti foto &ndash; datang ke kantor</span> KTP-el diambil di kantor.</div>
                             </div>
+                            <?php endif; ?>
+                            <?php foreach (siprima_cetak_ktp_daftar_dari_baris($detail_data) as $no_pemilik => $pemilik_detail): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">Pemilik <?= $no_pemilik + 1 ?></div>
+                                <div class="detail-value">
+                                    <?= esc(($pemilik_detail['nama'] ?? '') !== '' ? $pemilik_detail['nama'] : '-') ?> <small>(NIK: <?= esc(($pemilik_detail['nik'] ?? '') !== '' ? $pemilik_detail['nik'] : '-') ?>)</small>
+                                    <?php if (($pemilik_detail['alasan'] ?? '') !== ''): ?>
+                                    <div class="pemilik-info"><strong>Alasan cetak:</strong> <?= esc(siprima_cetak_ktp_alasan_label($pemilik_detail['alasan'])) ?></div>
+                                    <div class="pemilik-info"><strong>Ganti foto:</strong> <?= !empty($pemilik_detail['ganti_foto']) ? '<span class="ganti-foto-badge">Ya &ndash; wajib datang ke kantor</span>' : 'Tidak' ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
 
                         <?php if (($detail_data['status'] ?? '') === 'selesai'): ?>
@@ -737,6 +781,7 @@ $dokumen_kartu = static function (array $file): void {
                             </thead>
                             <tbody id="tabel-permohonan-konten">
                                 <?php $no = ($current_page - 1) * $per_page + 1; ?>
+                                <?php $loket_set = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => KTP_TABEL . ':' . $r['id'], $submissions)); ?>
                                 <?php foreach ($submissions as $row): ?>
                                     <?php
                                     $pemilik = siprima_cetak_ktp_daftar_dari_baris($row);
@@ -758,10 +803,11 @@ $dokumen_kartu = static function (array $file): void {
                                             <small>Pengajuan:</small> <?= esc(formatDate($row['created_at'] ?? '')) ?><br>
                                             <small>Update:</small> <?= esc(formatDate($row['updated_at'] ?? '')) ?>
                                         </td>
-                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?></td>
+                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?><?= loketBadge($loket_set[KTP_TABEL . ':' . $row['id']] ?? null) ?></td>
                                         <td>
                                             <?= esc($pemilik[0]['nama'] !== '' ? $pemilik[0]['nama'] : '-') ?>
                                             <?php if (count($pemilik) > 1): ?><br><small>dan <?= count($pemilik) - 1 ?> orang lainnya</small><?php endif; ?>
+                                            <?php if (siprima_cetak_ktp_wajib_datang_kantor($row)): ?><br><span class="ganti-foto-badge">Ganti foto &ndash; datang ke kantor</span><?php endif; ?>
                                         </td>
                                         <td><span class="jenis-badge jenis-ktp"><?= esc(siprima_cetak_ktp_jenis_label($row['jenis_permohonan'] ?? null, !empty($row['satu_kk']))) ?></span></td>
                                         <td><?= esc($row['nama_kecamatan'] ?? '-') ?></td>
@@ -1201,7 +1247,7 @@ function refreshOperatorOtomatis() {
 // Untuk Operator, refresh setiap 1 menit (60000 ms) agar pelayanan lebih sigap
 setInterval(refreshOperatorOtomatis, 60000);
 </script>
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

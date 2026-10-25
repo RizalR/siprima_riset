@@ -707,7 +707,7 @@ function esc($string) {
   });
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <?php if (!empty($config['anggota']) || !empty($config['daftar_biodata'])): ?><script src="../assets/js/anggota_kk.js?v=20261009-1"></script><?php endif; ?>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>

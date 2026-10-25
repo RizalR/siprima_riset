@@ -42,6 +42,7 @@ $ambilBaris = static function (bool $kunci = false) use ($koneksi, $id, $ambilUs
 
 $errors = [];
 $old = [];
+$pesanKurirCod = 'Silakan pesan kurir atau ojek online sendiri untuk pengambilan KTP-el di kantor. Ongkos dibayar langsung kepada kurir.';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // CSRF sudah diperiksa global di error_handler.php; diperiksa lagi karena POST ini mengubah data.
     if (! csrf_validate()) {
@@ -60,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $kini = $ambilBaris(true);
             if ($kini === null) {
                 throw new DomainException('Permohonan tidak ditemukan atau bukan milik Anda.');
+            }
+            if ($pilihan['metode'] === 'cod' && siprima_cetak_ktp_wajib_datang_kantor($kini)) {
+                throw new DomainException('Penggantian foto dilakukan di kantor, sehingga KTP-el harus diambil di kantor. Pilih Ambil di Kantor.');
             }
             if (($kini['status'] ?? '') !== 'selesai') {
                 throw new DomainException('Cara pengambilan baru dapat dipilih setelah KTP-el selesai dicetak.');
@@ -100,8 +104,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     error_log('Notifikasi pengambilan KTP-el gagal: '.$e->getMessage());
                 }
             }
+            // COD: pemohon sendiri yang memesan kurir/ojek online; diberi tahu lewat notifikasi dan pesan di halaman ini.
+            if ($berubah && $pilihan['metode'] === 'cod' && $kini['metode_pengambilan'] !== 'cod') {
+                try {
+                    buatNotifikasi($koneksi, $ambilUserId, 'Pesan Kurir/Ojek Online untuk Pengambilan KTP-el', $pesanKurirCod, 'warning',
+                        $halamanIni.'?id='.$id, 'tb_cetak_ktp', $id);
+                } catch (Throwable $e) {
+                    error_log('Notifikasi COD KTP-el gagal: '.$e->getMessage());
+                }
+            }
             $_SESSION['ambil_ktp_flash'] = $berubah
-                ? 'Pilihan disimpan: '.siprima_cetak_ktp_metode_label($pilihan['metode']).'. Anda masih dapat menggantinya selama operator belum memproses pengambilan.'
+                ? 'Pilihan disimpan: '.siprima_cetak_ktp_metode_label($pilihan['metode']).'. '.($pilihan['metode'] === 'cod' ? $pesanKurirCod.' ' : '').'Anda masih dapat menggantinya selama operator belum memproses pengambilan.'
                 : 'Pilihan Anda tidak berubah.';
             header('Location: '.$halamanIni.'?id='.$id);
             exit;
@@ -231,14 +244,19 @@ if ($bolehGanti) {
               <fieldset style="border:0;margin:0;padding:0">
                 <legend class="field-label">Pilih cara pengambilan <span style="color:red">*</span></legend>
                 <div class="pilihan-radio">
+                  <?php $wajibKantor = siprima_cetak_ktp_wajib_datang_kantor($row); ?>
                   <?php foreach (siprima_cetak_ktp_metode_options() as $kode => $label): ?>
+                    <?php if ($kode === 'cod' && $wajibKantor) continue; ?>
                     <label><input type="radio" name="metode_pengambilan" value="<?= $h($kode) ?>" required<?= $isian['metode'] === $kode ? ' checked' : '' ?>> <?= $h($label) ?></label>
                   <?php endforeach; ?>
                 </div>
               </fieldset>
+              <?php if ($wajibKantor): ?>
+              <p class="ambil-catatan"><strong>Penggantian foto dilakukan di kantor.</strong> Pemilik KTP-el yang mengganti foto wajib datang langsung, sehingga KTP-el tidak dapat dikirim (COD).</p>
+              <?php endif; ?>
               <div id="ambilCod">
                 <h3 class="f-section-title">Data Pengiriman COD</h3>
-                <p class="ambil-catatan">Ongkos kirim dibayar langsung kepada kurir saat KTP-el diterima, tidak dibayar lewat SIPRIMA.</p>
+                <p class="ambil-catatan"><strong>Silakan pesan kurir atau ojek online sendiri</strong> untuk pengambilan KTP-el di kantor. Ongkos dibayar langsung kepada kurir, tidak dibayar lewat SIPRIMA.</p>
                 <div>
                   <label class="field-label" for="ambilAlamat">Alamat pengiriman lengkap <span style="color:red">*</span></label>
                   <textarea id="ambilAlamat" name="alamat_pengiriman" class="input" rows="3" maxlength="255" autocomplete="street-address"><?= $h($isian['alamat']) ?></textarea>
@@ -269,6 +287,7 @@ if ($bolehGanti) {
                 <dt>Alamat pengiriman</dt><dd class="kd-prewrap"><?= $h($row['alamat_pengiriman']) ?></dd>
                 <dt>No HP penerima</dt><dd><?= $h($row['no_hp_penerima']) ?></dd>
               </dl>
+              <p class="ambil-catatan"><strong>Jangan lupa:</strong> pesan kurir atau ojek online sendiri untuk pengambilan KTP-el di kantor.</p>
             <?php endif; ?>
             <p class="helper">Pilihan terkunci karena operator sudah memproses pengambilan KTP-el<?= ! empty($row['pengambilan_updated_at']) ? ' (diperbarui '.$h(date('d-m-Y H:i', strtotime((string) $row['pengambilan_updated_at']))).' WITA)' : '' ?>.</p>
           <?php endif; ?>

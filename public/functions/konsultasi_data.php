@@ -634,7 +634,7 @@ function kd_operator_list(mysqli $db, array $kecIds, string $status, string $sea
     }
 
     $offset = max(0, ($page - 1) * $perPage);
-    $stmt = $db->prepare("SELECT k.id,k.kode_konsultasi,k.nama_dicek,k.nik_dicek,k.nama_kecamatan,k.nama_desa,k.status,k.created_at,k.updated_at,u.nama AS nama_pemohon,(SELECT COUNT(*) FROM tb_konsultasi_data_dicek d WHERE d.konsultasi_id=k.id) AS jumlah_dicek FROM tb_konsultasi_data k LEFT JOIN tb_users u ON u.id=k.id_user WHERE $where ORDER BY (k.status='selesai') ASC,k.created_at DESC,k.id DESC LIMIT ? OFFSET ?");
+    $stmt = $db->prepare("SELECT k.id,k.kode_konsultasi,k.nama_dicek,k.nik_dicek,k.nama_kecamatan,k.nama_desa,k.status,k.created_at,k.updated_at,u.nama AS nama_pemohon,u.role AS role_pemohon,(SELECT COUNT(*) FROM tb_konsultasi_data_dicek d WHERE d.konsultasi_id=k.id) AS jumlah_dicek FROM tb_konsultasi_data k LEFT JOIN tb_users u ON u.id=k.id_user WHERE $where ORDER BY (k.status='selesai') ASC,k.created_at DESC,k.id DESC LIMIT ? OFFSET ?");
     if ($stmt) {
         $listParams = array_merge($params, [$perPage, $offset]);
         $stmt->bind_param($types.'ii', ...$listParams);

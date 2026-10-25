@@ -21,6 +21,7 @@ error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/permohonan_loket.php';
 
 // === Tentukan kecamatan tugas operator berdasarkan session array ===
 $allowed_kecamatan_ids = $_SESSION['kecamatan_tugas'] ?? []; // Array ID kecamatan
@@ -169,6 +170,7 @@ foreach ($tables as $tbl => $info) {
                         foreach ($hitung as $kunci => $jumlah) $stats[$kunci] += $jumlah;
                     }
                     
+                    $per_jenis[$info['jenis']] = $total_jenis;
                     // Update statistik per jenis
                     if (isset($jenis_stats[$info['jenis']])) {
                         $jenis_stats[$info['jenis']]['total'] = $total_jenis;
@@ -190,6 +192,40 @@ if (($_SESSION['operator_type'] ?? '') === 'kecamatan') {
     $stats_konsultasi = kd_operator_list($koneksi, kd_operator_kecamatan_ids(), '', '', 1, 1)['stats'];
 }
 
+// === Data grafik: tren pengajuan 6 bulan terakhir (query agregat kecil per tabel) ===
+// Filter wilayah dan pengecualian RS/Puskesmas sama persis dengan query statistik di atas.
+$tren = [];
+$bulan_label = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+for ($i = 5; $i >= 0; $i--) {
+    $ts = strtotime(date('Y-m-01') . " -$i month");
+    $tren[date('Y-m', $ts)] = ['label' => $bulan_label[(int)date('n', $ts) - 1], 'jumlah' => 0];
+}
+$tren_mulai = array_key_first($tren) . '-01 00:00:00';
+foreach ($tables as $tbl => $info) {
+    $query = "SELECT DATE_FORMAT(created_at, '%Y-%m') AS bulan, COUNT(*) AS jumlah FROM `$tbl` WHERE created_at >= ?";
+    $types = 's';
+    $params = [$tren_mulai];
+    if ($info['exclude_rs_puskes']) {
+        $query .= " AND (id_rs IS NULL OR id_rs = 0 OR id_rs = '') AND (id_puskes IS NULL OR id_puskes = 0 OR id_puskes = '')";
+    }
+    if (empty($allowed_kecamatan_names)) {
+        $query .= ' AND 1=0';
+    } elseif (count($allowed_kecamatan_names) < 20) {
+        $query .= ' AND nama_kecamatan IN (' . implode(',', array_fill(0, count($allowed_kecamatan_names), '?')) . ')';
+        $types .= str_repeat('s', count($allowed_kecamatan_names));
+        array_push($params, ...$allowed_kecamatan_names);
+    }
+    $stmt = $koneksi->prepare($query . ' GROUP BY bulan');
+    if (!$stmt) continue; // tabel belum ada: dilewati seperti pada statistik
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        if (isset($tren[$row['bulan']])) $tren[$row['bulan']]['jumlah'] += (int)$row['jumlah'];
+    }
+    $stmt->close();
+}
+$per_jenis = $per_jenis ?? [];
+arsort($per_jenis);
 // === Pagination Configuration ===
 $limit = 10; // Jumlah data per halaman
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -256,6 +292,7 @@ $total_pages = ceil($total_data / $limit);
 
 // === Ambil data untuk halaman saat ini ===
 $submissions = array_slice($all_submissions, $offset, $limit);
+$loket_set = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => $r['table_name'] . ':' . $r['id'], $submissions));
 
 // Tentukan wilayah tugas untuk ditampilkan di header
 if (empty($allowed_kecamatan_names)) {
@@ -279,6 +316,15 @@ if (empty($allowed_kecamatan_names)) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         /* Layout Structure */
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        button {
+            font-family: inherit;
+        }
+
         .layout {
             display: flex;
             min-height: 100vh;
@@ -441,338 +487,333 @@ if (empty($allowed_kecamatan_names)) {
             margin: 0 auto;
         }
 
-        /* Dashboard Stats Cards */
-        .stats-cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        
-        .stat-card {
+        /* Panel dasar */
+        .panel {
             background: #fff;
-            padding: 25px 20px;
+            border: 1px solid #e2e8f0;
             border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            text-align: center;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            border-top: 4px solid;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            padding: 18px 20px;
+            margin-bottom: 16px;
         }
-        
-        .stat-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+
+        .panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 4px 12px;
+            margin-bottom: 14px;
         }
-        
-        .stat-card.total { border-color: #3498db; }
-        .stat-card.diajukan { border-color: #f39c12; }
-        .stat-card.diproses { border-color: #9b59b6; }
-        .stat-card.selesai { border-color: #2ecc71; }
-        .stat-card.ditolak { border-color: #e74c3c; }
-        
-        .stat-card h3 {
-            margin: 0 0 10px 0;
-            font-size: 15px;
-            color: #555;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        
-        .stat-card .count {
-            font-size: 32px;
+
+        .panel-head h2 {
+            margin: 0;
+            font-size: 16px;
             font-weight: 700;
-            color: #2c3e50;
-            margin: 10px 0;
+            color: #1e293b;
         }
-        
-        /* Judul blok statistik: dokumen, Cetak KTP-el, Konsultasi Data */
-        .stats-heading {
+
+        .panel-head .sub {
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        .link-buka {
+            display: inline-block;
+            padding: 14px 6px;
+            margin: -14px -6px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #2373b5;
+            text-decoration: none;
+        }
+
+        .link-buka:hover {
+            text-decoration: underline;
+        }
+
+        .panel-grid,
+        .chart-grid {
+            display: grid;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .panel-grid.single { grid-template-columns: 1fr; }
+        .chart-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+        .panel-grid .panel,
+        .chart-grid .panel { margin-bottom: 0; }
+
+        /* Ringkasan angka: ubin pastel per status (kontras teks >= 4.5:1) */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(var(--kolom, 5), minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .metric {
+            box-sizing: border-box;
+            min-width: 0;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .metric.total { background: #eaf4fc; color: #1f5f8b; }
+        .metric.diajukan { background: #fef6e0; color: #8a5a00; }
+        .metric.diproses { background: #f3effe; color: #5b3fb0; }
+        .metric.selesai { background: #e8f8ee; color: #1b7a43; }
+        .metric.ditolak { background: #fdecec; color: #b42318; }
+
+        .metric-label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            margin-top: 4px;
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .metric-note {
+            font-size: 12px;
+        }
+
+        /* Titik warna: legenda donut */
+        .dot {
+            flex: none;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .panel-grid .metrics { gap: 8px; }
+        .panel-grid .metric { padding: 10px; }
+        .panel-grid .metric-value { font-size: 24px; }
+        .panel-grid .metric-note { font-size: 11px; }
+
+        /* Grafik */
+        .chart-bar,
+        .chart-donut {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .chart-bar .grid { stroke: #e2e8f0; stroke-width: 1; }
+        .chart-bar .axis { fill: #94a3b8; font-size: 13px; }
+        .chart-bar .val { fill: #475569; font-size: 13px; font-weight: 600; }
+        .chart-bar .bar { fill: #a9d1ee; }
+        .chart-bar .bar.now { fill: #3498db; }
+        .chart-note { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
+
+        .donut-wrap {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin: 0 0 14px;
-            padding: 10px 14px;
-            border-radius: 10px;
-            background: #eaf2fb;
-            color: #1f4e79;
-            font-size: 17px;
-        }
-
-        .stats-heading .btn-action {
-            min-height: 44px;
-            display: inline-flex;
-            align-items: center;
-            font-size: 14px;
-        }
-
-        /* Statistik Per Jenis */
-        .jenis-stats {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        
-        .jenis-card {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.08);
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            transition: all 0.3s ease;
-            border-left: 4px solid;
-        }
-        
-        .jenis-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 15px rgba(0,0,0,0.12);
-        }
-        
-        .jenis-icon {
-            font-size: 28px;
-            width: 50px;
-            height: 50px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
             justify-content: center;
+            gap: 14px 20px;
         }
-        
-        .jenis-info h4 {
-            margin: 0 0 5px 0;
-            color: #2c3e50;
-            font-size: 16px;
-            font-weight: 600;
+
+        .chart-donut {
+            flex: none;
+            width: 150px;
+            max-width: 100%;
         }
-        
-        .jenis-info .count {
-            font-size: 22px;
-            font-weight: bold;
+
+        .chart-donut .donut-total { fill: #1e293b; font-size: 7px; font-weight: 700; text-anchor: middle; }
+        .chart-donut .donut-cap { fill: #94a3b8; font-size: 3px; text-anchor: middle; }
+
+        .legend {
+            flex: 1 1 140px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
         }
-        
-        .jenis-info .count-zero {
-            color: #95a5a6;
+
+        .legend li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 13px;
+            color: #475569;
         }
-        
-        /* Quick Actions */
-        .quick-actions {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin: 30px 0;
-        }
-        
-        .action-card {
-            background: #fff;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+
+        .legend .nama { flex: 1; min-width: 0; }
+        .legend .angka { font-weight: 700; color: #1e293b; }
+        .legend .persen { min-width: 36px; text-align: right; color: #94a3b8; }
+
+        .chart-empty {
+            padding: 28px 0;
             text-align: center;
-            transition: all 0.3s ease;
-            border-left: 4px solid #3498db;
+            font-size: 14px;
+            color: #94a3b8;
         }
-        
-        .action-card:hover {
-            transform: translateX(5px);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
-        }
-        
-        .action-card h3 {
-            margin: 0 0 15px 0;
-            color: #2c3e50;
-            font-size: 18px;
-        }
-        
-        .action-card p {
-            color: #7f8c8d;
-            margin-bottom: 20px;
-            line-height: 1.5;
-        }
-        
-        .btn-action {
+
+        /* Pengajuan terbaru */
+        .count-pill {
             display: inline-block;
-            background: #3498db;
-            color: white;
-            padding: 10px 25px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-weight: 600;
-            transition: background 0.3s ease;
+            margin-left: 6px;
+            padding: 1px 10px;
+            border-radius: 999px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 13px;
+            font-weight: 700;
         }
-        
-        .btn-action:hover {
-            background: #2980b9;
+
+        .table-wrap {
+            overflow-x: auto;
         }
-        
-        /* Recent Submissions */
-        .recent-section {
-            background: #fff;
-            padding: 25px;
-            border-radius: 10px;
-            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
-            margin-top: 30px;
-        }
-        
-        .recent-section h2 {
-            margin-top: 0;
-            margin-bottom: 20px;
-            color: #2c3e50;
-            font-size: 22px;
-        }
-        
-        table {
+
+        .tabel-terbaru {
             width: 100%;
             border-collapse: collapse;
         }
-        
-        th {
-            background: #f8f9fa;
-            padding: 15px;
+
+        .tabel-terbaru th {
+            padding: 10px 12px;
             text-align: left;
-            font-weight: 600;
-            color: #495057;
-            border-bottom: 2px solid #dee2e6;
-            font-size: 14px;
-        }
-        
-        td {
-            padding: 15px;
-            border-bottom: 1px solid #eee;
-            font-size: 14px;
-            vertical-align: middle;
-        }
-        
-        tr:hover {
-            background: #f8f9fa;
-        }
-        
-        /* Status Badges */
-        .status-badge {
-            padding: 6px 12px;
-            border-radius: 20px;
             font-size: 12px;
             font-weight: 600;
-            display: inline-block;
-        }
-        
-        .status-diajukan {
-            background: #fef3c7;
-            color: #92400e;
-        }
-        
-        /* Action Column Styling */
-        .action-column {
-            text-align: center;
-        }
-        
-        /* Jenis Layanan Badge */
-        .jenis-badge {
-            display: inline-block;
-            padding: 5px 10px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 600;
+            letter-spacing: 0.04em;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-        
-        .jenis-kk {
-            background: #e8f6f3;
-            color: #16a085;
-            border: 1px solid #16a085;
-        }
-        
-        .jenis-akta-lahir {
-            background: #f4ecf7;
-            color: #8e44ad;
-            border: 1px solid #8e44ad;
-        }
-        
-        .jenis-akta-mati {
-            background: #fdebd0;
-            color: #d35400;
-            border: 1px solid #d35400;
-        }
-        
-        .jenis-pindah-alamat {
-            background: #d6eaf8;
-            color: #2874a6;
-            border: 1px solid #2874a6;
-        }
-        
-        .jenis-pindah-masuk {
-            background: #d5f4e6;
-            color: #239b56;
-            border: 1px solid #239b56;
+            color: #64748b;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
         }
 
-        .jenis-ktp {
-            background: #ede9fe;
-            color: #5b21b6;
-            border: 1px solid #5b21b6;
+        .tabel-terbaru td {
+            padding: 12px;
+            font-size: 14px;
+            color: #334155;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
         }
-        
-        /* Pagination Styles */
+
+        .tabel-terbaru tbody tr:hover { background: #f8fafc; }
+        .tabel-terbaru .nama-pemohon { font-weight: 600; color: #1e293b; }
+        .tabel-terbaru .aksi { text-align: right; white-space: nowrap; }
+
+        .btn-proses {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 40px;
+            padding: 0 16px;
+            border: 1px solid #2373b5;
+            border-radius: 8px;
+            background: #fff;
+            color: #2373b5;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .btn-proses:hover {
+            background: #eef6fc;
+        }
+
+        .loket-badge {
+            display: block;
+            width: fit-content;
+            margin-top: 4px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .loket-ya { background: #fff1d6; color: #8a4b00; }
+        .loket-klaim { background: #fef9c3; color: #854d0e; }
+
+        /* Jenis layanan: pil lembut */
+        .jenis-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .jenis-kk { background: #e8f6f3; color: #12806a; }
+        .jenis-akta-lahir { background: #f4ecf7; color: #7d3c98; }
+        .jenis-akta-mati { background: #fdf0e0; color: #b9570a; }
+        .jenis-pindah-alamat { background: #e3f0fa; color: #21618c; }
+        .jenis-pindah-masuk { background: #e1f6ec; color: #1e8449; }
+        .jenis-ktp { background: #ede9fe; color: #5b21b6; }
+
+        /* Pagination */
         .pagination {
             display: flex;
-            justify-content: center;
+            flex-wrap: wrap;
+            justify-content: space-between;
             align-items: center;
-            margin-top: 30px;
-            gap: 10px;
+            gap: 10px 16px;
+            margin-top: 16px;
         }
-        
+
         .pagination-info {
-            margin-right: 20px;
-            color: #6c757d;
-            font-size: 14px;
+            color: #64748b;
+            font-size: 13px;
         }
-        
+
+        .page-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .page-numbers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
         .pagination-button {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 8px 15px;
-            background: #fff;
-            border: 1px solid #dee2e6;
-            border-radius: 6px;
-            color: #495057;
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s ease;
             min-width: 40px;
             height: 40px;
+            padding: 0 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #fff;
+            color: #475569;
+            font-size: 14px;
+            font-weight: 500;
+            text-decoration: none;
         }
-        
+
         .pagination-button:hover:not(.disabled) {
-            background: #3498db;
-            color: white;
-            border-color: #3498db;
+            background: #eef6fc;
+            border-color: #9cc9ea;
+            color: #2373b5;
         }
-        
+
         .pagination-button.active {
-            background: #3498db;
-            color: white;
-            border-color: #3498db;
+            background: #2373b5;
+            border-color: #2373b5;
+            color: #fff;
             font-weight: 600;
         }
-        
+
         .pagination-button.disabled {
-            color: #adb5bd;
+            color: #cbd5e1;
+            background: #f8fafc;
             cursor: not-allowed;
-            background: #f8f9fa;
         }
-        
-        .page-numbers {
-            display: flex;
-            gap: 5px;
-        }
-        
         /* Toast Notifications */
         .toast {
             position: fixed;
@@ -809,35 +850,48 @@ if (empty($allowed_kecamatan_names)) {
             font-size: 20px;
         }
         
-        /* Wilayah Info */
-        .wilayah-info {
-            background: #e8f4fc;
-            border: 1px solid #3498db;
-            border-radius: 8px;
-            padding: 15px 20px;
-            margin-bottom: 20px;
-            display: flex;
+        /* Logout Modal (admin.css kosong: overlay didefinisikan di sini, sama dengan riwayat_operator.css) */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
             align-items: center;
-            gap: 15px;
-        }
-        
-        .wilayah-icon {
-            font-size: 24px;
-            color: #3498db;
-        }
-        
-        .wilayah-text h4 {
-            margin: 0 0 5px 0;
-            color: #2c3e50;
-        }
-        
-        .wilayah-text p {
-            margin: 0;
-            color: #555;
-            font-size: 14px;
+            z-index: 9999;
         }
 
-        /* Logout Modal */
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-box {
+            box-sizing: border-box;
+            width: 90%;
+            padding: 30px;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal-box h3 {
+            margin: 0 0 15px;
+            color: #2c3e50;
+            font-size: 20px;
+        }
+
+        .modal-box p {
+            margin: 0 0 25px;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+        }
+
         .logout-modal .modal-box {
             max-width: 400px;
         }
@@ -895,6 +949,13 @@ if (empty($allowed_kecamatan_names)) {
         }
 
         /* Responsive Design */
+        @media (max-width: 900px) {
+            .panel-grid,
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media (max-width: 768px) {
             .menu-toggle {
                 display: block;
@@ -916,78 +977,109 @@ if (empty($allowed_kecamatan_names)) {
                 margin-left: 250px;
             }
 
-            .stats-cards {
-                grid-template-columns: repeat(2, 1fr);
+            .content {
+                padding: 20px 16px;
             }
-            
-            .jenis-stats {
-                grid-template-columns: repeat(2, 1fr);
-            }
-            
-            .quick-actions {
-                grid-template-columns: 1fr;
-            }
-            
-            table {
-                display: block;
-                overflow-x: auto;
-            }
-            
-            th, td {
-                padding: 12px 10px;
-                font-size: 13px;
-            }
-            
-            .pagination {
-                flex-wrap: wrap;
+
+            .metrics,
+            .panel-grid .metrics {
+                grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
                 gap: 8px;
             }
-            
-            .pagination-info {
-                margin-right: 0;
+
+            .metric,
+            .panel-grid .metric {
+                padding: 10px 12px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            /* Tabel pengajuan menjadi daftar kartu */
+            .tabel-terbaru thead {
+                display: none;
+            }
+
+            .tabel-terbaru,
+            .tabel-terbaru tbody,
+            .tabel-terbaru tr,
+            .tabel-terbaru td {
+                display: block;
+                width: 100%;
+            }
+
+            .tabel-terbaru tr {
+                box-sizing: border-box;
                 margin-bottom: 10px;
+                padding: 12px 14px;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                background: #fff;
+            }
+
+            .tabel-terbaru tbody tr:hover {
+                background: #fff;
+            }
+
+            .tabel-terbaru td {
+                display: flex;
+                gap: 12px;
+                padding: 4px 0;
+                border: 0;
+            }
+
+            .tabel-terbaru td::before {
+                content: attr(data-label);
+                flex: none;
+                width: 84px;
+                font-size: 12px;
+                color: #94a3b8;
+            }
+
+            .tabel-terbaru td.aksi {
+                display: block;
+                margin-top: 8px;
+            }
+
+            .tabel-terbaru td.aksi::before {
+                content: none;
+            }
+
+            .btn-proses {
+                width: 100%;
+                min-height: 44px;
+            }
+
+            .pagination {
+                justify-content: center;
+            }
+
+            .pagination-info {
                 width: 100%;
                 text-align: center;
             }
-            
-            .page-numbers {
-                flex-wrap: wrap;
-                justify-content: center;
-            }
         }
-        
+
         @media (max-width: 480px) {
-            .stats-cards {
-                grid-template-columns: 1fr;
-            }
-            
-            .jenis-stats {
-                grid-template-columns: 1fr;
-            }
-            
-            .wilayah-info {
-                flex-direction: column;
-                text-align: center;
-                gap: 10px;
-            }
-            
             .header {
                 flex-direction: column;
                 gap: 15px;
                 text-align: center;
                 padding: 20px;
             }
-            
+
             .user-info {
                 flex-direction: column;
                 gap: 10px;
             }
-            
+
+            .metric-value {
+                font-size: 24px;
+            }
+
             .pagination-button {
-                padding: 6px 10px;
-                min-width: 35px;
-                height: 35px;
-                font-size: 14px;
+                min-width: 36px;
+                height: 40px;
+                padding: 0 8px;
             }
         }
     </style>
@@ -1056,94 +1148,148 @@ if (empty($allowed_kecamatan_names)) {
                 </script>
             <?php endif; ?>
 
-            <!-- Wilayah Tugas Info -->
-            <div class="wilayah-info">
-                <div class="wilayah-icon">📍</div>
-                <div class="wilayah-text">
-                    <h4>Wilayah Tugas Anda</h4>
-                    <p><?= esc($wilayah_tugas) ?></p>
+            <!-- Ringkasan permohonan dokumen (tanpa Cetak KTP-el & Konsultasi Data) -->
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Permohonan Dokumen</h2>
+                </div>
+                <div class="metrics" style="--kolom:5">
+                    <div class="metric total">
+                        <div class="metric-label">Total</div>
+                        <div class="metric-value"><?= $stats['total'] ?></div>
+                        <div class="metric-note"><?= count(array_diff_key($tables, ['tb_cetak_ktp' => true])) ?> jenis layanan</div>
+                    </div>
+                    <div class="metric diajukan">
+                        <div class="metric-label">Diajukan</div>
+                        <div class="metric-value"><?= $stats['diajukan'] ?></div>
+                    </div>
+                    <div class="metric diproses">
+                        <div class="metric-label">Diproses</div>
+                        <div class="metric-value"><?= $stats['diproses'] ?></div>
+                    </div>
+                    <div class="metric selesai">
+                        <div class="metric-label">Selesai</div>
+                        <div class="metric-value"><?= $stats['selesai'] ?></div>
+                    </div>
+                    <div class="metric ditolak">
+                        <div class="metric-label">Ditolak</div>
+                        <div class="metric-value"><?= $stats['ditolak'] ?></div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Statistics Cards: permohonan dokumen (tanpa Cetak KTP-el & Konsultasi Data) -->
-            <h2 class="stats-heading">Permohonan Dokumen</h2>
-            <div class="stats-cards">
-                <div class="stat-card total">
-                    <h3>Total Pengajuan</h3>
-                    <div class="count"><?= $stats['total'] ?></div>
-                    <div class="detail"><?= count(array_diff_key($tables, ['tb_cetak_ktp' => true])) ?> Jenis Layanan</div>
+            <!-- Cetak KTP-el (dihitung terpisah) dan Konsultasi Data (hanya operator kecamatan) -->
+            <div class="panel-grid<?= $stats_konsultasi === null ? ' single' : '' ?>">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Cetak KTP-el</h2>
+                        <a href="proses_cetak_ktp.php" class="link-buka">Buka &rarr;</a>
+                    </div>
+                    <div class="metrics" style="--kolom:5">
+                        <div class="metric total"><div class="metric-label">Total</div><div class="metric-value"><?= (int)$stats_ktp['total'] ?></div></div>
+                        <div class="metric diajukan"><div class="metric-label">Diajukan</div><div class="metric-value"><?= (int)$stats_ktp['diajukan'] ?></div></div>
+                        <div class="metric diproses"><div class="metric-label">Diproses</div><div class="metric-value"><?= (int)$stats_ktp['diproses'] ?></div></div>
+                        <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_ktp['selesai'] ?></div><div class="metric-note">Siap diambil</div></div>
+                        <div class="metric ditolak"><div class="metric-label">Ditolak</div><div class="metric-value"><?= (int)$stats_ktp['ditolak'] ?></div></div>
+                    </div>
                 </div>
-                
-                <div class="stat-card diajukan">
-                    <h3>Diajukan</h3>
-                    <div class="count"><?= $stats['diajukan'] ?></div>
-                    <div class="detail">Menunggu diproses</div>
+
+                <?php if ($stats_konsultasi !== null): ?>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Konsultasi Data</h2>
+                        <a href="proses_konsultasi_data.php" class="link-buka">Buka &rarr;</a>
+                    </div>
+                    <div class="metrics" style="--kolom:4">
+                        <div class="metric total"><div class="metric-label">Total</div><div class="metric-value"><?= (int)$stats_konsultasi['total'] ?></div></div>
+                        <div class="metric diajukan"><div class="metric-label">Diajukan</div><div class="metric-value"><?= (int)$stats_konsultasi['diajukan'] ?></div></div>
+                        <div class="metric diproses"><div class="metric-label">Proses Cek</div><div class="metric-value"><?= (int)$stats_konsultasi['proses_cek'] ?></div></div>
+                        <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_konsultasi['selesai'] ?></div></div>
+                    </div>
                 </div>
-                
-                <div class="stat-card diproses">
-                    <h3>Sedang Diproses</h3>
-                    <div class="count"><?= $stats['diproses'] ?></div>
-                    <div class="detail">Dalam proses verifikasi</div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Grafik: tren 6 bulan dan komposisi jenis layanan -->
+            <?php
+            $donut_warna = ['Kartu Keluarga' => '#3b82f6', 'Akta Kelahiran' => '#8b5cf6', 'Akta Kematian' => '#f59e0b',
+                'Pindah Alamat' => '#14b8a6', 'Pindah Masuk' => '#ec4899', 'Cetak KTP-el' => '#64748b'];
+            $donut_total = array_sum($per_jenis);
+            $tren_puncak = max(array_column($tren, 'jumlah'));
+            $tren_atas = max(2, (int)(ceil($tren_puncak / 2) * 2));
+            $g_x0 = 46; $g_lebar = 344; $g_y0 = 24; $g_tinggi = 128; $g_lebar_batang = 34;
+            $g_slot = $g_lebar / count($tren);
+            $tren_ringkas = array_map(fn($t) => $t['label'] . ' ' . $t['jumlah'], $tren);
+            $donut_ringkas = [];
+            foreach ($per_jenis as $nama_jenis => $jumlah_jenis) $donut_ringkas[] = $nama_jenis . ' ' . $jumlah_jenis;
+            ?>
+            <div class="chart-grid">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Pengajuan per Bulan</h2>
+                        <span class="sub">6 bulan terakhir</span>
+                    </div>
+                    <?php if ($tren_puncak === 0): ?>
+                        <div class="chart-empty">Belum ada data pengajuan.</div>
+                    <?php else: ?>
+                    <svg class="chart-bar" viewBox="0 0 400 184" role="img" aria-label="Jumlah pengajuan per bulan, 6 bulan terakhir: <?= esc(implode(', ', $tren_ringkas)) ?>">
+                        <?php foreach ([0, 1, 2] as $g): $gy = $g_y0 + $g_tinggi - ($g_tinggi * $g / 2); ?>
+                        <line class="grid" x1="<?= $g_x0 ?>" x2="<?= $g_x0 + $g_lebar ?>" y1="<?= $gy ?>" y2="<?= $gy ?>"></line>
+                        <text class="axis" x="<?= $g_x0 - 6 ?>" y="<?= $gy + 4 ?>" text-anchor="end"><?= (int)($tren_atas * $g / 2) ?></text>
+                        <?php endforeach; ?>
+                        <?php $urut = 0; foreach ($tren as $t):
+                            $urut++;
+                            $tinggi = $t['jumlah'] > 0 ? max(3, $g_tinggi * $t['jumlah'] / $tren_atas) : 0;
+                            $bx = $g_x0 + $g_slot * ($urut - 1) + ($g_slot - $g_lebar_batang) / 2;
+                            $by = $g_y0 + $g_tinggi - $tinggi;
+                        ?>
+                        <?php if ($tinggi > 0): ?><rect class="bar<?= $urut === count($tren) ? ' now' : '' ?>" x="<?= round($bx, 1) ?>" y="<?= round($by, 1) ?>" width="<?= $g_lebar_batang ?>" height="<?= round($tinggi, 1) ?>" rx="4"></rect><?php endif; ?>
+                        <text class="val" x="<?= round($bx + $g_lebar_batang / 2, 1) ?>" y="<?= round($by - 6, 1) ?>" text-anchor="middle"><?= (int)$t['jumlah'] ?></text>
+                        <text class="axis" x="<?= round($bx + $g_lebar_batang / 2, 1) ?>" y="176" text-anchor="middle"><?= esc($t['label']) ?></text>
+                        <?php endforeach; ?>
+                    </svg>
+                    <p class="chart-note">Semua jenis layanan, termasuk Cetak KTP-el. Batang tua = bulan berjalan.</p>
+                    <?php endif; ?>
                 </div>
-                
-                <div class="stat-card selesai">
-                    <h3>Selesai</h3>
-                    <div class="count"><?= $stats['selesai'] ?></div>
-                    <div class="detail">Telah disetujui</div>
-                </div>
-                
-                <div class="stat-card ditolak">
-                    <h3>Ditolak</h3>
-                    <div class="count"><?= $stats['ditolak'] ?></div>
-                    <div class="detail">Tidak memenuhi syarat</div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>Komposisi Layanan</h2>
+                        <span class="sub">Seluruh pengajuan</span>
+                    </div>
+                    <?php if ($donut_total === 0): ?>
+                        <div class="chart-empty">Belum ada data pengajuan.</div>
+                    <?php else: ?>
+                    <div class="donut-wrap">
+                        <svg class="chart-donut" viewBox="0 0 42 42" role="img" aria-label="Komposisi pengajuan per jenis layanan: <?= esc(implode(', ', $donut_ringkas)) ?>">
+                            <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#eef2f7" stroke-width="5"></circle>
+                            <?php $donut_pos = 0; foreach ($per_jenis as $nama_jenis => $jumlah_jenis): if ($jumlah_jenis <= 0) continue; $pct = $jumlah_jenis * 100 / $donut_total; ?>
+                            <circle cx="21" cy="21" r="15.9155" fill="none" stroke="<?= esc($donut_warna[$nama_jenis] ?? '#94a3b8') ?>" stroke-width="5" stroke-dasharray="<?= round($pct, 3) ?> <?= round(100 - $pct, 3) ?>" stroke-dashoffset="<?= round(25 - $donut_pos, 3) ?>"></circle>
+                            <?php $donut_pos += $pct; endforeach; ?>
+                            <text class="donut-total" x="21" y="22.5"><?= (int)$donut_total ?></text>
+                            <text class="donut-cap" x="21" y="27">pengajuan</text>
+                        </svg>
+                        <ul class="legend">
+                            <?php foreach ($per_jenis as $nama_jenis => $jumlah_jenis): if ($jumlah_jenis <= 0) continue; ?>
+                            <li>
+                                <span class="dot" style="background:<?= esc($donut_warna[$nama_jenis] ?? '#94a3b8') ?>"></span>
+                                <span class="nama"><?= esc($nama_jenis) ?></span>
+                                <span class="angka"><?= (int)$jumlah_jenis ?></span>
+                                <span class="persen"><?= round($jumlah_jenis * 100 / $donut_total) ?>%</span>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
-            <!-- Cetak KTP-el: dihitung terpisah, wilayah sama dengan kartu di atas -->
-            <h2 class="stats-heading">Cetak KTP-el <a href="proses_cetak_ktp.php" class="btn-action">Buka Cetak KTP-el</a></h2>
-            <div class="stats-cards">
-                <div class="stat-card total"><h3>Total</h3><div class="count"><?= (int)$stats_ktp['total'] ?></div></div>
-                <div class="stat-card diajukan"><h3>Diajukan</h3><div class="count"><?= (int)$stats_ktp['diajukan'] ?></div></div>
-                <div class="stat-card diproses"><h3>Diproses</h3><div class="count"><?= (int)$stats_ktp['diproses'] ?></div></div>
-                <div class="stat-card selesai"><h3>Selesai</h3><div class="count"><?= (int)$stats_ktp['selesai'] ?></div><div class="detail">Siap diambil</div></div>
-                <div class="stat-card ditolak"><h3>Ditolak</h3><div class="count"><?= (int)$stats_ktp['ditolak'] ?></div></div>
-            </div>
-
-            <?php if ($stats_konsultasi !== null): ?>
-            <!-- Konsultasi Data: hanya operator kecamatan, dibatasi kecamatan tugas -->
-            <h2 class="stats-heading">Konsultasi Data <a href="proses_konsultasi_data.php" class="btn-action">Buka Konsultasi Data</a></h2>
-            <div class="stats-cards">
-                <div class="stat-card total"><h3>Total</h3><div class="count"><?= (int)$stats_konsultasi['total'] ?></div></div>
-                <div class="stat-card diajukan"><h3>Diajukan</h3><div class="count"><?= (int)$stats_konsultasi['diajukan'] ?></div></div>
-                <div class="stat-card diproses"><h3>Proses Cek</h3><div class="count"><?= (int)$stats_konsultasi['proses_cek'] ?></div></div>
-                <div class="stat-card selesai"><h3>Selesai</h3><div class="count"><?= (int)$stats_konsultasi['selesai'] ?></div></div>
-            </div>
-            <?php endif; ?>
-           
-            <!-- Quick Actions -->
-            <div class="quick-actions">
-                <div class="action-card">
-                    <h3>Proses Pengajuan</h3>
-                    <p>Lanjutkan pengolahan dokumen yang sedang berjalan</p>
-                    <a href="proses_pengajuan.php" class="btn-action">Proses</a>
+            <!-- Pengajuan Terbaru (hanya status diajukan) dengan pagination -->
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Menunggu Diproses<span class="count-pill"><?= (int)$total_data ?></span></h2>
+                    <span class="sub">Pengajuan terbaru berstatus diajukan</span>
                 </div>
-                
-                <div class="action-card">
-                    <h3>Cetak KTP-el</h3>
-                    <p>Proses pengajuan cetak KTP-el; selesai berarti KTP-el siap diambil</p>
-                    <a href="proses_cetak_ktp.php" class="btn-action">Proses</a>
-                </div>
-
-                <div class="action-card">
-                    <h3>Riwayat Pengajuan</h3>
-                    <p>Lihat riwayat lengkap semua pengajuan yang telah selesai</p>
-                    <a href="riwayat_operator.php" class="btn-action">Lihat Riwayat</a>
-                </div>
-            </div>
-
-            <!-- Pengajuan Terbaru (Hanya status diajukan) dengan Pagination -->
-            <div class="recent-section">
-                <h2>Pengajuan Terbaru (Status: Diajukan)</h2>
                 <?php if (empty($submissions)): ?>
                     <div class="empty-state">
                         <i class="fas fa-inbox"></i>
@@ -1151,22 +1297,19 @@ if (empty($allowed_kecamatan_names)) {
                         <p>Tidak ada pengajuan dengan status 'diajukan' dalam wilayah tugas Anda.</p>
                     </div>
                 <?php else: ?>
-                    <table>
+                    <div class="table-wrap">
+                    <table class="tabel-terbaru">
                         <thead>
                             <tr>
-                                <th>No</th>
                                 <th>Tanggal</th>
                                 <th>Kecamatan</th>
                                 <th>Jenis Layanan</th>
                                 <th>Nama Pemohon</th>
-                                <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php 
-                            $no = ($page - 1) * $limit + 1;
-                            foreach ($submissions as $r): 
+                            <?php foreach ($submissions as $r):
                                 // Tentukan kelas CSS berdasarkan jenis layanan
                                 $jenis_class = '';
                                 switch($r['jenis_layanan']) {
@@ -1191,24 +1334,21 @@ if (empty($allowed_kecamatan_names)) {
                                 }
                             ?>
                                 <tr>
-                                    <td><?= $no++ ?></td>
-                                    <td><?= esc($r['formatted_date']) ?: ($r['created_at'] ? date('d M Y H:i', strtotime($r['created_at'])) : '-') ?></td>
-                                    <td><?= esc($r['nama_kecamatan']) ?></td>
-                                    <td>
+                                    <td data-label="Tanggal"><?= esc($r['formatted_date']) ?: ($r['created_at'] ? date('d M Y H:i', strtotime($r['created_at'])) : '-') ?></td>
+                                    <td data-label="Kecamatan"><?= esc($r['nama_kecamatan']) ?></td>
+                                    <td data-label="Layanan">
                                         <span class="jenis-badge <?= $jenis_class ?>">
                                             <?= esc($r['jenis_layanan']) ?>
                                         </span>
                                     </td>
-                                    <td><?= esc($r['nama_user'] ?? $r['nama_utama'] ?? '-') ?></td>
-                                    <td>
-                                        <span class="status-badge status-diajukan">
-                                            <?= ucfirst($r['status']) ?>
-                                        </span>
-                                    </td>
-                                    <td class="action-column">
-                                        <a href="<?= $r['jenis_layanan'] === 'Cetak KTP-el' ? 'proses_cetak_ktp.php?status=diajukan' : 'proses_pengajuan.php?filter=diajukan&jenis=' . urlencode($r['jenis_layanan']) ?>" 
-                                           class="btn-action" 
-                                           style="padding: 8px 15px; font-size: 13px;">
+                                    <td data-label="Pemohon" class="nama-pemohon"><?= esc($r['nama_user'] ?? $r['nama_utama'] ?? '-') ?><?= loketBadge($loket_set[$r['table_name'] . ':' . $r['id']] ?? null) ?></td>
+                                    <td class="aksi">
+                                        <?php // Langsung ke detail permohonan; halaman detail memeriksa tabel dan kecamatan tugas operator.
+                                        $url_detail = $r['table_name'] === 'tb_cetak_ktp'
+                                            ? 'proses_cetak_ktp.php?' . http_build_query(['detail_id' => (int)$r['id']])
+                                            : 'proses_pengajuan.php?' . http_build_query(['detail_id' => (int)$r['id'], 'table' => $r['table_name']]); ?>
+                                        <a href="<?= esc($url_detail) ?>"
+                                           class="btn-proses">
                                             Proses
                                         </a>
                                     </td>
@@ -1216,7 +1356,8 @@ if (empty($allowed_kecamatan_names)) {
                             <?php endforeach; ?>
                         </tbody>
                     </table>
-                    
+                    </div>
+
                     <!-- Pagination -->
                     <?php if ($total_pages > 1): ?>
                     <div class="pagination">
@@ -1224,20 +1365,20 @@ if (empty($allowed_kecamatan_names)) {
                             Menampilkan <?= count($submissions) ?> dari <?= $total_data ?> data
                             (Halaman <?= $page ?> dari <?= $total_pages ?>)
                         </div>
-                        
+
                         <div class="page-controls">
                             <!-- Previous Button -->
                             <a href="?page=<?= $page - 1 ?>" class="pagination-button <?= $page <= 1 ? 'disabled' : '' ?>">
                                 <i class="fas fa-chevron-left"></i>
                             </a>
-                            
+
                             <!-- Page Numbers -->
                             <div class="page-numbers">
                                 <?php
                                 // Tampilkan maksimal 5 halaman di sekitar halaman aktif
                                 $start_page = max(1, $page - 2);
                                 $end_page = min($total_pages, $page + 2);
-                                
+
                                 // Jika halaman awal bukan 1, tambahkan ellipsis
                                 if ($start_page > 1) {
                                     echo '<a href="?page=1" class="pagination-button">1</a>';
@@ -1245,13 +1386,13 @@ if (empty($allowed_kecamatan_names)) {
                                         echo '<span class="pagination-button disabled">...</span>';
                                     }
                                 }
-                                
+
                                 // Tampilkan halaman-halaman
                                 for ($i = $start_page; $i <= $end_page; $i++) {
                                     $active_class = $i == $page ? 'active' : '';
                                     echo '<a href="?page=' . $i . '" class="pagination-button ' . $active_class . '">' . $i . '</a>';
                                 }
-                                
+
                                 // Jika halaman akhir bukan total halaman, tambahkan ellipsis
                                 if ($end_page < $total_pages) {
                                     if ($end_page < $total_pages - 1) {
@@ -1261,7 +1402,7 @@ if (empty($allowed_kecamatan_names)) {
                                 }
                                 ?>
                             </div>
-                            
+
                             <!-- Next Button -->
                             <a href="?page=<?= $page + 1 ?>" class="pagination-button <?= $page >= $total_pages ? 'disabled' : '' ?>">
                                 <i class="fas fa-chevron-right"></i>
@@ -1269,7 +1410,7 @@ if (empty($allowed_kecamatan_names)) {
                         </div>
                     </div>
                     <?php endif; ?>
-                    
+
                 <?php endif; ?>
             </div>
             

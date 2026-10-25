@@ -548,7 +548,7 @@ $statsQuery->close();
   <title>Status Permohonan - Petugas Desa</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/petugas_desa_status_permohonan.css?v=20261020-1">
+  <link rel="stylesheet" href="css/petugas_desa_status_permohonan.css?v=20261025-1">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
 </head>
@@ -785,6 +785,7 @@ $statsQuery->close();
                       <span class="petugas-permohonan-card__number">No. <?= $counter++ ?></span>
                       <?= getJenisBadge($row['jenis']) ?>
                       <?= antrianPermohonanBadge($antrian_map, $row) ?>
+                      <?= antrianPermohonanAksiLoket($koneksi, $antrian_map, $row) ?>
                     </div>
                     <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
                   </header>

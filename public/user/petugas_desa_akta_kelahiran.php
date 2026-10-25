@@ -1478,7 +1478,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
   </script>
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <?php if (FORMULIR_F201_ADD_AUTO_ENABLED): ?>
 <script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="aktaForm" data-pratinjau="pratinjau_formulir.php"></script>
 <?php endif; ?>

@@ -1233,7 +1233,7 @@ if (isset($_SESSION['success_message'])) {
     }
   });
   </script>
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

@@ -698,6 +698,6 @@ document.addEventListener('keydown', function(event) {
 });
 </script>
 
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 </body>
 </html>

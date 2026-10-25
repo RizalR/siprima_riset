@@ -2,6 +2,7 @@
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/antrian_permohonan.php';
 include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
@@ -54,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keterangan = trim((string)($_POST['keterangan'] ?? ''));
 
     // Hanya milik saya: pemilik selalu pemegang akun, isian POST diabaikan.
-    $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik);
+    $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik, true);
     $errors = array_merge($errors, siprima_cetak_ktp_validasi_keterangan($keterangan));
     $nama_pemilik = (string)($daftar_pemilik[0]['nama'] ?? '');
     $nik_pemilik = (string)($daftar_pemilik[0]['nik'] ?? '');
@@ -103,9 +104,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($errors)) {
         $docTypes = isset($_POST['doc_type']) && is_array($_POST['doc_type']) ? $_POST['doc_type'] : [];
         $docOwners = isset($_POST['doc_owner']) && is_array($_POST['doc_owner']) ? $_POST['doc_owner'] : [];
-        $uploadedFiles = siprima_cetak_ktp_simpan_unggahan($jenis, $satu_kk, count($daftar_pemilik), $docTypes, $docOwners, $permohonan_dir, 'uploads/ktp_el/' . $folder_name . '/', $errors);
+        $uploadedFiles = siprima_cetak_ktp_simpan_unggahan($jenis, $satu_kk, count($daftar_pemilik), $docTypes, $docOwners, $permohonan_dir, 'uploads/ktp_el/' . $folder_name . '/', $errors, 'line', array_column($daftar_pemilik, 'alasan'));
         if (empty($errors)) {
-            $kurang = siprima_cetak_ktp_dokumen_kurang($jenis, $satu_kk, count($daftar_pemilik), $uploadedFiles);
+            $kurang = siprima_cetak_ktp_dokumen_kurang($jenis, $satu_kk, count($daftar_pemilik), $uploadedFiles, 'line', array_column($daftar_pemilik, 'alasan'));
             if ($kurang) $errors[] = 'Dokumen wajib belum diupload: ' . implode('; ', $kurang);
         }
     }
@@ -135,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $dokumenJson, $keterangan, $folder_name
             );
             if ($stmt->execute()) {
-                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan.';
+                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan.' . antrianPermohonanPesanNomor($koneksi, 'ktp', (int)$stmt->insert_id);
                 header('Location: ajukan_permohonan.php');
                 exit;
             }
@@ -177,12 +178,12 @@ $daftar_awal = [];
 if (is_array($_POST['pemilik_nama'] ?? null) && is_array($_POST['pemilik_nik'] ?? null)) {
     $niks = array_values($_POST['pemilik_nik']);
     foreach (array_values($_POST['pemilik_nama']) as $i => $n) {
-        $daftar_awal[] = ['nama' => is_string($n) ? $n : '', 'nik' => is_string($niks[$i] ?? null) ? $niks[$i] : ''];
+        $daftar_awal[] = ['nama' => is_string($n) ? $n : '', 'nik' => is_string($niks[$i] ?? null) ? $niks[$i] : ''] + siprima_cetak_ktp_isian_tambahan($_POST, $i);
     }
 }
 if (!$daftar_awal) $daftar_awal = [['nama' => '', 'nik' => '']];
 $daftar_awal = array_slice($daftar_awal, 0, CETAK_KTP_MAKS_PEMILIK);
-if ($kunci_pemilik) $daftar_awal[0] = $akun;
+if ($kunci_pemilik) $daftar_awal[0] = $akun + siprima_cetak_ktp_isian_tambahan($_POST, 0);
 $banyak = !$hanya_akun;
 
 function esc($string) {
@@ -352,7 +353,7 @@ function esc($string) {
             <div>
               <label class="field-label" for="keteranganKtp">Keterangan (Opsional)</label>
               <textarea id="keteranganKtp" name="keterangan" class="input" rows="3" maxlength="255" placeholder="Contoh: KTP-el hilang saat bepergian / KTP-el rusak"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
-              <p class="helper">Maksimal 255 karakter</p>
+              <p class="helper">Maksimal 255 karakter. Jika alasan cetak adalah &ldquo;Lainnya&rdquo;, jelaskan di sini.</p>
             </div>
 
             <h3 class="f-section-title">Dokumen Pendukung Lainnya</h3>
@@ -591,8 +592,8 @@ function esc($string) {
   });
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
-<script src="../assets/js/cetak_ktp_pemilik.js?v=20261017-1"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
+<script src="../assets/js/cetak_ktp_pemilik.js?v=20261025-1"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>

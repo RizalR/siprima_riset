@@ -1,8 +1,11 @@
 <?php
 // Nomor antrian permohonan untuk pemohon. Antrian dihitung per operator (gabungan semua kecamatan
 // yang ditugaskan padanya di tb_operator_kecamatan), hanya status 'diajukan', diurutkan menurut
-// COALESCE(resubmitted_at, created_at). Ada dua antrian terpisah: dokumen dan KTP-el.
+// COALESCE(resubmitted_at, created_at). Ada dua antrian terpisah: dokumen (per operator) dan KTP-el
+// (satu antrian bersama untuk seluruh kecamatan).
 // Kecamatan yang dipegang >1 operator mengikuti operator dengan wilayah paling sedikit, lalu id terkecil.
+
+require_once __DIR__ . '/permohonan_loket.php';
 
 function antrianPermohonanSources(): array
 {
@@ -69,21 +72,29 @@ function antrianPermohonanKecamatanOperator(mysqli $db, int $operatorId): array
     return $names;
 }
 
-// Daftar "jenis:id" yang sedang antri (urut dari depan) untuk satu operator dan satu antrian.
-function antrianPermohonanDaftar(mysqli $db, array $names, array $sources): array
+// Daftar "jenis:id" yang sedang antri (urut dari depan) untuk satu operator dan satu antrian; $names = null: semua kecamatan.
+// $loket = true: daftar antrean loket (pengajuan yang sudah dikonfirmasi dilayani di loket), bukan antrean online.
+function antrianPermohonanDaftar(mysqli $db, ?array $names, array $sources, bool $loket = false): array
 {
-    if (!$names || !$sources) {
+    if (($names !== null && !$names) || !$sources) {
         return [];
     }
+    $names = $names ?? [];
     $in = implode(',', array_fill(0, count($names), '?'));
     $parts = [];
     $params = [];
     foreach ($sources as $jenis => [$table, $excludeInstansi]) {
         $col = $db->query("SHOW COLUMNS FROM `$table` LIKE 'resubmitted_at'");
         $expr = ($col && $col->num_rows > 0) ? 'COALESCE(resubmitted_at, created_at)' : 'created_at';
-        $where = "status = 'diajukan' AND LOWER(TRIM(nama_kecamatan)) IN ($in)";
+        $where = "status = 'diajukan'" . ($names ? " AND LOWER(TRIM(nama_kecamatan)) IN ($in)" : '');
         if ($excludeInstansi) {
             $where .= " AND (id_rs IS NULL OR id_rs = 0) AND (id_puskes IS NULL OR id_puskes = 0)";
+        }
+        // Pengajuan yang sudah dikonfirmasi dilayani di loket tidak ikut antrean online (klaim belum dikeluarkan).
+        if (permohonanLoketAktif($db)) {
+            $where .= ($loket ? ' AND EXISTS' : ' AND NOT EXISTS') . " (SELECT 1 FROM tb_permohonan_loket l WHERE l.tabel = '$table' AND l.id_permohonan = `$table`.id AND l.status = 'loket' AND " . permohonanLoketTandaBaru($db, $table) . ")";
+        } elseif ($loket) {
+            $where .= ' AND 1 = 0';
         }
         $parts[] = "SELECT '$jenis' AS jenis, id, $expr AS t FROM `$table` WHERE $where";
         array_push($params, ...$names);
@@ -92,7 +103,9 @@ function antrianPermohonanDaftar(mysqli $db, array $names, array $sources): arra
     if (!$stmt) {
         return [];
     }
-    $stmt->bind_param(str_repeat('s', count($params)), ...$params);
+    if ($params) {
+        $stmt->bind_param(str_repeat('s', count($params)), ...$params);
+    }
     $stmt->execute();
     $res = $stmt->get_result();
     $list = [];
@@ -117,6 +130,18 @@ function antrianPermohonanMap(mysqli $db, array $rows): array
         }
     }
 
+    // Status loket per permohonan (klaim/loket) untuk baris yang sedang diajukan.
+    $tabelDariJenis = [];
+    foreach ($sources as $items) {
+        foreach ($items as $j => [$tabelJenis]) $tabelDariJenis[$j] = $tabelJenis;
+    }
+    $kunciLoket = [];
+    foreach ($rows as $row) {
+        $j = (string)($row['jenis'] ?? '');
+        if (isset($tabelDariJenis[$j]) && strtolower((string)($row['status'] ?? '')) === 'diajukan') $kunciLoket[] = $tabelDariJenis[$j] . ':' . (int)($row['id'] ?? 0);
+    }
+    $statusLoket = permohonanLoketSet($db, $kunciLoket);
+
     $daftarCache = [];
     $map = [];
     foreach ($rows as $row) {
@@ -124,23 +149,29 @@ function antrianPermohonanMap(mysqli $db, array $rows): array
         if (!isset($jenisToAntrian[$jenis]) || strtolower((string)($row['status'] ?? '')) !== 'diajukan') {
             continue;
         }
-        $operatorId = antrianPermohonanOperatorId($db, (string)($row['nama_kecamatan'] ?? ''));
-        if ($operatorId <= 0) {
+        $loket = $statusLoket[$tabelDariJenis[$jenis] . ':' . (int)$row['id']] ?? null;
+        $antrian = $jenisToAntrian[$jenis];
+        // KTP-el: satu antrian untuk semua kecamatan (tanpa operator); dokumen: per operator.
+        $operatorId = $antrian === 'ktp' ? -1 : antrianPermohonanOperatorId($db, (string)($row['nama_kecamatan'] ?? ''));
+        if ($operatorId === 0) {
+            if ($loket === 'loket') $map[$jenis . ':' . (int)$row['id']] = ['antrian' => 'loket'];
             continue;
         }
-        $antrian = $jenisToAntrian[$jenis];
-        $cacheKey = $operatorId . '|' . $antrian;
+        $cacheKey = $operatorId . '|' . $antrian . ($loket === 'loket' ? '|loket' : '');
         if (!isset($daftarCache[$cacheKey])) {
             $daftarCache[$cacheKey] = antrianPermohonanDaftar(
                 $db,
-                antrianPermohonanKecamatanOperator($db, $operatorId),
-                $sources[$antrian]
+                $antrian === 'ktp' ? null : antrianPermohonanKecamatanOperator($db, $operatorId),
+                $sources[$antrian],
+                $loket === 'loket'
             );
         }
         $key = $jenis . ':' . (int)$row['id'];
         $pos = array_search($key, $daftarCache[$cacheKey], true);
-        if ($pos !== false) {
-            $map[$key] = ['antrian' => $antrian, 'posisi' => $pos + 1, 'total' => count($daftarCache[$cacheKey])];
+        if ($loket === 'loket') {
+            $map[$key] = ['antrian' => 'loket'] + ($pos !== false ? ['posisi' => $pos + 1, 'total' => count($daftarCache[$cacheKey])] : []);
+        } elseif ($pos !== false) {
+            $map[$key] = ['antrian' => $antrian, 'posisi' => $pos + 1, 'total' => count($daftarCache[$cacheKey]), 'klaim' => $loket === 'klaim'];
         }
     }
     return $map;
@@ -159,6 +190,44 @@ function antrianPermohonanBadge(array $map, array $row): string
     if ($info === null) {
         return '';
     }
+    if ($info['antrian'] === 'loket') {
+        return '<span class="antrian-badge antrian-badge--loket">&#127970; Dilayani di loket'
+            . (isset($info['posisi']) ? ' &middot; Antrian ' . (int)$info['posisi'] . ' dari ' . (int)$info['total'] : '') . '</span>';
+    }
     return '<span class="antrian-badge antrian-badge--' . ($info['antrian'] === 'ktp' ? 'ktp' : 'dokumen') . '">&#128337; '
-        . htmlspecialchars(antrianPermohonanLabel($info), ENT_QUOTES, 'UTF-8') . '</span>';
+        . htmlspecialchars(antrianPermohonanLabel($info), ENT_QUOTES, 'UTF-8')
+        . (!empty($info['klaim']) ? ' &middot; Menunggu konfirmasi petugas' : '') . '</span>';
+}
+
+// Kalimat nomor antrian untuk pesan sukses setelah mengajukan; string kosong bila belum ada nomor (mis. tanpa operator).
+function antrianPermohonanPesanNomor(mysqli $db, string $jenis, int $id): string
+{
+    $tabel = permohonanLoketTabelDariJenis($jenis);
+    if ($tabel === null || $id <= 0) return '';
+    $stmt = $db->prepare("SELECT id, status, nama_kecamatan FROM `$tabel` WHERE id = ? LIMIT 1");
+    if (!$stmt) return '';
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $baris = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$baris) return '';
+    $info = antrianPermohonanMap($db, [['jenis' => $jenis] + $baris])[$jenis . ':' . $id] ?? null;
+    return ($info !== null && isset($info['posisi'])) ? ' Nomor antrian Anda: ' . antrianPermohonanLabel($info) . '.' : '';
+}
+
+// Tombol klaim "Saya sedang di kantor" pada kartu status pemohon: hanya untuk permohonan yang sedang antri.
+function antrianPermohonanAksiLoket(mysqli $db, array $map, array $row): string
+{
+    $jenis = (string)($row['jenis'] ?? '');
+    $id = (int)($row['id'] ?? 0);
+    $info = $map[$jenis . ':' . $id] ?? null;
+    if ($info === null || $info['antrian'] === 'loket' || !permohonanLoketAktif($db) || !function_exists('csrf_input')) {
+        return '';
+    }
+    $klaim = !empty($info['klaim']);
+    return '<form method="POST" action="klaim_loket.php" class="loket-aksi">' . csrf_input()
+        . '<input type="hidden" name="jenis" value="' . htmlspecialchars($jenis, ENT_QUOTES, 'UTF-8') . '">'
+        . '<input type="hidden" name="id" value="' . $id . '">'
+        . '<input type="hidden" name="aksi" value="' . ($klaim ? 'batal' : 'klaim') . '">'
+        . '<button type="submit" class="loket-aksi__tombol">' . ($klaim ? 'Batalkan klaim loket' : 'Saya sedang di kantor') . '</button></form>';
 }

@@ -9,6 +9,7 @@ require_once __DIR__.'/../error_handler.php';
 require_once __DIR__.'/../../app/middleware/operator_only.php';
 require_once __DIR__.'/../functions/konsultasi_data.php';
 require_once __DIR__.'/service_tracking.php';
+require_once __DIR__.'/../functions/sumber_pemohon.php';
 
 $kecIds = kd_operator_kecamatan_ids();
 if (! $kecIds) {
@@ -106,7 +107,7 @@ $csrfTokenValue = csrf_token();
     <title>Konsultasi Data - Operator</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261017-2">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
     <link rel="stylesheet" href="css/konsultasi_data.css?v=20261025-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -195,7 +196,7 @@ $csrfTokenValue = csrf_token();
                     </ol>
                     <dl class="kd-dl">
                         <dt>Kecamatan / Desa</dt><dd><?= kd_h($detail['nama_kecamatan']) ?> / <?= kd_h($detail['nama_desa']) ?></dd>
-                        <dt>Diajukan oleh</dt><dd><?= kd_h($akun['nama'] ?? '-') ?> (<?= ($akun['role'] ?? '') === 'petugas_desa' ? 'Petugas Desa' : 'Pemohon Umum' ?>)<?= ! empty($akun['no_hp']) ? ' · '.kd_h($akun['no_hp']) : '' ?></dd>
+                        <dt>Diajukan oleh</dt><dd><?= kd_h($akun['nama'] ?? '-') ?><?= ! empty($akun['no_hp']) ? ' · '.kd_h($akun['no_hp']) : '' ?><?= sumberPemohonBadge($akun['role'] ?? null) ?></dd>
                         <dt>NIK pemohon</dt><dd><?= kd_h($akun['nik'] ?? '-') ?></dd>
                         <dt>Tanggal pengajuan</dt><dd><?= kd_h(kd_format_datetime($detail['created_at'])) ?></dd>
                         <dt>Keterangan</dt><dd class="kd-prewrap"><?= kd_h($detail['keterangan']) ?></dd>
@@ -331,7 +332,7 @@ $csrfTokenValue = csrf_token();
                                     <tr>
                                         <td><?= $no++ ?></td>
                                         <td><?= kd_h(kd_format_datetime($row['created_at'])) ?><br><small><?= kd_h($row['kode_konsultasi']) ?></small></td>
-                                        <td><?= kd_h($row['nama_pemohon'] ?? '-') ?></td>
+                                        <td><?= kd_h($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?></td>
                                         <td><?= kd_h(kd_dicek_ringkas($row)) ?><br><small><?= kd_h($row['nik_dicek']) ?></small></td>
                                         <td><?= kd_h($row['nama_kecamatan']) ?> / <?= kd_h($row['nama_desa']) ?></td>
                                         <td><span class="kd-status <?= kd_h($row['status']) ?>"><?= kd_h(kd_status_label((string) $row['status'])) ?></span></td>
@@ -402,7 +403,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.toast').forEach(function (toast) { setTimeout(function () { toast.remove(); }, 5000); });
 });
 </script>
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

@@ -116,6 +116,51 @@ cek('daftar dari baris lama (tanpa daftar_pemilik) = satu pemilik',
 cek('daftar dari JSON + teks detail',
     siprima_cetak_ktp_pemilik_teks(['daftar_pemilik' => json_encode([['nama' => 'A', 'nik' => '1'], ['nama' => 'B', 'nik' => '2']])]) === "1. A (NIK: 1)\n2. B (NIK: 2)");
 
+echo "Alasan cetak & ganti foto per pemilik\n";
+cek('lima alasan', array_keys(siprima_cetak_ktp_alasan_options()) === ['baru', 'hilang', 'perubahan_elemen', 'rusak', 'lainnya']);
+cek('label alasan', siprima_cetak_ktp_alasan_label('perubahan_elemen') === 'Perubahan elemen data' && siprima_cetak_ktp_alasan_label('x') === '-');
+$postA = fn(array $nama, array $nik, array $alasan, array $ganti = []) => $post($nama, $nik) + ['pemilik_alasan' => $alasan, 'pemilik_ganti_foto' => $ganti];
+cek('alasan wajib bila diminta', count(siprima_cetak_ktp_pemilik_validasi($postA(['A'], ['7501000000000201'], ['']), $akun, false, false, $dp, true)) === 1);
+cek('alasan di luar daftar ditolak', count(siprima_cetak_ktp_pemilik_validasi($postA(['A'], ['7501000000000201'], ['curi']), $akun, false, false, $dp, true)) === 1);
+cek('alasan sah + ganti foto tersimpan per pemilik',
+    siprima_cetak_ktp_pemilik_validasi($postA(['A', 'B'], ['7501000000000201', '7501000000000202'], ['hilang', 'baru'], ['0', '1']), $akun, false, false, $dp, true) === []
+    && $dp[0] === ['nama' => 'A', 'nik' => '7501000000000201', 'alasan' => 'hilang', 'ganti_foto' => 0]
+    && $dp[1] === ['nama' => 'B', 'nik' => '7501000000000202', 'alasan' => 'baru', 'ganti_foto' => 1]);
+cek('ganti foto selain "1" dianggap tidak', siprima_cetak_ktp_pemilik_validasi($postA(['A'], ['7501000000000201'], ['rusak'], ['ya']), $akun, false, false, $dp, true) === [] && $dp[0]['ganti_foto'] === 0);
+cek('alasan kurang dari jumlah pemilik: pemilik ke-2 wajib alasan',
+    count(siprima_cetak_ktp_pemilik_validasi($postA(['A', 'B'], ['7501000000000201', '7501000000000202'], ['hilang']), $akun, false, false, $dp, true)) === 1);
+cek('hanya milik saya tetap membaca alasan (nama/NIK dari akun)',
+    siprima_cetak_ktp_pemilik_validasi($postA(['X'], ['1'], ['rusak'], ['1']), $akun, true, true, $dp, true) === [] && $dp === [$akun + ['alasan' => 'rusak', 'ganti_foto' => 1]]);
+cek('tanpa $wajibAlasan perilaku lama tidak berubah', siprima_cetak_ktp_pemilik_validasi($postA(['A'], ['7501000000000201'], ['']), $akun, false, false, $dp) === [] && $dp === [['nama' => 'A', 'nik' => '7501000000000201']]);
+cek('isian tambahan dari POST', siprima_cetak_ktp_isian_tambahan(['pemilik_alasan' => ['x', 'rusak'], 'pemilik_ganti_foto' => ['0', '1']], 1) === ['alasan' => 'rusak', 'ganti_foto' => 1]
+    && siprima_cetak_ktp_isian_tambahan([], 0) === ['alasan' => '', 'ganti_foto' => 0]);
+$barisBaru = ['daftar_pemilik' => json_encode([['nama' => 'A', 'nik' => '1', 'alasan' => 'hilang', 'ganti_foto' => 0], ['nama' => 'B', 'nik' => '2', 'alasan' => 'baru', 'ganti_foto' => 1]])];
+cek('daftar dari baris memuat alasan & ganti foto', siprima_cetak_ktp_daftar_dari_baris($barisBaru)[1] === ['nama' => 'B', 'nik' => '2', 'alasan' => 'baru', 'ganti_foto' => 1]);
+cek('teks pemilik memuat alasan dan ganti foto', str_contains(siprima_cetak_ktp_pemilik_teks($barisBaru), "1. A (NIK: 1)\nAlasan cetak: Hilang\nGanti foto: Tidak")
+    && str_contains(siprima_cetak_ktp_pemilik_teks($barisBaru), "2. B (NIK: 2)\nAlasan cetak: Baru\nGanti foto: Ya – wajib datang ke kantor"));
+cek('wajib datang ke kantor bila ada pemilik ganti foto', siprima_cetak_ktp_wajib_datang_kantor($barisBaru) === true
+    && siprima_cetak_ktp_wajib_datang_kantor(['daftar_pemilik' => json_encode([['nama' => 'A', 'nik' => '1', 'alasan' => 'hilang', 'ganti_foto' => 0]])]) === false
+    && siprima_cetak_ktp_wajib_datang_kantor(['nama_pemilik' => 'Budi', 'nik_pemilik' => '7501000000000201']) === false);
+cek('data lama tanpa alasan: kunci baru tidak ditambahkan', siprima_cetak_ktp_daftar_dari_baris(['daftar_pemilik' => json_encode([['nama' => 'A', 'nik' => '1']])]) === [['nama' => 'A', 'nik' => '1']]);
+
+$baru1 = siprima_cetak_ktp_dokumen_per_orang('milik_sendiri', false, 'line', 'baru');
+cek('alasan Baru: KK/suket hilang KK menggantikan KTP-el/suket, selfie berlabel KK',
+    array_keys($baru1) === ['kk_suket_baru', 'foto_selfie'] && str_contains($baru1['foto_selfie'], 'KK') && !isset($baru1['ktp_suket_hilang']));
+cek('alasan lain memakai berkas standar', array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_sendiri', false, 'line', 'hilang')) === ['ktp_suket_hilang', 'foto_selfie']);
+cek('milik orang lain + Baru: surat kuasa dan selfie kuasa tetap',
+    array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'line', 'baru')) === ['kk_suket_baru', 'surat_kuasa_f107', 'selfie_kuasa_pemohon']);
+cek('label berkas baru tersedia untuk operator', str_contains(siprima_cetak_ktp_dokumen_label('kk_suket_baru'), 'Kartu Keluarga'));
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_sendiri', false, 2, [$d('kk_suket_baru', 0), $d('foto_selfie', 0), $d('ktp_suket_hilang', 1), $d('foto_selfie', 1)], 'line', ['baru', 'rusak']);
+cek('dokumen kurang mengikuti alasan tiap pemilik (lengkap)', $kurang === []);
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_sendiri', false, 2, [$d('ktp_suket_hilang', 0), $d('foto_selfie', 0), $d('ktp_suket_hilang', 1), $d('foto_selfie', 1)], 'line', ['baru', 'rusak']);
+cek('pemilik Baru yang hanya mengunggah KTP-el tetap kurang berkas KK', count($kurang) === 1 && str_contains($kurang[0], 'Kartu Keluarga') && str_contains($kurang[0], 'pemilik ke-1'));
+cek('tanpa daftar alasan perilaku lama (standar)', siprima_cetak_ktp_dokumen_kurang('milik_sendiri', false, 1, $lengkap1) === []);
+
+$p = ['metode_pengambilan' => 'cod', 'alamat_pengiriman' => 'Dusun Mawar RT 01 Desa Contoh', 'no_hp_penerima' => '081234567890'];
+cek('validasi pilihan: COD lengkap dan Ambil di Kantor valid', siprima_cetak_ktp_validasi_pilihan($p, $pil) === [] && $pil['metode'] === 'cod'
+    && siprima_cetak_ktp_validasi_pilihan(['metode_pengambilan' => 'ambil_kantor'], $pil) === [] && $pil['metode'] === 'ambil_kantor');
+// Penolakan COD bila ada pemilik ganti foto dijaga di cetak_ktp_pengambilan_halaman.php (dalam transaksi) dan diuji lewat HTTP.
+
 echo "Status selesai = siap diambil\n";
 cek('label selesai', siprima_cetak_ktp_status_label('selesai') === CETAK_KTP_LABEL_SELESAI);
 cek('label lain tidak berubah', siprima_cetak_ktp_status_label('diproses') === 'Diproses');

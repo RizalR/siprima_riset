@@ -22,6 +22,8 @@ require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/formulir_f101.php';
+require_once __DIR__ . '/../functions/sumber_pemohon.php';
+require_once __DIR__ . '/../functions/permohonan_loket.php';
 $notifikasi_candidates = [
     __DIR__ . '/../functions/notifikasi.php',
     dirname(__DIR__) . '/functions/notifikasi.php',
@@ -327,6 +329,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
+    // Penanda Loket: konfirmasi klaim pemohon, tandai langsung, tolak, atau batalkan (wilayah tugas dicek di fungsi).
+    if ($_POST['action'] === 'ubah_loket') {
+        $permohonan_id = (int)($_POST['permohonan_id'] ?? 0);
+        $table = trim((string)($_POST['table'] ?? ''));
+        [$loket_ok, $loket_pesan] = permohonanLoketKonfirmasi($koneksi, $table, $permohonan_id, (string)($_POST['aksi'] ?? ''), (int)($_SESSION['id_user'] ?? 0), $allowed_kecamatan_names);
+        $_SESSION[$loket_ok ? 'success_message' : 'error_message'] = $loket_pesan;
+        header('Location: proses_pengajuan.php?detail_id=' . $permohonan_id . '&table=' . rawurlencode($table));
+        exit;
+    }
+
     if ($_POST['action'] === 'update_status') {
         serviceTrackingUpdate($koneksi, ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'], static fn(array $row): bool => in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true));
     }
@@ -465,7 +477,7 @@ if (isset($_GET['detail_id']) && isset($_GET['table'])) {
                 
                 // Ambil data user pemohon
                 $user_id = $detail_data['id_user'] ?? 0;
-                $user_query = $koneksi->prepare("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = ?");
+                $user_query = $koneksi->prepare("SELECT nama, nik, no_hp, email, role FROM tb_users WHERE id = ?");
                 if ($user_query) {
                     $user_query->bind_param('i', $user_id);
                     $user_query->execute();
@@ -619,8 +631,11 @@ if (!isset($_GET['detail_id'])) {
         }
     }
     
-    usort($all_submissions, function($a, $b) {
-        return strtotime($b['created_at']) - strtotime($a['created_at']);
+    // Klaim loket paling atas, lalu LOKET, lalu sisanya terbaru di atas.
+    $urut_loket = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => $r['table_name'] . ':' . $r['id'], $all_submissions));
+    $bobot_loket = static fn(array $r): int => ['klaim' => 0, 'loket' => 1][$urut_loket[$r['table_name'] . ':' . $r['id']] ?? ''] ?? 2;
+    usort($all_submissions, function($a, $b) use ($bobot_loket) {
+        return $bobot_loket($a) <=> $bobot_loket($b) ?: strtotime($b['created_at']) - strtotime($a['created_at']);
     });
     
     $total_submissions = count($all_submissions);
@@ -636,13 +651,14 @@ if (!isset($_GET['detail_id'])) {
     if (!empty($submissions)) {
         foreach ($submissions as &$submission) {
             $user_id = $submission['id_user'];
-            $user_query = $koneksi->prepare("SELECT nama FROM tb_users WHERE id = ?");
+            $user_query = $koneksi->prepare("SELECT nama, role FROM tb_users WHERE id = ?");
             if ($user_query) {
                 $user_query->bind_param('i', $user_id);
                 $user_query->execute();
                 $user_result = $user_query->get_result();
                 $user_data = $user_result->fetch_assoc();
                 $submission['nama_user'] = $user_data['nama'] ?? '-';
+                $submission['role_user'] = $user_data['role'] ?? null;
                 $user_query->close();
             } else {
                 $submission['nama_user'] = '-';
@@ -650,6 +666,7 @@ if (!isset($_GET['detail_id'])) {
         }
     }
     
+    $loket_set = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => $r['table_name'] . ':' . $r['id'], $submissions));
     error_log("Total submissions: $total_submissions");
 }
 
@@ -657,6 +674,7 @@ if (!isset($_GET['detail_id'])) {
 function esc($string) {
     return htmlspecialchars($string ?? '-', ENT_QUOTES, 'UTF-8');
 }
+
 
 function pickDetailValue(array $data, array $keys, $default = '-') {
     foreach ($keys as $key) {
@@ -807,7 +825,7 @@ if (empty($allowed_kecamatan_names)) {
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261017-2">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -898,6 +916,19 @@ if (empty($allowed_kecamatan_names)) {
                                 <div class="detail-label">Nama Pemohon</div>
                                 <div class="detail-value"><?= esc($detail_data['nama_pemohon'] ?? ($detail_data['user_info']['nama'] ?? '-')) ?></div>
                             </div>
+                            <?php if ($sumber_badge = sumberPemohonBadge($detail_data['user_info']['role'] ?? null)): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">Sumber Pengajuan</div>
+                                <div class="detail-value"><?= $sumber_badge ?></div>
+                            </div>
+                            <?php endif; ?>
+                            <?php if (permohonanLoketAktif($koneksi)): ?>
+                            <?php $loket_kunci = $detail_table . ':' . (int)$detail_id; $loket_detail = permohonanLoketSet($koneksi, [$loket_kunci])[$loket_kunci] ?? null; ?>
+                            <div class="detail-row">
+                                <div class="detail-label">Penanda Loket</div>
+                                <div class="detail-value"><?= loketBadge($loket_detail) ?><?= loketAksiOperator($detail_table, (int)$detail_id, $loket_detail, in_array(strtolower((string)($detail_data['status'] ?? '')), ['diajukan', 'diproses'], true)) ?></div>
+                            </div>
+                            <?php endif; ?>
                             <div class="detail-row">
                                 <div class="detail-label">NIK Pemohon</div>
                                 <div class="detail-value"><?= esc($detail_data['nik_pemohon'] ?? ($detail_data['user_info']['nik'] ?? '-')) ?></div>
@@ -1668,7 +1699,7 @@ if (empty($allowed_kecamatan_names)) {
                                                 <?= esc($row['jenis']) ?>
                                             </span>
                                         </td>
-                                        <td><?= esc($row['nama_user'] ?? '-') ?></td>
+                                        <td><?= esc($row['nama_user'] ?? '-') ?><?= sumberPemohonBadge($row['role_user'] ?? null) ?><?= loketBadge($loket_set[$row['table_name'] . ':' . $row['id']] ?? null) ?></td>
                                         <td><?= esc($row['title'] ?? '-') ?></td>
                                         <td><?= esc($row['nama_kecamatan'] ?? '-') ?></td>
                                         <td><?= esc($row['nama_desa'] ?? '-') ?></td>
@@ -2159,7 +2190,7 @@ function refreshOperatorOtomatis() {
 // Untuk Operator, refresh setiap 1 menit (60000 ms) agar pelayanan lebih sigap
 setInterval(refreshOperatorOtomatis, 60000);
 </script>
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <script src="../assets/js/operator_document_preview.js?v=20260913-1"></script>
 </body>
 </html>

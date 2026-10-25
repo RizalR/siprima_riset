@@ -1572,7 +1572,7 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
     }
 });
 </script>
-<script src="../assets/js/stable-upload.js?v=20260821-2"></script>
+<script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <?php if (FORMULIR_F101_KUA_AUTO_ENABLED): ?>
 <script src="../assets/js/anggota_kk.js?v=20261009-1"></script>
 <script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="editKKForm" data-pratinjau="../user/pratinjau_formulir_kk.php"></script>

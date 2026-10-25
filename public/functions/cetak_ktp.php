@@ -20,6 +20,35 @@ function siprima_cetak_ktp_jenis_options(): array
     ];
 }
 
+// Alasan cetak per pemilik. Disimpan di daftar_pemilik (JSON); pengajuan lama tidak punya kunci ini.
+function siprima_cetak_ktp_alasan_options(): array
+{
+    return [
+        'baru' => 'Baru',
+        'hilang' => 'Hilang',
+        'perubahan_elemen' => 'Perubahan elemen data',
+        'rusak' => 'Rusak',
+        'lainnya' => 'Lainnya',
+    ];
+}
+
+function siprima_cetak_ktp_alasan_label(?string $alasan): string
+{
+    return siprima_cetak_ktp_alasan_options()[(string)$alasan] ?? '-';
+}
+
+// Pemilik KTP-el baru belum punya KTP-el/suket: berkasnya diganti Kartu Keluarga / suket hilang KK.
+function siprima_cetak_ktp_untuk_baru(array $perOrang): array
+{
+    $hasil = [];
+    foreach ($perOrang as $type => $label) {
+        if ($type === 'ktp_suket_hilang') $hasil['kk_suket_baru'] = 'Foto Kartu Keluarga / Surat Keterangan Hilang KK';
+        elseif ($type === 'foto_selfie') $hasil[$type] = 'Foto Selfie Memegang KK / Surat Keterangan Hilang KK';
+        else $hasil[$type] = $label;
+    }
+    return $hasil;
+}
+
 // Nilai dari URL/POST/DB tidak pernah dipercaya: apa pun di luar daftar dikembalikan ke default.
 function siprima_cetak_ktp_jenis_normalize($raw): string
 {
@@ -38,16 +67,17 @@ function siprima_cetak_ktp_jenis_label(?string $jenis, bool $satuKk = false): st
 // meminta selfie per anggota: satu selfie pemohon cukup di Dokumen Bersama (selfie_pemohon_kk).
 // Milik orang lain: tiap pemilik punya surat kuasa sendiri + selfie memegang surat kuasa; selfie petugas
 // desa ($pintu 'add') bersama pemohon KTP. Tanpa argumen = daftar milik sendiri (default kartu pemilik).
-function siprima_cetak_ktp_dokumen_per_orang(string $jenis = '', bool $satuKk = false, string $pintu = 'line'): array
+function siprima_cetak_ktp_dokumen_per_orang(string $jenis = '', bool $satuKk = false, string $pintu = 'line', string $alasan = ''): array
 {
     $label = siprima_cetak_ktp_dokumen_per_orang_semua();
     if ($jenis !== '' && siprima_cetak_ktp_jenis_normalize($jenis) === 'milik_orang_lain') {
         $selfie = $pintu === 'add' ? 'selfie_kuasa_petugas' : 'selfie_kuasa_pemohon';
-        return ['ktp_suket_hilang' => $label['ktp_suket_hilang'], 'surat_kuasa_f107' => $label['surat_kuasa_f107'], $selfie => $label[$selfie]];
+        $kuasa = ['ktp_suket_hilang' => $label['ktp_suket_hilang'], 'surat_kuasa_f107' => $label['surat_kuasa_f107'], $selfie => $label[$selfie]];
+        return $alasan === 'baru' ? siprima_cetak_ktp_untuk_baru($kuasa) : $kuasa;
     }
     $semua = ['ktp_suket_hilang' => $label['ktp_suket_hilang'], 'foto_selfie' => $label['foto_selfie']];
     if ($satuKk && siprima_cetak_ktp_jenis_normalize($jenis) === 'milik_sendiri') unset($semua['foto_selfie']);
-    return $semua;
+    return $alasan === 'baru' ? siprima_cetak_ktp_untuk_baru($semua) : $semua;
 }
 
 // Semua tipe berkas per orang, termasuk dari pengajuan lama, untuk label dan normalisasi pemilik.
@@ -56,6 +86,7 @@ function siprima_cetak_ktp_dokumen_per_orang_semua(): array
 {
     return [
         'ktp_suket_hilang' => 'Foto KTP-el / Surat Keterangan Hilang KTP-el dari Polsek',
+        'kk_suket_baru' => 'Foto Kartu Keluarga / Surat Keterangan Hilang KK',
         'foto_selfie' => 'Foto Selfie Memegang KTP-el / Surat Keterangan Hilang KTP-el',
         'surat_kuasa_f107' => 'Foto Surat Kuasa (F-1.07, ditandatangani di atas materai)',
         'selfie_kuasa_pemohon' => 'Foto Pemohon Memegang Surat Kuasa',
@@ -87,19 +118,27 @@ function siprima_cetak_ktp_daftar_dari_baris(array $row): array
     if (is_array($daftar) && $daftar) {
         $hasil = [];
         foreach (array_values($daftar) as $p) {
-            if (is_array($p)) $hasil[] = ['nama' => (string)($p['nama'] ?? ''), 'nik' => (string)($p['nik'] ?? '')];
+            if (!is_array($p)) continue;
+            $orang = ['nama' => (string)($p['nama'] ?? ''), 'nik' => (string)($p['nik'] ?? '')];
+            if (isset($p['alasan'])) {
+                $orang['alasan'] = isset(siprima_cetak_ktp_alasan_options()[(string)$p['alasan']]) ? (string)$p['alasan'] : '';
+                $orang['ganti_foto'] = empty($p['ganti_foto']) ? 0 : 1;
+            }
+            $hasil[] = $orang;
         }
         if ($hasil) return $hasil;
     }
     return [['nama' => (string)($row['nama_pemilik'] ?? ''), 'nik' => (string)($row['nik_pemilik'] ?? '')]];
 }
 
-// Teks daftar pemilik untuk detail/laporan: "1. Nama (NIK: ...)".
+// Teks daftar pemilik untuk detail/laporan: "1. Nama (NIK: ...)" lalu alasan cetak dan pilihan ganti foto di baris sendiri.
 function siprima_cetak_ktp_pemilik_teks(array $row): string
 {
     $baris = [];
     foreach (siprima_cetak_ktp_daftar_dari_baris($row) as $i => $p) {
-        $baris[] = ($i + 1) . '. ' . ($p['nama'] !== '' ? $p['nama'] : '-') . ' (NIK: ' . ($p['nik'] !== '' ? $p['nik'] : '-') . ')';
+        $ket = ($p['alasan'] ?? '') === '' ? '' : "\nAlasan cetak: " . siprima_cetak_ktp_alasan_label($p['alasan'])
+            . "\nGanti foto: " . (!empty($p['ganti_foto']) ? 'Ya – wajib datang ke kantor' : 'Tidak');
+        $baris[] = ($i + 1) . '. ' . ($p['nama'] !== '' ? $p['nama'] : '-') . ' (NIK: ' . ($p['nik'] !== '' ? $p['nik'] : '-') . ')' . $ket;
     }
     return implode("\n", $baris);
 }
@@ -115,7 +154,7 @@ function siprima_cetak_ktp_bersihkan(string $teks, int $maks): string
  * $akun = ['nama','nik'] pemegang akun. $kunciPertama: orang pertama selalu = akun (milik sendiri).
  * $hanyaAkun: pengajuan hanya untuk akun (POST diabaikan). Hasil [{nama,nik}] ditulis ke $daftar.
  */
-function siprima_cetak_ktp_pemilik_validasi(array $post, array $akun, bool $kunciPertama, bool $hanyaAkun, ?array &$daftar): array
+function siprima_cetak_ktp_pemilik_validasi(array $post, array $akun, bool $kunciPertama, bool $hanyaAkun, ?array &$daftar, bool $wajibAlasan = false): array
 {
     $daftar = [];
     $nama = $hanyaAkun ? [$akun['nama']] : ($post['pemilik_nama'] ?? null);
@@ -148,9 +187,34 @@ function siprima_cetak_ktp_pemilik_validasi(array $post, array $akun, bool $kunc
         } elseif (in_array($nikOrang, array_column($daftar, 'nik'), true)) {
             $errors[] = "NIK pemilik ke-{$nomor} sama dengan pemilik sebelumnya.";
         }
-        $daftar[] = ['nama' => $namaOrang, 'nik' => $nikOrang];
+        $orang = ['nama' => $namaOrang, 'nik' => $nikOrang];
+        if ($wajibAlasan) {
+            $orang += siprima_cetak_ktp_isian_tambahan($post, $i);
+            if ($orang['alasan'] === '') $errors[] = "Alasan cetak pemilik ke-{$nomor} wajib dipilih.";
+        }
+        $daftar[] = $orang;
     }
     return array_values(array_unique($errors));
+}
+
+// Alasan dan pilihan ganti foto kartu ke-$i dari POST (pemilik_alasan[], pemilik_ganti_foto[]); nilai di luar daftar diabaikan.
+function siprima_cetak_ktp_isian_tambahan(array $post, int $i): array
+{
+    $alasan = is_array($post['pemilik_alasan'] ?? null) ? (array_values($post['pemilik_alasan'])[$i] ?? '') : '';
+    $ganti = is_array($post['pemilik_ganti_foto'] ?? null) ? (array_values($post['pemilik_ganti_foto'])[$i] ?? '') : '';
+    return [
+        'alasan' => is_string($alasan) && isset(siprima_cetak_ktp_alasan_options()[$alasan]) ? $alasan : '',
+        'ganti_foto' => $ganti === '1' ? 1 : 0,
+    ];
+}
+
+// Ada pemilik yang mengganti foto: foto hanya bisa diambil di kantor, sehingga KTP-el tidak bisa dikirim (COD).
+function siprima_cetak_ktp_wajib_datang_kantor(array $row): bool
+{
+    foreach (siprima_cetak_ktp_daftar_dari_baris($row) as $p) {
+        if (!empty($p['ganti_foto'])) return true;
+    }
+    return false;
 }
 
 function siprima_cetak_ktp_validasi_keterangan(string $keterangan): array
@@ -163,7 +227,7 @@ function siprima_cetak_ktp_validasi_keterangan(string $keterangan): array
  * menyebut pemilik yang sah (0..jumlah-1), berkas bersama tidak menyebut pemilik.
  * Membutuhkan upload_compat.php. Pesan gagal ditambahkan ke $errors.
  */
-function siprima_cetak_ktp_simpan_unggahan(string $jenis, bool $satuKk, int $jumlah, array $docTypes, array $docOwners, string $folderAbs, string $folderRel, array &$errors, string $pintu = 'line'): array
+function siprima_cetak_ktp_simpan_unggahan(string $jenis, bool $satuKk, int $jumlah, array $docTypes, array $docOwners, string $folderAbs, string $folderRel, array &$errors, string $pintu = 'line', array $alasan = []): array
 {
     $files = $_FILES['dokumen'] ?? null;
     if (!is_array($files) || !is_array($files['name'] ?? null)) return [];
@@ -172,7 +236,8 @@ function siprima_cetak_ktp_simpan_unggahan(string $jenis, bool $satuKk, int $jum
         return [];
     }
 
-    $perOrang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu);
+    // Gabungan varian standar + Baru dipakai untuk mengenali berkas per orang; varian yang berlaku dicek per pemilik.
+    $perOrang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu) + siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu, 'baru');
     $bersama = siprima_cetak_ktp_dokumen_bersama($jenis, $satuKk);
     $owners = [];
     foreach (array_values($files['name']) as $i => $_) {
@@ -183,6 +248,11 @@ function siprima_cetak_ktp_simpan_unggahan(string $jenis, bool $satuKk, int $jum
             $valid = is_string($owner) && preg_match('/^[0-9]{1,2}$/D', $owner) === 1 && (int)$owner < $jumlah;
             if ($ada && !$valid) { $errors[] = 'Berkas ' . $perOrang[$tipe] . ' tidak jelas milik pemilik yang mana. Muat ulang halaman lalu coba lagi.'; return []; }
             $owners[$i] = $valid ? (string)(int)$owner : '';
+            // Berkas yang bukan milik varian alasan pemiliknya dianggap pendukung biasa, bukan berkas wajib.
+            if ($valid && !isset(siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu, (string)($alasan[(int)$owner] ?? ''))[$tipe])) {
+                $owners[$i] = '';
+                $docTypes[$i] = 'lainnya';
+            }
         } else {
             // Berkas bersama atau pendukung: pemilik tidak dipakai.
             $owners[$i] = '';
@@ -194,13 +264,13 @@ function siprima_cetak_ktp_simpan_unggahan(string $jenis, bool $satuKk, int $jum
 }
 
 // Label berkas wajib yang belum ada (per orang diberi nomor orangnya bila lebih dari satu).
-function siprima_cetak_ktp_dokumen_kurang(string $jenis, bool $satuKk, int $jumlah, array $dokumen, string $pintu = 'line'): array
+function siprima_cetak_ktp_dokumen_kurang(string $jenis, bool $satuKk, int $jumlah, array $dokumen, string $pintu = 'line', array $alasan = []): array
 {
     $ada = [];
     foreach (siprima_cetak_ktp_normalisasi_dokumen($dokumen) as $d) $ada[(string)($d['type'] ?? '') . '|' . (isset($d['owner']) ? (int)$d['owner'] : '')] = true;
     $kurang = [];
     for ($i = 0; $i < max(1, $jumlah); $i++) {
-        foreach (siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu) as $type => $label) {
+        foreach (siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, $pintu, (string)($alasan[$i] ?? '')) as $type => $label) {
             if (!isset($ada[$type . '|' . $i])) $kurang[] = $label . ($jumlah > 1 ? ' (pemilik ke-' . ($i + 1) . ')' : '');
         }
     }
@@ -389,6 +459,8 @@ function siprima_cetak_ktp_kartu_pemilik(array $p, ?int $nomor, array $o = []): 
     $edit = !empty($o['edit']);
     $indeks = $nomor === null ? 0 : $nomor - 1;
     $uid = 'p' . $indeks . '_' . bin2hex(random_bytes(3));
+    $alasan = (string)($p['alasan'] ?? '');
+    $gantiFoto = !empty($p['ganti_foto']);
     ?>
     <div class="pemilik-kartu" data-asal="<?= isset($o['asal']) ? (int)$o['asal'] : '' ?>">
       <div class="pemilik-kepala">
@@ -409,15 +481,50 @@ function siprima_cetak_ktp_kartu_pemilik(array $p, ?int $nomor, array $o = []): 
                  oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 16)">
         </div>
       </div>
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="pa_<?= $esc($uid) ?>">Alasan Cetak <span style="color:red">*</span></label>
+          <select id="pa_<?= $esc($uid) ?>" name="pemilik_alasan[]" class="select pemilik-alasan" required>
+            <option value="">-- Pilih alasan --</option>
+            <?php foreach (siprima_cetak_ktp_alasan_options() as $kode => $teksAlasan): ?>
+            <option value="<?= $esc($kode) ?>"<?= $alasan === $kode ? ' selected' : '' ?>><?= $esc($teksAlasan) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="pg_<?= $esc($uid) ?>">Ganti Foto KTP-el?</label>
+          <select id="pg_<?= $esc($uid) ?>" name="pemilik_ganti_foto[]" class="select pemilik-ganti-foto">
+            <option value="0">Tidak ganti foto</option>
+            <option value="1"<?= $gantiFoto ? ' selected' : '' ?>>Ya, ganti foto</option>
+          </select>
+        </div>
+      </div>
+      <p class="helper catatan-ganti-foto"<?= $gantiFoto ? '' : ' hidden' ?>><i class="fas fa-info-circle"></i> <strong>Catatan:</strong> untuk mengganti foto, pemilik KTP-el wajib datang langsung ke kantor Disdukcapil untuk pengambilan foto. KTP-el yang baru juga diambil di kantor (tidak bisa dikirim COD).</p>
       <div class="f-doc-group">
         <h4 class="f-doc-group__judul"><i class="fas fa-exclamation-circle"></i> Dokumen Pemilik Ini</h4>
-        <?php foreach ($o['per_orang'] ?? siprima_cetak_ktp_dokumen_per_orang() as $type => $label): ?>
-          <?php
-          $ada = [];
-          foreach ($o['dokumen'] ?? [] as $i => $d) if (($d['type'] ?? '') === $type) $ada[$i] = $d;
-          siprima_cetak_ktp_slot($type, $label, $nomor === null ? null : $indeks, $uid . '_' . $type, $edit, $ada, $o['urlFn'] ?? null);
-          ?>
-        <?php endforeach; ?>
+        <?php
+        // Alasan "Baru": KTP-el/suket diganti KK/suket hilang KK dan selfie berlabel KK. Kedua varian dirender;
+        // JS menyembunyikan dan menonaktifkan varian yang tidak berlaku (server tetap yang menentukan).
+        $standar = $o['per_orang'] ?? siprima_cetak_ktp_dokumen_per_orang();
+        $untukBaru = siprima_cetak_ktp_untuk_baru($standar);
+        $kunciBaru = array_keys($untukBaru);
+        $slotDokumen = function (string $type, string $label, string $varian) use ($o, $nomor, $indeks, $uid, $edit): void {
+            $ada = [];
+            foreach ($o['dokumen'] ?? [] as $i => $d) if (($d['type'] ?? '') === $type) $ada[$i] = $d;
+            siprima_cetak_ktp_slot($type, $label, $nomor === null ? null : $indeks, $uid . '_' . $varian . $type, $edit, $ada, $o['urlFn'] ?? null);
+        };
+        foreach (array_keys($standar) as $n => $type) {
+            $typeBaru = $kunciBaru[$n];
+            if ($type === $typeBaru && $standar[$type] === $untukBaru[$typeBaru]) {
+                $slotDokumen($type, $standar[$type], '');
+                continue;
+            }
+            ?>
+        <div class="varian-doc" data-varian="standar"<?= $alasan === 'baru' ? ' hidden' : '' ?>><?php $slotDokumen($type, $standar[$type], 's_'); ?></div>
+        <div class="varian-doc" data-varian="baru"<?= $alasan === 'baru' ? '' : ' hidden' ?>><?php $slotDokumen($typeBaru, $untukBaru[$typeBaru], 'b_'); ?></div>
+            <?php
+        }
+        ?>
       </div>
     </div>
     <?php

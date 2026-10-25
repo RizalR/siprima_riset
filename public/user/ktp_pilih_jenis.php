@@ -91,7 +91,9 @@ function esc_pilih($string) {
 
       <section class="content">
         <h2 class="text-2xl font-bold text-gray-800 mb-2">Pilih Jenis Permohonan Cetak KTP-el</h2>
-        <p class="text-gray-600 mb-8">Pilih kategori yang sesuai dengan kondisi Anda agar dokumen yang diminta tepat:</p>
+        <p class="text-gray-600 mb-4">Pilih kategori yang sesuai dengan kondisi Anda agar dokumen yang diminta tepat:</p>
+
+        <?php include __DIR__ . '/panduan_cetak_ktp_kartu.php'; ?>
 
         <div class="service-grid service-grid--sub">
           <?php foreach (siprima_cetak_ktp_jenis_options() as $kode => $label): ?>
@@ -109,7 +111,7 @@ function esc_pilih($string) {
           <h3 class="text-lg font-semibold text-blue-800 mb-2">📋 Informasi Penting</h3>
           <ul class="text-blue-700 space-y-2">
             <li>• Foto dokumen harus jelas dan terbaca</li>
-            <li>• Status <strong>Selesai</strong> berarti KTP-el sudah dicetak; pilih cara pengambilan: <strong>ambil di kantor</strong> atau <strong>COD</strong> (ongkos kirim dibayar kepada kurir)</li>
+            <li>• Status <strong>Selesai</strong> berarti KTP-el sudah dicetak; pilih cara pengambilan: <strong>ambil di kantor</strong> atau <strong>COD</strong> (pesan kurir/ojek online sendiri untuk mengambil di kantor, ongkos dibayar langsung kepada kurir)</li>
             <li>• Hubungi <strong>Admin 081243425557</strong> jika ada kendala</li>
           </ul>
         </div>

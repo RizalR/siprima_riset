@@ -38,6 +38,20 @@
       });
     }
 
+    // Alasan "Baru" memakai berkas KK/suket hilang KK: varian yang tidak berlaku disembunyikan dan dinonaktifkan
+    // (doc_type[], doc_owner[], dokumen[] tetap satu kesatuan). Catatan ganti foto tampil bila dipilih "Ya".
+    function terapkanAlasan(k) {
+      const alasan = k.querySelector('.pemilik-alasan');
+      const baru = !!alasan && alasan.value === 'baru';
+      k.querySelectorAll('.varian-doc').forEach(function (v) {
+        if ((v.dataset.varian === 'baru') === baru) v.hidden = false;
+        else nonaktifkan(v, true);
+      });
+      const ganti = k.querySelector('.pemilik-ganti-foto');
+      const catatan = k.querySelector('.catatan-ganti-foto');
+      if (catatan) catatan.hidden = !(ganti && ganti.value === '1');
+    }
+
     function perbarui() {
       const banyak = modeBanyak();
       const satuKk = radio.length > 0 && banyak;
@@ -53,6 +67,7 @@
         k.querySelectorAll('.file-input-group[data-doc-type="foto_selfie"]').forEach(function (g) {
           nonaktifkan(g, satuKk);
         });
+        terapkanAlasan(k);
       });
       if (bagianTambah) nonaktifkan(bagianTambah, !banyak);
       if (bagianKk) nonaktifkan(bagianKk, !banyak);
@@ -102,6 +117,9 @@
     });
 
     radio.forEach(function (r) { r.addEventListener('change', perbarui); });
+    wadah.addEventListener('change', function (e) {
+      if (e.target.closest('.pemilik-alasan, .pemilik-ganti-foto')) perbarui();
+    });
     perbarui();
   }
 

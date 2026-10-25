@@ -6,6 +6,12 @@
   const COMPRESSION_TARGET_BYTES = 480 * 1024;
   const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
   const COMPRESSIBLE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
+  // Foto kamera sebagian HP berformat HEIC/HEIF (iPhone, Samsung, Xiaomi, Oppo), WebP, atau AVIF. Server hanya menerima
+  // JPG/PNG, jadi gambar-gambar ini diubah menjadi JPEG di browser sebelum diunggah.
+  const CONVERTIBLE_IMAGE_TYPES = new Set(['image/webp', 'image/avif', 'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']);
+  const CONVERTIBLE_IMAGE_EXTENSION = /\.(webp|avif|heic|heif)$/i;
+  const EXTRA_IMAGE_ACCEPT = 'image/webp,image/avif,image/heic,image/heif,.webp,.avif,.heic,.heif';
+  const IOS_DEVICE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const activeCompressions = new WeakMap();
   const stableFileCopies = new WeakMap();
 
@@ -53,6 +59,31 @@
     }
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvasToBlob(canvas, type, quality);
+  }
+
+  function isConvertibleImage(file) {
+    if (!file) return false;
+    return CONVERTIBLE_IMAGE_TYPES.has(file.type)
+      || ((!file.type || file.type === 'application/octet-stream') && CONVERTIBLE_IMAGE_EXTENSION.test(file.name));
+  }
+
+  async function convertToJpeg(file) {
+    if (file.size > MAX_SOURCE_BYTES) {
+      throw new Error('Ukuran gambar asli maksimal 5 MB.');
+    }
+    let image;
+    try {
+      image = await loadImage(file);
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('kosong');
+    } catch (error) {
+      throw new Error('Foto berformat HEIC/HEIF/WebP/AVIF tidak dapat dibaca oleh browser ini. Ubah pengaturan kamera HP ke format JPEG ("Paling kompatibel"), atau pilih foto lain berformat JPG atau PNG.');
+    }
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const blob = await renderCompressedBlob(image, 'image/jpeg', scale, 0.88);
+    return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', {
+      type: 'image/jpeg',
+      lastModified: file.lastModified || Date.now()
+    });
   }
 
   async function compressImage(file) {
@@ -112,7 +143,7 @@
     }
 
     try {
-      const preparedFile = await compressImage(originalFile);
+      const preparedFile = await compressImage(isConvertibleImage(originalFile) ? await convertToJpeg(originalFile) : originalFile);
       replaceInputFile(input, preparedFile);
       input.dataset.compressionReady = '1';
       input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -391,7 +422,7 @@
     if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
 
     const selectedFile = input.files && input.files[0];
-    if (selectedFile && selectedFile.type.startsWith('image/') && !COMPRESSIBLE_IMAGE_TYPES.has(selectedFile.type)) {
+    if (selectedFile && !isConvertibleImage(selectedFile) && selectedFile.type.startsWith('image/') && !COMPRESSIBLE_IMAGE_TYPES.has(selectedFile.type)) {
       input.value = '';
       alert('Format gambar tidak didukung. Gunakan JPG, JPEG, JFIF, JPE, atau PNG.');
       return;
@@ -407,7 +438,7 @@
     }
 
     const file = selectedFile;
-    if (!file || file.size <= COMPRESSION_TARGET_BYTES || !COMPRESSIBLE_IMAGE_TYPES.has(file.type)) {
+    if (!file || (!isConvertibleImage(file) && (file.size <= COMPRESSION_TARGET_BYTES || !COMPRESSIBLE_IMAGE_TYPES.has(file.type)))) {
       if (file) cacheFileCopy(file);
       return;
     }
@@ -418,6 +449,20 @@
 
     const compression = prepareSelectedImage(input, file);
     activeCompressions.set(input, compression);
+  }, true);
+
+  // Pemilih file HP menyembunyikan HEIC/WebP/AVIF bila accept hanya JPG/PNG. iOS tidak disentuh: selama HEIC tidak
+  // disebut di accept, iOS sendiri mengubah foto HEIC menjadi JPEG.
+  function widenImageAccept(input) {
+    if (IOS_DEVICE) return;
+    const accept = input.getAttribute('accept');
+    if (!accept || /heic|heif/i.test(accept) || !/image\/(jpeg|png)|\.jpe?g|\.png/i.test(accept)) return;
+    input.setAttribute('accept', accept + ',' + EXTRA_IMAGE_ACCEPT);
+  }
+
+  document.addEventListener('click', function (event) {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.type === 'file') widenImageAccept(input);
   }, true);
 
   // Listener document dipasang setelah script validasi halaman. Jika validasi

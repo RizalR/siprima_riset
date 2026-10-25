@@ -1273,3 +1273,78 @@
 @media (max-width: 640px) {
     .operator-service-activity .operator-service-comments { padding: 14px; }
 }
+
+/* Sumber pengajuan: LINE (pemohon umum) / ADD (petugas desa) */
+.sumber-pemohon {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 2px 10px 2px 3px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.sumber-pemohon img {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+}
+.detail-value .sumber-pemohon { margin-top: 0; }
+.ganti-foto-badge {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #075985;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.sumber-line { background: #fdecec; color: #b42318; border-color: #f6c9c9; }
+.sumber-add { background: #e6f4ea; color: #1f6b3a; border-color: #bfe3cb; }
+@media (max-width: 640px) {
+    td .sumber-ket { display: none; }
+}
+
+/* Penanda Loket (lencana dan tombol operator) */
+.loket-badge {
+    display: block;
+    width: fit-content;
+    margin-top: 4px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.detail-value .loket-badge { display: inline-block; margin: 0 8px 0 0; }
+.detail-value .pemilik-info { margin-top: 4px; font-size: 14px; }
+.loket-ya { background: #fff1d6; color: #8a4b00; }
+.loket-klaim { background: #fef9c3; color: #854d0e; }
+.loket-form { display: inline-block; margin: 0 8px 0 0; }
+.loket-btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid #2373b5;
+    border-radius: 8px;
+    background: #fff;
+    color: #2373b5;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.loket-btn:hover { background: #eef6fc; }
+.loket-btn--tolak, .loket-btn--batal { border-color: #b42318; color: #b42318; }
+.loket-btn--tolak:hover, .loket-btn--batal:hover { background: #fdecec; }
+@media (max-width: 640px) {
+    .loket-form { display: block; margin: 6px 0 0; }
+    .loket-btn { width: 100%; min-height: 44px; }
+}

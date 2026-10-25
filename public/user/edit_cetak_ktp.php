@@ -7,6 +7,7 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/antrian_permohonan.php';
 
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
     header('Location: ../login.php?error=session_expired');
@@ -67,7 +68,7 @@ function esc($string) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keterangan = trim((string)($_POST['keterangan'] ?? ''));
     $keterangan_form = $keterangan;
-    $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik);
+    $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik, true);
     $errors = array_merge($errors, siprima_cetak_ktp_validasi_keterangan($keterangan));
 
     // pemilik_asal[] sejajar dengan kartu: indeks pemilik di data tersimpan ('' = kartu baru).
@@ -88,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Unggahan baru dulu: berkas yang diganti menggugurkan berkas lama dengan tipe & pemilik sama.
         $doc_types = isset($_POST['doc_type']) && is_array($_POST['doc_type']) ? $_POST['doc_type'] : [];
         $doc_owners = isset($_POST['doc_owner']) && is_array($_POST['doc_owner']) ? $_POST['doc_owner'] : [];
-        $unggahan = siprima_cetak_ktp_simpan_unggahan($jenis, $satu_kk, count($daftar_pemilik), $doc_types, $doc_owners, $folder_path, 'uploads/ktp_el/' . $folder_name . '/', $errors);
+        $unggahan = siprima_cetak_ktp_simpan_unggahan($jenis, $satu_kk, count($daftar_pemilik), $doc_types, $doc_owners, $folder_path, 'uploads/ktp_el/' . $folder_name . '/', $errors, 'line', array_column($daftar_pemilik, 'alasan'));
     }
     if (empty($errors)) {
         $diganti = [];
@@ -110,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dokumen_baru[] = $doc;
         }
         $dokumen_baru = array_merge($dokumen_baru, $unggahan);
-        $kurang = siprima_cetak_ktp_dokumen_kurang($jenis, $satu_kk, count($daftar_pemilik), $dokumen_baru);
+        $kurang = siprima_cetak_ktp_dokumen_kurang($jenis, $satu_kk, count($daftar_pemilik), $dokumen_baru, 'line', array_column($daftar_pemilik, 'alasan'));
         if ($kurang) $errors[] = 'Dokumen wajib belum ada: ' . implode('; ', $kurang);
     }
 
@@ -139,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @unlink(__DIR__ . '/' . $doc['path']);
                     }
                 }
-                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' berhasil diperbarui dan diajukan kembali!';
+                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' berhasil diperbarui dan diajukan kembali!' . antrianPermohonanPesanNomor($koneksi, 'ktp', $permohonan_id);
                 header('Location: status_permohonan.php');
                 exit;
             }
@@ -161,13 +162,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $daftar_awal = [];
         $asal_awal = [];
         foreach (array_values($_POST['pemilik_nama']) as $i => $n) {
-            $daftar_awal[] = ['nama' => is_string($n) ? $n : '', 'nik' => is_string($niks[$i] ?? null) ? $niks[$i] : ''];
+            $daftar_awal[] = ['nama' => is_string($n) ? $n : '', 'nik' => is_string($niks[$i] ?? null) ? $niks[$i] : ''] + siprima_cetak_ktp_isian_tambahan($_POST, $i);
             $asal_awal[] = preg_match('/^[0-9]{1,2}$/D', $asals[$i] ?? '') === 1 ? (int)$asals[$i] : null;
         }
         $daftar_awal = array_slice($daftar_awal, 0, CETAK_KTP_MAKS_PEMILIK);
     }
 }
-if ($kunci_pemilik) $daftar_awal[0] = $akun;
+if ($kunci_pemilik) {
+    $tambahan = $_SERVER['REQUEST_METHOD'] === 'POST'
+        ? siprima_cetak_ktp_isian_tambahan($_POST, 0)
+        : array_intersect_key($daftar_awal[0] ?? [], ['alasan' => 1, 'ganti_foto' => 1]);
+    $daftar_awal[0] = $akun + $tambahan;
+}
 
 $link_f107 = $milik_sendiri ? '' : siprima_cetak_ktp_link_f107($koneksi);
 $url_dokumen = static fn(string $path): ?string => siprima_document_token_url(__DIR__, $path);
@@ -296,7 +302,7 @@ $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk);
             <div>
               <label class="field-label" for="keteranganKtp">Keterangan (Opsional)</label>
               <textarea id="keteranganKtp" name="keterangan" class="input" rows="3" maxlength="255"><?= esc($keterangan_form) ?></textarea>
-              <p class="helper">Maksimal 255 karakter</p>
+              <p class="helper">Maksimal 255 karakter. Jika alasan cetak adalah &ldquo;Lainnya&rdquo;, jelaskan di sini.</p>
             </div>
 
             <h3 class="f-section-title">Dokumen Pendukung Lainnya</h3>
@@ -416,7 +422,7 @@ $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk);
   });
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script src="../assets/js/cetak_ktp_pemilik.js?v=20261017-1"></script>
+<script src="../assets/js/cetak_ktp_pemilik.js?v=20261025-1"></script>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
 </body>
 </html>
