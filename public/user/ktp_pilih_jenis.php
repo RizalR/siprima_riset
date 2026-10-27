@@ -15,7 +15,7 @@ $kategori = [
     'milik_orang_lain' => [
         'ikon' => '🤝',
         'tujuan' => 'cetak_ktp.php?jenis=milik_orang_lain',
-        'teks' => 'Pengurusan diwakilkan, bisa untuk lebih dari satu orang. Tiap pemilik wajib: foto KTP-el/Surat Keterangan Hilang, foto Surat Kuasa F-1.07 (ditandatangani di atas materai), dan foto Anda memegang surat kuasa tersebut.',
+        'teks' => 'Pengurusan diwakilkan, bisa untuk lebih dari satu orang. Bila pemilik masih satu KK dengan Anda: tanpa surat kuasa, cukup foto KTP-el/Surat Keterangan Hilang tiap pemilik, foto KK, dan foto Anda memegang KTP-el Anda. Bila tidak satu KK: tiap pemilik wajib foto KTP-el/Surat Keterangan Hilang, foto Surat Kuasa F-1.07 (ditandatangani di atas materai), dan foto Anda memegang surat kuasa tersebut.',
     ],
 ];
 

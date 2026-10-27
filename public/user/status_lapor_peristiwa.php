@@ -267,7 +267,6 @@ function getJenisPeristiwaLabel($jenis) {
               <button type="button" id="btnApplyFilter" class="btn-filter">Terapkan Filter</button>
               <a href="status_lapor_peristiwa.php" class="btn-reset">Reset Filter</a>
             </div>
-            <a href="lapor_peristiwa.php" class="btn-new">+ Laporkan Peristiwa Baru</a>
           </div>
 
           <div class="table-container">
@@ -276,7 +275,6 @@ function getJenisPeristiwaLabel($jenis) {
                 <div class="empty-state-icon">📝</div>
                 <h3 style="margin-bottom: 10px; color: #374151;">Belum Ada Laporan Peristiwa</h3>
                 <p style="margin-bottom: 20px; color: #6b7280;">Anda belum mengajukan laporan peristiwa kependudukan.</p>
-                <a href="lapor_peristiwa.php" class="btn-new">Laporkan Peristiwa Pertama</a>
               </div>
             <?php else: ?>
               <table class="table">

@@ -16,18 +16,26 @@
     const bagianKk = document.getElementById('bagianFotoKk');
     const radio = document.querySelectorAll('input[name="satu_kk"]');
     const pesan = document.getElementById('pesanPemilik');
+    const infoKuasa = document.getElementById('infoSuratKuasa');
+    // Milik orang lain selalu boleh banyak kartu; radio hanya memilih mode 1 KK (tanpa surat kuasa).
+    const selaluBanyak = wadah.dataset.selaluBanyak === '1';
+    // Tipe slot per orang yang tidak diminta di mode 1 KK (diganti berkas di Dokumen Bersama).
+    const sembunyi1Kk = (wadah.dataset.sembunyiSatuKk || 'foto_selfie').split(' ').filter(Boolean);
     let urut = 0;
 
     function kartu() {
       return Array.from(wadah.querySelectorAll('.pemilik-kartu'));
     }
 
+    function modeSatuKk() {
+      const dipilih = document.querySelector('input[name="satu_kk"]:checked');
+      return radio.length > 0 && !!dipilih && dipilih.value === '1';
+    }
+
     // Mode "hanya milik saya": hanya kartu pertama; sisanya disembunyikan dan dinonaktifkan agar
     // tidak ikut terkirim (nama, NIK, doc_type[], doc_owner[], dokumen[] selalu satu kesatuan per kartu).
     function modeBanyak() {
-      if (!radio.length) return true;
-      const dipilih = document.querySelector('input[name="satu_kk"]:checked');
-      return !!dipilih && dipilih.value === '1';
+      return selaluBanyak || !radio.length || modeSatuKk();
     }
 
     function nonaktifkan(el, ya) {
@@ -54,7 +62,7 @@
 
     function perbarui() {
       const banyak = modeBanyak();
-      const satuKk = radio.length > 0 && banyak;
+      const satuKk = modeSatuKk();
       const semua = kartu();
       semua.forEach(function (k, i) {
         const nomor = k.querySelector('.pemilik-nomor');
@@ -63,14 +71,15 @@
         const hapus = k.querySelector('.btn-hapus-pemilik');
         if (hapus) hapus.style.visibility = i === 0 ? 'hidden' : 'visible';
         nonaktifkan(k, i > 0 && !banyak);
-        // Mode 1 KK: selfie per anggota tidak diminta; cukup satu selfie pemohon di Dokumen Bersama.
-        k.querySelectorAll('.file-input-group[data-doc-type="foto_selfie"]').forEach(function (g) {
-          nonaktifkan(g, satuKk);
+        // Mode 1 KK: selfie per anggota / surat kuasa tidak diminta; cukup berkas di Dokumen Bersama.
+        k.querySelectorAll('.file-input-group[data-doc-type]').forEach(function (g) {
+          if (sembunyi1Kk.indexOf(g.dataset.docType) !== -1) nonaktifkan(g, satuKk);
         });
         terapkanAlasan(k);
       });
       if (bagianTambah) nonaktifkan(bagianTambah, !banyak);
-      if (bagianKk) nonaktifkan(bagianKk, !banyak);
+      if (bagianKk) nonaktifkan(bagianKk, !satuKk);
+      if (infoKuasa) infoKuasa.hidden = satuKk;
       const aktif = banyak ? semua.length : 1;
       if (btnTambah) btnTambah.disabled = !banyak || aktif >= maks;
       if (pesan) {

@@ -1,0 +1,22 @@
+.dw-table-wrap { overflow-x: auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.dw-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dw-table th, .dw-table td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #eef1f5; }
+.dw-table th { background: #f8fafc; color: #475569; font-weight: 600; }
+.dw-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e2e8f0; color: #334155; }
+.dw-badge--diajukan { background: #dbeafe; color: #1d4ed8; }
+.dw-badge--diproses { background: #fef3c7; color: #b45309; }
+.dw-badge--selesai { background: #dcfce7; color: #15803d; }
+.dw-badge--ditolak { background: #fee2e2; color: #b91c1c; }
+.dw-panel { background: #fff; border-radius: 12px; padding: 22px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.dw-panel h2 { font-size: 18px; margin-bottom: 14px; }
+.dw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 20px; }
+.dw-field label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+.dw-field input, .dw-field textarea { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+.dw-field input[readonly] { background: #f3f4f6; }
+.dw-alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+.dw-alert--ok { background: #dcfce7; color: #166534; }
+.dw-alert--err { background: #fee2e2; color: #991b1b; }
+.dw-faq details { background: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+.dw-faq summary { cursor: pointer; font-weight: 600; }
+.dw-faq p, .dw-faq ul { margin-top: 10px; line-height: 1.6; color: #475569; }
+.dw-faq ul { padding-left: 20px; }

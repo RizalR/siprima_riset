@@ -10,6 +10,7 @@ layanan_aktif_guard('add', 'akta_kematian');
 include '../../app/config/koneksi.php';;
 require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/../functions/sip_pkk.php';
+require_once __DIR__ . '/../functions/document_token.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -76,6 +77,12 @@ if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         'nama_ayah' => $laporan['nama_ayah'], 'nama_ibu' => $laporan['nama_ibu'], 'dusun' => $laporan['dusun'] ?? '',
     ];
 }
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST' && ($saksi_dasawisma = siprima_laporan_saksi_dasawisma($koneksi, $laporan))) {
+    $_POST += ['nama_saksi1' => $saksi_dasawisma['nama'], 'nik_saksi1' => $saksi_dasawisma['nik']];
+}
+// Dokumen laporan ikut terlampir tanpa upload ulang (identitas yang meninggal, foto bersama keluarga, pendukung).
+$dokumen_laporan = $laporan ? siprima_laporan_dokumen_terlampir($laporan, 'tb_akta_kematian') : [];
+$tipe_dari_laporan = array_column($dokumen_laporan, 'type');
 
 // Jika form disubmit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -182,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $requiredDocs = FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED
         ? ['surat_keterangan_kematian', 'kk_ktp_meninggal']
         : ['formulir_kematian', 'surat_keterangan_kematian', 'kk_ktp_meninggal'];
-    $uploadedDocTypes = [];
+    $uploadedDocTypes = $tipe_dari_laporan; // dokumen dari laporan memenuhi syarat yang sama
     
     // Buat folder penyimpanan unggahan dengan format khusus
     $folderName = generateFolderName($nama_kecamatan_user, $nama_desa_user, 
@@ -334,7 +341,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = $data_user['email'] ?? '';
 
         // Convert uploaded files to JSON string
-        $dokumenJson = json_encode($uploadedFiles);
+        $dokumenJson = json_encode(array_merge($uploadedFiles, siprima_laporan_dokumen_tanpa_tipe($dokumen_laporan, array_column($uploadedFiles, 'type'))));
 
         // Simpan data ke database
         $status = 'diajukan';
@@ -773,6 +780,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                 <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
+                <?= siprima_laporan_dokumen_terlampir_html($dokumen_laporan, __DIR__) ?>
                 <div id="wajibUploadContainer">
                   <?php if (FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED): ?>
                   <p class="helper" style="margin: 0 0 12px;">
@@ -825,10 +833,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib3">Pilih File</label>
-                      <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib3" class="file-name"><?= in_array('kk_ktp_meninggal', $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array('kk_ktp_meninggal', $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, 'kk_ktp_meninggal', __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> KK/KTP yang meninggal atau Surat Keterangan Hilang KK/KTP
                     </p>
@@ -1229,7 +1238,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       suratInput.style.borderColor = '#d1d5db';
     }
     
-    if (!kkKtpInput.files.length) {
+    if (!kkKtpInput.files.length && !kkKtpInput.dataset.dariLaporan) {
       errorMessages.push('KK/KTP / Surat Keterangan Hilang KK/KTP yang meninggal wajib diupload');
       hasError = true;
       kkKtpInput.style.borderColor = '#ef4444';

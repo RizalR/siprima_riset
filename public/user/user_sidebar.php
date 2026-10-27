@@ -6,7 +6,6 @@ $_userSidebarPageMap = [
   'akta_kelahiran.php' => 'ajukan',
   'akta_kematian.php' => 'ajukan',
   'kk.php' => 'ajukan',
-  'lapor_peristiwa.php' => 'ajukan',
   'pindah_alamat.php' => 'ajukan',
   'pindah_online.php' => 'ajukan',
   'ktp_pilih_jenis.php' => 'ajukan',

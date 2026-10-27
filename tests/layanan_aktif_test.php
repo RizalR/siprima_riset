@@ -95,7 +95,6 @@ cek('Atribut kartu di-escape', strpos(layanan_aktif_kartu_buka(true, '"><script>
 
 echo "Entry point pengajuan baru\n";
 $guard = [
-    'public/user/lapor_peristiwa.php' => "'umum', 'lapor_peristiwa'",
     'public/user/kk.php' => "'umum', 'kk', 'kk_baru'",
     'public/user/kk_layanan.php' => "'umum', 'kk', \$kategori",
     'public/user/cetak_ktp.php' => "'umum', 'cetak_ktp', \$jenis",
@@ -154,7 +153,8 @@ foreach (['public/user/ajukan_permohonan.php' => 'umum', 'public/user/petugas_de
     $src = sumber($file);
     preg_match_all("/layanan_aktif_kartu_buka\\(\\\$aktif\\['([a-z_]+)'\\]/", $src, $m);
     // Whistleblowing tidak punya kartu; aduan baru diatur di halaman whistleblowing.php.
-    $harap = array_values(array_diff(array_keys($catalog[$pintu]['layanan']), ['whistleblowing']));
+    // Laporkan Peristiwa kini ada di portal Petugas Dasawisma (user_dasawisma), bukan di halaman ini.
+    $harap = array_values(array_diff(array_keys($catalog[$pintu]['layanan']), ['whistleblowing', 'lapor_peristiwa']));
     cek('Kartu ' . basename($file), strpos($src, "layanan_aktif_pintu('$pintu')") !== false && strpos($src, 'assets/css/layanan-aktif.css') !== false
         && $m[1] === $harap, implode(',', $m[1]));
     cek('Kartu buka/tutup seimbang ' . basename($file), substr_count($src, 'layanan_aktif_kartu_buka(') === substr_count($src, 'layanan_aktif_kartu_tutup('));

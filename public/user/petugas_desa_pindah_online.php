@@ -6,6 +6,9 @@ service_hours_guard_submission();
 require_once __DIR__ . '/../../app/config/layanan_aktif.php';
 layanan_aktif_guard('add', 'pindah_online');
 include '../../app/config/koneksi.php';
+require_once __DIR__ . '/../functions/sip_pkk.php';
+require_once __DIR__ . '/../functions/document_token.php';
+require_once __DIR__ . '/../functions/notifikasi.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -55,6 +58,26 @@ $selected_kecamatan_tujuan = $user_kecamatan_id; // SELALU sesuai user
 $selected_desa_tujuan = $user_desa_id; // SELALU sesuai user
 $pre_nama_kecamatan_tujuan = $nama_kecamatan_user;
 $pre_nama_desa_tujuan = $nama_desa_user;
+
+// SIP PKK: tindak lanjut laporan "Pindah Datang" dari dasawisma (tombol "Terima & Buat Permohonan").
+$lapor_id = (int)($_POST['lapor_id'] ?? $_GET['lapor_id'] ?? 0);
+$laporan = $lapor_id ? siprima_laporan_tindak_lanjut($koneksi, $lapor_id, 'tb_pindah_online', (int)$user_desa_id, (string)$nama_desa_user) : null;
+if ($lapor_id && !$laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $_SESSION['error_message'] = 'Laporan tidak ditemukan atau sudah ditindaklanjuti.';
+    header('Location: petugas_desa_lapor_peristiwa.php');
+    exit;
+}
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    // Isian awal dari laporan; form mengisi nilai dari $_POST (pola isi ulang yang sudah ada).
+    $_POST += [
+        'nama_kepalaKeluarga' => $laporan['nama_subjek'], 'alamat_asal' => $laporan['alamat_asal'],
+        'alamat_tujuan' => $laporan['alamat_tujuan'], 'keterangan' => $laporan['keterangan'],
+        'anggota_nama' => [$laporan['nama_subjek']], 'anggota_nik' => [$laporan['nik_subjek']], 'anggota_hubungan' => ['Kepala Keluarga'],
+    ];
+}
+// Dokumen laporan ikut terlampir tanpa upload ulang (foto pegang KTP/KK, KK/suket hilang KK, KTP/suket hilang KTP).
+$dokumen_laporan = $laporan ? siprima_laporan_dokumen_terlampir($laporan, 'tb_pindah_online') : [];
+$tipe_dari_laporan = array_column($dokumen_laporan, 'type');
 
 // Jika form disubmit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -109,6 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($anggotaKeluarga)) $errors[] = 'Minimal harus ada satu anggota keluarga yang pindah.';
     if ($id_kecamatan_tujuan <= 0) $errors[] = 'Kecamatan tujuan tidak valid.';
     if ($id_desa_tujuan <= 0) $errors[] = 'Desa tujuan tidak valid.';
+    if ($lapor_id && !$laporan) $errors[] = 'Laporan sudah ditindaklanjuti atau tidak ditemukan.';
 
     // Ambil nama kecamatan/desa tujuan dari data user
     $nama_kecamatan_tujuan = $nama_kecamatan_user;
@@ -214,7 +238,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Dokumen wajib berdasarkan persyaratan
         $requiredDocs = ['formulir_pindah', 'foto_pemohon', 'kk_ktp']; // Wajib
-        $uploadedDocTypes = [];
+        $uploadedDocTypes = $tipe_dari_laporan; // dokumen dari laporan memenuhi syarat yang sama
         
         if (isset($_FILES['dokumen']) && is_array($_FILES['dokumen']['name'])) {
             $fileCount = count($_FILES['dokumen']['name']);
@@ -279,7 +303,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $docType = isset($file_indexes[$i]) && isset($index_to_doctype[(int)$file_indexes[$i]]) 
                         ? $index_to_doctype[(int)$file_indexes[$i]]
                         : (isset($doc_types[$i]) ? $doc_types[$i] : '');
-                    if (in_array($docType, $requiredDocs)) {
+                    if (in_array($docType, $requiredDocs) && !in_array($docType, $tipe_dari_laporan, true)) {
                         $docName = '';
                         switch ($docType) {
                             case 'formulir_pindah': $docName = 'Formulir F-1.03 Pindah'; break;
@@ -316,7 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($errors)) {
             // Convert uploaded files to JSON string
-            $dokumenJson = json_encode($uploadedFiles);
+            $dokumenJson = json_encode(array_merge(siprima_laporan_dokumen_tanpa_tipe($dokumen_laporan, array_column($uploadedFiles, 'type')), $uploadedFiles));
             
             // Convert anggota keluarga ke JSON
             $anggotaKeluargaJson = json_encode($anggotaKeluarga);
@@ -334,6 +358,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$stmt) {
                 $errors[] = 'Prepare statement error: ' . $koneksi->error;
             } else {
+                // INSERT + penautan laporan dalam satu transaksi: laporan tidak bisa tertaut ke dua permohonan.
+                $koneksi->begin_transaction();
                 // Kolom alasan dikosongkan (NULL) saat pengajuan
                 // Hanya akan diisi oleh operator jika ditolak
                 $alasan = NULL; // atau $alasan = '';
@@ -361,12 +387,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $folder_name            // s (string) - nama folder baru
                 );
                 
-                if ($stmt->execute()) {
+                $tersimpan = $stmt->execute();
+                if ($tersimpan && $laporan && !siprima_laporan_tautkan($koneksi, $laporan, 'tb_pindah_online', (int)$stmt->insert_id)) {
+                    $tersimpan = false;
+                    $errors[] = 'Laporan sudah ditindaklanjuti oleh petugas lain. Permohonan tidak disimpan.';
+                }
+                if ($tersimpan) {
+                    $koneksi->commit();
+                    if ($laporan) siprima_laporan_notif_diproses($koneksi, $laporan, 'Pindah Masuk');
                     $_SESSION['success_message'] = 'Permohonan pindah masuk ke ' . $nama_kecamatan_user . ' / ' . $nama_desa_user . ' berhasil diajukan.';
                     header('Location: petugas_desa_status_permohonan.php');
                     exit;
                 } else {
-                    $errors[] = 'Database error: ' . $stmt->error;
+                    $koneksi->rollback();
+                    if (!$errors) $errors[] = 'Database error: ' . $stmt->error;
                     
                     // Jika gagal insert, hapus folder yang sudah dibuat (opsional)
                     if (is_dir($user_folder_path)) {
@@ -518,6 +552,13 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
 
           <form method="POST" enctype="multipart/form-data" class="space-y-4" id="pindahOnlineForm">
 <?php echo csrf_input(); ?>
+            <?php if ($laporan): ?>
+            <input type="hidden" name="lapor_id" value="<?= (int)$laporan['id_lapor'] ?>">
+            <div class="info-box" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px">
+              Menindaklanjuti laporan Pindah Datang dari dasawisma untuk <strong><?= esc($laporan['nama_subjek']) ?></strong>
+              (NIK kepala keluarga <?= esc($laporan['nik_subjek']) ?>). Lengkapi No KK dan Formulir F-1.03.
+            </div>
+            <?php endif; ?>
 
             <!-- Data Pemohon (otomatis terisi) -->
             <div class="form-grid-2">
@@ -653,15 +694,15 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     <!-- Baris pertama wajib ada -->
                     <tr>
                       <td>
-                        <input type="text" name="anggota_nama[]" placeholder="Nama lengkap" required>
+                        <input type="text" name="anggota_nama[]" placeholder="Nama lengkap" required value="<?= esc(is_array($_POST['anggota_nama'] ?? null) ? ($_POST['anggota_nama'][0] ?? '') : '') ?>">
                       </td>
                       <td>
-                        <input type="text" name="anggota_nik[]" placeholder="16 digit NIK" 
+                        <input type="text" name="anggota_nik[]" placeholder="16 digit NIK" value="<?= esc(is_array($_POST['anggota_nik'] ?? null) ? ($_POST['anggota_nik'][0] ?? '') : '') ?>"
                                pattern="[0-9]{16}" maxlength="16"
                                oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 16)">
                       </td>
                       <td>
-                        <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Kepala Keluarga, Istri, Anak">
+                        <input type="text" name="anggota_hubungan[]" placeholder="Contoh: Kepala Keluarga, Istri, Anak" value="<?= esc(is_array($_POST['anggota_hubungan'] ?? null) ? ($_POST['anggota_hubungan'][0] ?? '') : '') ?>">
                       </td>
                       <td>
                         <!-- Baris pertama tidak bisa dihapus -->
@@ -690,6 +731,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                 <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
+                <?= siprima_laporan_dokumen_terlampir_html($dokumen_laporan, __DIR__) ?>
                 <div id="wajibUploadContainer">
                   <!-- Formulir F-1.03 Pindah (Wajib) -->
                   <div class="file-input-group" id="fileGroupWajib1">
@@ -719,10 +761,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib2">Pilih File</label>
-                      <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib2" class="file-name"><?= in_array('foto_pemohon', $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array('foto_pemohon', $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, 'foto_pemohon', __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Foto jelas pemohon sedang memegang KK, KTP, atau Formulir pindah
                     </p>
@@ -737,10 +780,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib3">Pilih File</label>
-                      <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib3" class="file-name"><?= in_array('kk_ktp', $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array('kk_ktp', $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, 'kk_ktp', __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> KK, KTP, atau Surat keterangan hilang dari kepolisian
                     </p>
@@ -1102,12 +1146,12 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       hasError = true;
     }
     
-    if (!fotoInput.files.length) {
+    if (!fotoInput.files.length && !fotoInput.dataset.dariLaporan) {
       errorMessages.push('Foto pemohon memegang KK/KTP/Form pindah wajib diupload');
       hasError = true;
     }
     
-    if (!kkKtpInput.files.length) {
+    if (!kkKtpInput.files.length && !kkKtpInput.dataset.dariLaporan) {
       errorMessages.push('KK/KTP/Surat keterangan hilang KK atau KTP wajib diupload');
       hasError = true;
     }

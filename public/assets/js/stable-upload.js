@@ -19,10 +19,10 @@
     return true;
   }
 
-  function loadImage(file) {
+  function loadImageElement(blob) {
     return new Promise(function (resolve, reject) {
       const image = new Image();
-      const objectUrl = URL.createObjectURL(file);
+      const objectUrl = URL.createObjectURL(blob);
 
       image.onload = function () {
         URL.revokeObjectURL(objectUrl);
@@ -34,6 +34,31 @@
       };
       image.src = objectUrl;
     });
+  }
+
+  // Foto kamera sering gagal dimuat langsung dari File (content provider Android belum selesai menulis,
+  // atau foto sangat besar). Salin dulu ke Blob di memori, lalu cadangkan dengan createImageBitmap.
+  async function loadImage(file) {
+    let blob = file;
+    try {
+      blob = new Blob([await readFile(file)], { type: file.type || 'image/jpeg' });
+    } catch (error) {
+      // Tetap coba dengan file asli.
+    }
+
+    try {
+      return await loadImageElement(blob);
+    } catch (elementError) {
+      if (typeof createImageBitmap !== 'function') throw elementError;
+      try {
+        const bitmap = await createImageBitmap(blob);
+        bitmap.naturalWidth = bitmap.width;
+        bitmap.naturalHeight = bitmap.height;
+        return bitmap;
+      } catch (bitmapError) {
+        throw elementError;
+      }
+    }
   }
 
   function canvasToBlob(canvas, type, quality) {

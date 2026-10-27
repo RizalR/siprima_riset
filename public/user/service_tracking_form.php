@@ -9,6 +9,8 @@ $trackingVersion = $trackingHistory ? max(array_column($trackingHistory, 'id')) 
 <div id="service-tracking-message" role="status" aria-live="polite" style="margin:12px 0"></div>
 <script type="application/json" id="service-tracking-state"><?= json_encode([
     'status' => $detail_data['status'] ?? '', 'version' => $trackingVersion,
+    // Pilihan status per tahap; halaman boleh mempersempitnya lewat $trackingTransitions (mis. syarat cetak KTP-el).
+    'transitions' => $trackingTransitions ?? serviceTrackingTransitions($trackingTable),
     'draft' => isset($_SESSION['service_status_draft']) && $_SESSION['service_status_draft']['table'] === $trackingTable && $_SESSION['service_status_draft']['id'] === $trackingId ? $_SESSION['service_status_draft']['note'] : '',
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <?php unset($_SESSION['service_status_draft']); ?>

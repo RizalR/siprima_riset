@@ -131,7 +131,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
                         <p>Pelayanan Administrasi Terintegrasi</p>
                     </div>
                 </a>
-                <a href="login.php">
+                <a href="login_dasawisma.php">
                     <div class="innovation-item">
                         <div class="innovation-icon">
                             <img src="assets/logo sip pkk.png" alt="SIP PKK - Sistem Informasi Pelaporan Peristiwa Kependudukan Kolaboratif" class="innovation-image">

@@ -8,14 +8,14 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 $loginType = $_GET['type'] ?? 'general';
-$loginType = in_array($loginType, ['general', 'petugas_desa', 'kua', 'puskesmas', 'rs'], true) ? $loginType : 'general';
+$loginType = in_array($loginType, ['general', 'petugas_desa', 'kua', 'puskesmas', 'rs', 'dasawisma'], true) ? $loginType : 'general';
 $loginRedirectBase = $loginType === 'kua'
     ? 'login_kua.php'
     : ($loginType === 'rs'
         ? 'login_rs.php'
         : ($loginType === 'puskesmas'
             ? 'login_ahlak.php'
-            : ($loginType === 'petugas_desa' ? 'login_add.php' : 'login.php')));
+            : ($loginType === 'petugas_desa' ? 'login_add.php' : ($loginType === 'dasawisma' ? 'login_dasawisma.php' : 'login.php'))));
 $loginRedirect = $loginRedirectBase;
 
 function login_redirect_with_type($url) {
@@ -362,6 +362,20 @@ elseif ($user['role'] === 'petugas_desa') {
     }
 }
 
+// PROSES KHUSUS UNTUK ROLE PETUGAS_DASAWISMA
+elseif ($user['role'] === 'petugas_dasawisma') {
+    $_SESSION['id_desa'] = $user['id_desa'];
+    $_SESSION['id_kecamatan'] = $user['id_kecamatan'];
+    $_SESSION['user_type'] = 'dasawisma';
+    if (!empty($user['id_desa'])) {
+        $wilayah = login_cached_select_row_one_param($koneksi, "SELECT d.nama_desa, k.nama_kecamatan FROM tb_desa d JOIN tb_kecamatan k ON k.id = d.kecamatan_id WHERE d.id = ?", 'i', (int)$user['id_desa'], 300);
+        if ($wilayah) {
+            $_SESSION['nama_desa'] = $wilayah['nama_desa'];
+            $_SESSION['nama_kecamatan'] = $wilayah['nama_kecamatan'];
+        }
+    }
+}
+
 // PROSES KHUSUS UNTUK OPERATOR (KECAMATAN, KUA, AHLak/PUSKESMAS, RUMAH SAKIT)
 elseif ($user['role'] === 'operator') {
     error_log("User is OPERATOR, checking assignments...");
@@ -618,6 +632,17 @@ if ($loginType === 'puskesmas' && !$hasPuskesAccess) {
     login_redirect_with_type('login_ahlak.php');
 }
 
+if ($loginType === 'dasawisma' && $user['role'] !== 'petugas_dasawisma') {
+    login_throttle_register_failure();
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_SESSION['login_error'] = 'Akun ini bukan akun Petugas Dasawisma.';
+    $_SESSION['error_title'] = 'Akses Ditolak';
+    $_SESSION['error_type'] = 'general';
+    $_SESSION['login_username'] = $username;
+    login_redirect_with_type('login_dasawisma.php');
+}
+
 // Hapus kegagalan hanya setelah kredensial dan akses portal benar-benar valid.
 login_throttle_register_success($username);
 
@@ -693,6 +718,10 @@ switch ($_SESSION['role']) {
         }
         break;
         
+    case 'petugas_dasawisma':
+        $redirect_url = 'user_dasawisma/dasawisma_dashboard.php';
+        break;
+
     case 'petugas_desa':
         $redirect_url = 'user/dashboard_petugas_desa.php';
         error_log("Redirecting PETUGAS_DESA to: " . $redirect_url);

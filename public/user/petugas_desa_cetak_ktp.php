@@ -60,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Hanya milik saya: pemilik selalu pemegang akun, isian POST diabaikan.
     $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik, true);
     $errors = array_merge($errors, siprima_cetak_ktp_validasi_keterangan($keterangan));
+    $errors = array_merge($errors, siprima_cetak_ktp_validasi_pengambilan_form($_POST, $daftar_pemilik ?? [], $pilihan));
     $nama_pemilik = (string)($daftar_pemilik[0]['nama'] ?? '');
     $nik_pemilik = (string)($daftar_pemilik[0]['nik'] ?? '');
     if ((isset($_POST['id_kecamatan']) && (int)$_POST['id_kecamatan'] !== $user_kecamatan_id)
@@ -111,19 +112,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $koneksi->prepare("INSERT INTO tb_cetak_ktp
             (id_user, id_kecamatan, id_desa, nama_pemohon, nik_pemohon, no_hp, email,
              nama_kecamatan, nama_desa, jenis_permohonan, satu_kk, nama_pemilik, nik_pemilik, daftar_pemilik,
-             dokumen, status, alasan, keterangan, nama_folder, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', '', ?, ?, NOW(), NOW())");
+             dokumen, status, alasan, keterangan, nama_folder, metode_pengambilan, alamat_pengiriman, no_hp_penerima, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', '', ?, ?, ?, ?, ?, NOW(), NOW())");
 
         if (!$stmt) {
             error_log('Cetak KTP insert prepare error: ' . $koneksi->error);
             $errors[] = 'Terjadi gangguan sistem saat memproses permohonan. Silakan coba lagi.';
         } else {
             $stmt->bind_param(
-                "iiisssssssissssss", // 3 integer + 7 string + 1 integer + 6 string, urut sama dengan daftar kolom di atas
+                "iiisssssssisssssssss", // 3 integer + 7 string + 1 integer + 9 string, urut sama dengan daftar kolom di atas
                 $user_id, $id_kecamatan, $id_desa,
                 $nama_pemohon, $nik_pemohon, $no_hp, $email,
                 $nama_kecamatan, $nama_desa, $jenis, $satuKkInt, $nama_pemilik, $nik_pemilik, $daftarJson,
-                $dokumenJson, $keterangan, $folder_name
+                $dokumenJson, $keterangan, $folder_name, $pilihan['metode'], $pilihan['alamat'], $pilihan['no_hp']
             );
             if ($stmt->execute()) {
                 $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan.' . antrianPermohonanPesanNomor($koneksi, 'ktp', (int)$stmt->insert_id);
@@ -294,6 +295,12 @@ function esc($string) {
               </div>
             </div>
             <?php endif; ?>
+
+            <?php siprima_cetak_ktp_form_pengambilan([
+                'metode' => is_string($_POST['metode_pengambilan'] ?? null) ? $_POST['metode_pengambilan'] : '',
+                'alamat' => is_string($_POST['alamat_pengiriman'] ?? null) ? $_POST['alamat_pengiriman'] : '',
+                'no_hp' => is_string($_POST['no_hp_penerima'] ?? null) ? $_POST['no_hp_penerima'] : '',
+            ]); ?>
 
             <div>
               <label class="field-label" for="keteranganKtp">Keterangan (Opsional)</label>

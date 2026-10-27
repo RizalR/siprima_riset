@@ -1,6 +1,6 @@
 <?php
 // Admin SIP PKK: pantau Laporan Peristiwa dan Buku Pokok Pemakaman semua desa (hanya baca).
-// Verifikasi laporan tetap dilakukan petugas desa.
+// Verifikasi laporan tetap dilakukan petugas desa. Tab Petugas Dasawisma menampilkan pendaftar beserta SK-nya.
 require_once __DIR__ . '/../error_handler.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 include __DIR__ . '/../../app/middleware/admin_only.php';
 include __DIR__ . '/../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/sip_pkk.php';
+require_once __DIR__ . '/../functions/document_token.php';
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 
@@ -16,7 +17,7 @@ function e_pkk($v): string
     return htmlspecialchars(($v === null || $v === '') ? '-' : (string)$v, ENT_QUOTES, 'UTF-8');
 }
 
-$tab = ($_GET['tab'] ?? '') === 'pemakaman' ? 'pemakaman' : 'laporan';
+$tab = in_array($_GET['tab'] ?? '', ['pemakaman', 'dasawisma'], true) ? $_GET['tab'] : 'laporan';
 $kecamatanId = max(0, (int)($_GET['kecamatan'] ?? 0));
 $desaId = max(0, (int)($_GET['desa'] ?? 0));
 $tahun = (int)($_GET['tahun'] ?? date('Y'));
@@ -37,7 +38,7 @@ if ($kecamatanId) {
 }
 $namaKecamatan = array_column($kecamatanList, 'nama_kecamatan', 'id')[$kecamatanId] ?? 'Semua Kecamatan';
 $namaDesa = array_column($desaList, 'nama_desa', 'id')[$desaId] ?? 'Semua Desa';
-$jenisLabel = ['lahir' => 'Kelahiran', 'mati' => 'Kematian', 'rentan_adminduk' => 'Rentan Adminduk'];
+$jenisLabel = ['lahir' => 'Kelahiran', 'mati' => 'Kematian', 'rentan_adminduk' => 'Rentan Adminduk', 'pindah_datang' => 'Pindah Datang'];
 
 // ---------------------------------------------------------------- Buku Pokok Pemakaman
 if ($tab === 'pemakaman') {
@@ -114,6 +115,41 @@ if ($tab === 'laporan') {
     $st->close();
 }
 
+// ---------------------------------------------------------------- Pendaftaran Petugas Dasawisma
+if ($tab === 'dasawisma') {
+    $where = ["u.role = 'petugas_dasawisma'"];
+    $types = '';
+    $params = [];
+    if ($kecamatanId) { $where[] = 'u.id_kecamatan = ?'; $types .= 'i'; $params[] = $kecamatanId; }
+    if ($desaId) { $where[] = 'u.id_desa = ?'; $types .= 'i'; $params[] = $desaId; }
+    if ($q !== '') {
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $where[] = '(u.nama LIKE ? OR u.nik LIKE ? OR u.email LIKE ?)';
+        $types .= 'sss';
+        array_push($params, $like, $like, $like);
+    }
+    $sqlWhere = ' FROM tb_users u LEFT JOIN tb_kecamatan k ON k.id = u.id_kecamatan LEFT JOIN tb_desa d ON d.id = u.id_desa'
+        . ' LEFT JOIN tb_petugas_dasawisma p ON p.id_user = u.id WHERE ' . implode(' AND ', $where);
+    $st = $koneksi->prepare('SELECT COUNT(*) AS n' . $sqlWhere);
+    if ($types !== '') $st->bind_param($types, ...$params);
+    $st->execute();
+    $total = (int)$st->get_result()->fetch_assoc()['n'];
+    $st->close();
+    $totalPages = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $totalPages);
+    $offset = ($page - 1) * $perPage;
+    $st = $koneksi->prepare('SELECT u.nama, u.nik, u.email, u.no_hp, u.alamat, u.is_active, u.created_at, k.nama_kecamatan, d.nama_desa, p.sk_path'
+        . $sqlWhere . " ORDER BY u.created_at DESC, u.id DESC LIMIT {$perPage} OFFSET {$offset}");
+    if ($types !== '') $st->bind_param($types, ...$params);
+    $st->execute();
+    $items = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+    foreach ($items as &$item) {
+        $item['sk_url'] = !empty($item['sk_path']) ? siprima_document_token_url(__DIR__ . '/..', (string)$item['sk_path']) : null;
+    }
+    unset($item);
+}
+
 $filterDasar = ['tab' => $tab, 'kecamatan' => $kecamatanId, 'desa' => $desaId, 'tahun' => $tahun, 'q' => $q, 'jenis' => $jenis, 'status' => $status];
 $url = static fn(array $ubah = []): string => '?' . http_build_query(array_merge($filterDasar, $ubah));
 $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
@@ -134,13 +170,14 @@ $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
 <nav class="tabs" aria-label="Menu SIP PKK">
   <a class="tab <?= $tab === 'laporan' ? 'active' : '' ?>" href="?tab=laporan">Laporan Peristiwa</a>
   <a class="tab <?= $tab === 'pemakaman' ? 'active' : '' ?>" href="?tab=pemakaman">Buku Pokok Pemakaman</a>
+  <a class="tab <?= $tab === 'dasawisma' ? 'active' : '' ?>" href="?tab=dasawisma">Petugas Dasawisma</a>
 </nav>
 
 <form class="filters" method="get">
   <input type="hidden" name="tab" value="<?= $tab ?>">
   <label>Kecamatan<select name="kecamatan" onchange="this.form.desa.value='0';this.form.submit()"><option value="0">Semua Kecamatan</option><?php foreach ($kecamatanList as $k): ?><option value="<?= (int)$k['id'] ?>" <?= $kecamatanId === (int)$k['id'] ? 'selected' : '' ?>><?= e_pkk($k['nama_kecamatan']) ?></option><?php endforeach; ?></select></label>
   <label>Desa<select name="desa"><option value="0">Semua Desa</option><?php foreach ($desaList as $d): ?><option value="<?= (int)$d['id'] ?>" <?= $desaId === (int)$d['id'] ? 'selected' : '' ?>><?= e_pkk($d['nama_desa']) ?></option><?php endforeach; ?></select></label>
-  <label><?= $tab === 'pemakaman' ? 'Tahun Meninggal' : 'Tahun Lapor' ?><select name="tahun"><?php for ($t = (int)date('Y'); $t >= 2024; $t--): ?><option value="<?= $t ?>" <?= $tahun === $t ? 'selected' : '' ?>><?= $t ?></option><?php endfor; ?></select></label>
+  <?php if ($tab !== 'dasawisma'): ?><label><?= $tab === 'pemakaman' ? 'Tahun Meninggal' : 'Tahun Lapor' ?><select name="tahun"><?php for ($t = (int)date('Y'); $t >= 2024; $t--): ?><option value="<?= $t ?>" <?= $tahun === $t ? 'selected' : '' ?>><?= $t ?></option><?php endfor; ?></select></label><?php endif; ?>
   <?php if ($tab === 'laporan'): ?>
   <label>Jenis<select name="jenis"><option value="">Semua Jenis</option><?php foreach ($jenisLabel as $v => $l): ?><option value="<?= $v ?>" <?= $jenis === $v ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
   <label>Status<select name="status"><option value="">Semua Status</option><?php foreach (['diajukan', 'diproses', 'selesai', 'ditolak'] as $s): ?><option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option><?php endforeach; ?></select></label>
@@ -148,7 +185,7 @@ $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
   <label>Pencarian<input type="search" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" placeholder="Nama / NIK"></label>
   <button class="action-btn" type="submit"><i class="fas fa-search"></i> Cari</button>
   <a class="action-btn secondary" href="?tab=<?= $tab ?>">Reset</a>
-  <a class="action-btn success" href="<?= e_pkk($url(['export' => 'xls', 'detail' => null])) ?>"><i class="fas fa-file-excel"></i> Unduh Excel</a>
+  <?php if ($tab !== 'dasawisma'): ?><a class="action-btn success" href="<?= e_pkk($url(['export' => 'xls', 'detail' => null])) ?>"><i class="fas fa-file-excel"></i> Unduh Excel</a><?php endif; ?>
   <?php if ($tab === 'pemakaman'): ?><button class="action-btn secondary" type="button" onclick="window.print()"><i class="fas fa-print"></i> Cetak</button><?php endif; ?>
 </form>
 
@@ -156,6 +193,26 @@ $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
   <h2 style="font-size:16px;margin:0 0 10px"><?= e_pkk($judul) ?></h2>
   <div class="table-wrap"><?= siprima_buku_pemakaman_tabel($rows, true) ?></div>
   <p class="no-print" style="color:#64748b;font-size:13px">Laporan kematian tercatat sejak dikirim pelapor; laporan yang ditolak desa tidak ditampilkan.</p>
+<?php elseif ($tab === 'dasawisma'): ?>
+  <div class="table-wrap"><table>
+    <thead><tr><th>No</th><th>Tgl Daftar</th><th>Nama</th><th>NIK</th><th>Email / HP</th><th>Wilayah Tugas</th><th>Status Akun</th><th>SK Ketua PKK</th></tr></thead>
+    <tbody>
+    <?php if (!$items): ?><tr><td colspan="8" class="kosong">Belum ada petugas dasawisma yang mendaftar.</td></tr><?php endif; ?>
+    <?php foreach ($items as $i => $r): ?>
+      <tr>
+        <td><?= $offset + $i + 1 ?></td><td><?= e_pkk($r['created_at']) ?></td><td><?= e_pkk($r['nama']) ?></td><td><?= e_pkk($r['nik']) ?></td>
+        <td><?= e_pkk($r['email']) ?><br><small><?= e_pkk($r['no_hp']) ?></small></td>
+        <td><?= e_pkk($r['nama_desa'] . ' / ' . $r['nama_kecamatan']) ?></td>
+        <td><span class="status-pill <?= $r['is_active'] ? 'st-selesai' : 'st-ditolak' ?>"><?= $r['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
+        <td><?php if ($r['sk_url']): ?><a class="action-btn" href="<?= e_pkk($r['sk_url']) ?>" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> Lihat SK</a><?php else: ?>-<?php endif; ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <div class="pagination"><span>Menampilkan <?= count($items) ?> dari <?= $total ?> petugas · Halaman <?= $page ?> dari <?= $totalPages ?></span>
+    <div class="pages"><?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?><a class="page-link <?= $p === $page ? 'active' : '' ?>" href="<?= e_pkk($url(['page' => $p])) ?>"><?= $p ?></a><?php endfor; ?></div>
+  </div>
+  <p class="no-print" style="color:#64748b;font-size:13px">Pendaftaran petugas dasawisma langsung aktif tanpa verifikasi; periksa SK yang dilampirkan untuk memastikan kesesuaian wilayah tugas.</p>
 <?php else: ?>
   <?php if ($detail): ?>
   <div class="detail">
@@ -169,6 +226,13 @@ $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
       <dt>NIK Subjek</dt><dd><?= e_pkk($detail['nik_subjek']) ?></dd>
       <dt>Tempat / Tgl Peristiwa</dt><dd><?= e_pkk($detail['tempat_lahir_mati'] . ', ' . $detail['tanggal_lahir_mati']) ?></dd>
       <dt>Nama Ayah / Ibu</dt><dd><?= e_pkk($detail['nama_ayah'] . ' / ' . $detail['nama_ibu']) ?></dd>
+      <?php if ($detail['jenis_peristiwa'] === 'lahir'): ?>
+      <dt>Jenis Kelamin / Anak Ke-</dt><dd><?= e_pkk((['L' => 'Laki-laki', 'P' => 'Perempuan'][$detail['jenis_kelamin'] ?? ''] ?? '-') . ' / ' . ($detail['anak_ke'] ?? '-')) ?></dd>
+      <dt>NIK Ayah / Ibu</dt><dd><?= e_pkk(($detail['nik_ayah'] ?? '-') . ' / ' . ($detail['nik_ibu'] ?? '-')) ?></dd>
+      <?php elseif ($detail['jenis_peristiwa'] === 'pindah_datang'): ?>
+      <dt>Alamat Asal</dt><dd><?= e_pkk($detail['alamat_asal'] ?? null) ?></dd>
+      <dt>Alamat Tujuan</dt><dd><?= e_pkk($detail['alamat_tujuan'] ?? null) ?></dd>
+      <?php endif; ?>
       <dt>Keterangan</dt><dd><?= e_pkk($detail['keterangan']) ?></dd>
       <?php if ($detail['alasan']): ?><dt>Alasan Penolakan</dt><dd><?= e_pkk($detail['alasan']) ?></dd><?php endif; ?>
       <dt>Permohonan Tertaut</dt><dd><?= e_pkk($detail['permohonan_id'] ? siprima_laporan_layanan_label((string)$detail['permohonan_tabel']) . ' #' . $detail['permohonan_id'] : 'Belum ada') ?></dd>

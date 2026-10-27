@@ -439,7 +439,7 @@ if (!empty($assigned_kua_ids)) {
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <link rel="icon" type="image/png" href="../assets/PASUTRI.png">
     
-    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <script src="../assets/js/service-tracking.js?v=20261027-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
 </head>
 <body>

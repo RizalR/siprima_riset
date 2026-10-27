@@ -529,7 +529,7 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <script src="../assets/js/service-tracking.js?v=20261027-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
 </head>
 <body>

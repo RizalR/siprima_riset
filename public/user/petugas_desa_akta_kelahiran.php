@@ -9,6 +9,7 @@ service_hours_guard_submission();
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
 require_once __DIR__ . '/../functions/sip_pkk.php';
+require_once __DIR__ . '/../functions/document_token.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -67,8 +68,16 @@ if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         'nama_bayi' => $laporan['nama_subjek'], 'nik_subjek' => $laporan['nik_subjek'],
         'tempat_lahir' => $laporan['tempat_lahir_mati'], 'tanggal_lahir' => $laporan['tanggal_lahir_mati'],
         'nama_ayah' => $laporan['nama_ayah'], 'nama_ibu' => $laporan['nama_ibu'],
+        'jenis_kelamin' => $laporan['jenis_kelamin'] ?? '', 'urutan_kelahiran' => $laporan['anak_ke'] ?? '',
+        'nik_ayah' => $laporan['nik_ayah'] ?? '', 'nik_ibu' => $laporan['nik_ibu'] ?? '',
     ];
 }
+if ($laporan && $_SERVER['REQUEST_METHOD'] !== 'POST' && ($saksi_dasawisma = siprima_laporan_saksi_dasawisma($koneksi, $laporan))) {
+    $_POST += ['nama_saksi1' => $saksi_dasawisma['nama'], 'nik_saksi1' => $saksi_dasawisma['nik']];
+}
+// Dokumen laporan ikut terlampir tanpa upload ulang (suket lahir, KK/suket hilang KK, foto warga, dokumen pendukung).
+$dokumen_laporan = $laporan ? siprima_laporan_dokumen_terlampir($laporan, 'tb_akta_kelahiran') : [];
+$tipe_dari_laporan = array_column($dokumen_laporan, 'type');
 
 // Kategori permohonan menentukan field dan dokumen wajib. Nilai dari URL/POST dinormalisasi;
 // kategori 'hilang' ditangani petugas_desa_akta_kelahiran_hilang.php.
@@ -293,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $requiredDocs = FORMULIR_F201_ADD_AUTO_ENABLED
             ? [$doc_bukti_lahir, 'buku_nikah']
             : ['formulir_kelahiran', $doc_bukti_lahir, 'buku_nikah']; // Wajib
-        $uploadedDocTypes = [];
+        $uploadedDocTypes = $tipe_dari_laporan; // dokumen dari laporan memenuhi syarat yang sama
         
         if (isset($_FILES['dokumen']) && is_array($_FILES['dokumen']['name'])) {
             $fileCount = count($_FILES['dokumen']['name']);
@@ -365,7 +374,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $docType = isset($file_indexes[$i]) && isset($index_to_doctype[(int)$file_indexes[$i]]) 
                         ? $index_to_doctype[(int)$file_indexes[$i]]
                         : (isset($doc_types[$i]) ? $doc_types[$i] : '');
-                    if (in_array($docType, $requiredDocs)) {
+                    if (in_array($docType, $requiredDocs) && !in_array($docType, $tipe_dari_laporan, true)) {
                         $docName = '';
                         switch ($docType) {
                             case 'formulir_kelahiran': $docName = 'Formulir F-2.01 Kelahiran'; break;
@@ -453,8 +462,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $waktu .= ':00';
             }
 
-            // Convert uploaded files to JSON string
-            $dokumenJson = json_encode($uploadedFiles);
+            // Convert uploaded files to JSON string (formulir tetap pertama, lalu dokumen dari laporan)
+            $dokumenJson = json_encode(array_merge($uploadedFiles, siprima_laporan_dokumen_tanpa_tipe($dokumen_laporan, array_column($uploadedFiles, 'type'))));
 
             // Simpan status dalam variabel terpisah
             $status = 'diajukan';
@@ -957,6 +966,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                 <h4 class="f-doc-group__judul">
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
+                <?= siprima_laporan_dokumen_terlampir_html($dokumen_laporan, __DIR__) ?>
                 <div id="wajibUploadContainer">
                   <?php if (FORMULIR_F201_ADD_AUTO_ENABLED): ?>
                   <p class="helper" style="margin: 0 0 12px;">
@@ -992,10 +1002,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib2">Pilih File</label>
-                      <span id="fileNameWajib2" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib2" class="file-name"><?= in_array($doc_bukti_lahir, $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib2" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array($doc_bukti_lahir, $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib2">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, $doc_bukti_lahir, __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Surat keterangan kelahiran dari Puskesmas, Rumah Sakit, atau Desa/Kelurahan
                     </p>
@@ -1010,10 +1021,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib3">Pilih File</label>
-                      <span id="fileNameWajib3" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib3" class="file-name"><?= in_array('buku_nikah', $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib3" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array('buku_nikah', $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib3">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, 'buku_nikah', __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Buku nikah, akta kawin, atau SPTJM perkawinan
                     </p>
@@ -1029,10 +1041,11 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
                     </select>
                     <div class="file-wrapper">
                       <label class="file-label" for="fileInputWajib4">Pilih File</label>
-                      <span id="fileNameWajib4" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib4" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" required class="file-input">
+                      <span id="fileNameWajib4" class="file-name"><?= in_array('kk', $tipe_dari_laporan, true) ? 'Terlampir dari laporan' : 'Belum ada file dipilih' ?></span>
+                      <input type="file" id="fileInputWajib4" name="dokumen[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="file-input"<?= in_array('kk', $tipe_dari_laporan, true) ? ' data-dari-laporan="1"' : ' required' ?>>
                     </div>
                     <div class="file-size-warning" id="fileSizeWajib4">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?= siprima_laporan_dokumen_slot_html($dokumen_laporan, 'kk', __DIR__) ?>
                     <p class="helper" style="margin-top: 5px; font-size: 13px;">
                       <i class="fas fa-info-circle"></i> Unggah Kartu Keluarga (KK) atau Suket Kehilangan KK
                     </p>
@@ -1422,7 +1435,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       hasError = true;
     }
     
-    if (!suratInput.files.length) {
+    if (!suratInput.files.length && !suratInput.dataset.dariLaporan) {
       errorMessages.push(<?= json_encode($label_bukti_lahir . ' wajib diupload', JSON_UNESCAPED_UNICODE) ?>);
       hasError = true;
       suratInput.style.borderColor = '#ef4444';
@@ -1430,7 +1443,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       suratInput.style.borderColor = '#d1d5db';
     }
     
-    if (!bukuNikahInput.files.length) {
+    if (!bukuNikahInput.files.length && !bukuNikahInput.dataset.dariLaporan) {
       errorMessages.push('Buku Nikah/Akta kawin/SPTJM Perkawinan wajib diupload');
       hasError = true;
       bukuNikahInput.style.borderColor = '#ef4444';
@@ -1438,7 +1451,7 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
       bukuNikahInput.style.borderColor = '#d1d5db';
     }
 
-    if (!kkSuketInput.files.length) {
+    if (!kkSuketInput.files.length && !kkSuketInput.dataset.dariLaporan) {
       errorMessages.push('Kartu Keluarga (KK) atau Suket Kehilangan KK wajib diupload');
       hasError = true;
       kkSuketInput.style.borderColor = '#ef4444';

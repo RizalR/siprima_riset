@@ -363,6 +363,8 @@ unset($permohonan_row);
 
 // Nomor antrian per operator kecamatan (antrian dokumen dan KTP-el terpisah), hanya status diajukan.
 $antrian_map = antrianPermohonanMap($koneksi, $permohonan);
+// Cetak KTP-el Ambil di Kantor: pemberitahuan lapor ke petugas front office langsung di kartu.
+$ktp_ambil_map = siprima_cetak_ktp_info_pengambilan($koneksi, $permohonan, $user_id);
 
 // Function to get status badge color
 function getStatusBadge($status, $jenis = '') {
@@ -898,7 +900,6 @@ foreach ($stats as $typeStats) {
                     <div class="antrian-badge-group">
                       <?= getJenisBadge($row['jenis']) ?>
                       <?= antrianPermohonanBadge($antrian_map, $row) ?>
-                      <?= antrianPermohonanAksiLoket($koneksi, $antrian_map, $row) ?>
                     </div>
                     <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
                   </div>
@@ -914,6 +915,8 @@ foreach ($stats as $typeStats) {
 <div><span>Status diperbarui</span><strong><?= esc(serviceTrackingUpdatedLabel($koneksi, serviceTrackingTableForKind((string)$row['jenis']), (int)$row['id'])) ?></strong></div>
                   </div>
 
+                  <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'mobile-rejection-reason') ?>
+
                   <?php if (!empty($row['alasan'])): ?>
                     <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
                     <div class="mobile-rejection-reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan KTP-el:' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
@@ -927,8 +930,8 @@ foreach ($stats as $typeStats) {
 
                   <div class="mobile-permohonan-card__actions">
                     <button type="button" class="mobile-action mobile-action--detail" onclick="showDetail(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Lihat Detail</button>
-                    <?php if ($row['jenis'] === 'ktp' && $row['status'] === 'selesai'): ?>
-                      <a class="mobile-action" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>">Cara Pengambilan KTP-el</a>
+                    <?php if ($row['jenis'] === 'ktp' && $row['status'] !== 'ditolak'): // diajukan/diproses: syarat hadir/kurir; selesai: tahap pengambilan ?>
+                      <a class="mobile-action" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>"><?= $row['status'] === 'selesai' ? 'Cara Pengambilan KTP-el' : 'Konfirmasi Pengambilan KTP-el' ?></a>
                     <?php endif; ?>
                     <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
                       <button type="button" class="mobile-action mobile-action--edit" onclick="editPermohonan(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Edit &amp; Ajukan Kembali</button>
@@ -979,7 +982,6 @@ foreach ($stats as $typeStats) {
                         <span class="desktop-permohonan-card__number">No. <?= $counter++ ?></span>
                         <?= getJenisBadge($row['jenis']) ?>
                         <?= antrianPermohonanBadge($antrian_map, $row) ?>
-                        <?= antrianPermohonanAksiLoket($koneksi, $antrian_map, $row) ?>
                       </div>
                       <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
                     </header>
@@ -1000,6 +1002,8 @@ foreach ($stats as $typeStats) {
                           <?php endif; ?>
                         </div>
 
+                        <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'desktop-permohonan-card__reason') ?>
+
                         <?php if (!empty($row['alasan'])): ?>
                           <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
                           <div class="desktop-permohonan-card__reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan KTP-el:' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
@@ -1014,8 +1018,8 @@ foreach ($stats as $typeStats) {
 
                         <div class="desktop-permohonan-card__actions">
                           <button type="button" class="btn-view" onclick="showDetail(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Lihat Detail</button>
-                          <?php if ($row['jenis'] === 'ktp' && $row['status'] === 'selesai'): ?>
-                            <a class="btn-view" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>">Cara Pengambilan KTP-el</a>
+                          <?php if ($row['jenis'] === 'ktp' && $row['status'] !== 'ditolak'): // diajukan/diproses: syarat hadir/kurir; selesai: tahap pengambilan ?>
+                            <a class="btn-view" style="display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#15803d" href="cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>"><?= $row['status'] === 'selesai' ? 'Cara Pengambilan KTP-el' : 'Konfirmasi Pengambilan KTP-el' ?></a>
                           <?php endif; ?>
                           <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
                             <button type="button" class="btn-edit" onclick="editPermohonan(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Edit &amp; Ajukan Kembali</button>

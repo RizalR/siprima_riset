@@ -1,22 +1,28 @@
 <?php
 require_once '../error_handler.php';
-include '../../app/middleware/user_only.php';
-service_hours_guard_submission();
+include '../../app/middleware/petugas_dasawisma_only.php';
 require_once __DIR__ . '/../../app/config/layanan_aktif.php';
-layanan_aktif_guard('umum', 'lapor_peristiwa');
+if (!layanan_aktif_is('umum', 'lapor_peristiwa')) {
+    http_response_code(403);
+    exit('Layanan Laporan Peristiwa sementara tidak tersedia untuk pengajuan baru.');
+}
 include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/sip_pkk.php';
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
-    header('Location: ../login.php?error=session_expired');
+    header('Location: ../login_dasawisma.php?error=session_expired');
     exit;
 }
 
 $user_id = (int)$_SESSION['id_user'];
 
 // Ambil data user untuk auto-fill pelapor
-$q = $koneksi->query("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = '$user_id'");
+$q = $koneksi->query("SELECT u.nama, u.nik, u.no_hp, u.email, u.id_kecamatan, u.id_desa, k.nama_kecamatan, d.nama_desa
+    FROM tb_users u
+    LEFT JOIN tb_kecamatan k ON k.id = u.id_kecamatan
+    LEFT JOIN tb_desa d ON d.id = u.id_desa
+    WHERE u.id = $user_id");
 if (!$q) {
     die("Query error: " . $koneksi->error);
 }
@@ -25,7 +31,7 @@ $data_user = $q->fetch_assoc();
 
 // Cek jika data user tidak ditemukan
 if (!$data_user) {
-    header('Location: ../login.php?error=user_not_found');
+    header('Location: ../login_dasawisma.php?error=user_not_found');
     exit;
 }
 
@@ -33,17 +39,21 @@ $errors = [];
 $success_message = '';
 
 // Untuk mempertahankan pilihan setelah submit gagal
-$selected_kecamatan = isset($_POST['id_kecamatan']) ? (int)$_POST['id_kecamatan'] : '';
-$selected_desa = isset($_POST['id_desa']) ? (int)$_POST['id_desa'] : '';
+// Wilayah laporan selalu wilayah tugas akun dasawisma, bukan dari input form.
+$selected_kecamatan = (int)$data_user['id_kecamatan'];
+$selected_desa = (int)$data_user['id_desa'];
 $selected_jenis_peristiwa = isset($_POST['jenis_peristiwa']) ? $_POST['jenis_peristiwa'] : '';
-$pre_nama_kecamatan = '';
-$pre_nama_desa = '';
+$pre_nama_kecamatan = (string)($data_user['nama_kecamatan'] ?? '');
+$pre_nama_desa = (string)($data_user['nama_desa'] ?? '');
 
 // Jika form disubmit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // IDs kecamatan/desa
-    $id_kecamatan = isset($_POST['id_kecamatan']) ? (int)$_POST['id_kecamatan'] : 0;
-    $id_desa = isset($_POST['id_desa']) ? (int)$_POST['id_desa'] : 0;
+    $id_kecamatan = $selected_kecamatan;
+    $id_desa = $selected_desa;
+    if (empty($id_kecamatan) || empty($id_desa)) {
+        $errors[] = 'Wilayah tugas akun belum lengkap. Hubungi administrator.';
+    }
     
     // Data peristiwa
     $jenis_peristiwa = trim($_POST['jenis_peristiwa'] ?? '');
@@ -56,41 +66,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keterangan = trim($_POST['keterangan'] ?? '');
     
     // Validasi berdasarkan jenis peristiwa
-    if (empty($jenis_peristiwa)) {
+    if (!isset(siprima_laporan_jenis_options()[$jenis_peristiwa])) {
         $errors[] = 'Jenis peristiwa wajib dipilih';
     }
-    
+    // Pindah datang: subjek = kepala keluarga (NIK wajib); tanpa tempat/tanggal peristiwa dan orang tua.
+    $pindah = $jenis_peristiwa === 'pindah_datang';
+
     if (empty($nama_subjek)) {
-        $errors[] = 'Nama subjek wajib diisi';
+        $errors[] = $pindah ? 'Nama kepala keluarga wajib diisi' : 'Nama subjek wajib diisi';
     }
-    
-    if (!empty($nik_subjek) && !preg_match('/^[0-9]{16}$/', $nik_subjek)) {
+
+    if ($pindah && !preg_match('/^[0-9]{16}$/', $nik_subjek)) {
+        $errors[] = 'NIK kepala keluarga wajib 16 digit angka';
+    } elseif (!empty($nik_subjek) && !preg_match('/^[0-9]{16}$/', $nik_subjek)) {
         $errors[] = 'NIK subjek harus 16 digit angka';
     }
-    
-    if (empty($tempat_lahir_mati)) {
-        $errors[] = 'Tempat peristiwa wajib diisi';
+
+    if ($pindah) {
+        $tempat_lahir_mati = $tanggal_lahir_mati = $nama_ayah = $nama_ibu = null;
+    } else {
+        if (empty($tempat_lahir_mati)) {
+            $errors[] = 'Tempat peristiwa wajib diisi';
+        }
+
+        if (empty($tanggal_lahir_mati)) {
+            $errors[] = 'Tanggal peristiwa wajib diisi';
+        } elseif (strtotime($tanggal_lahir_mati) > strtotime('today')) {
+            $errors[] = 'Tanggal peristiwa tidak boleh lebih dari hari ini';
+        }
+
+        if (empty($nama_ayah)) {
+            $errors[] = 'Nama ayah wajib diisi';
+        }
+
+        if (empty($nama_ibu)) {
+            $errors[] = 'Nama ibu wajib diisi';
+        }
     }
-    
-    if (empty($tanggal_lahir_mati)) {
-        $errors[] = 'Tanggal peristiwa wajib diisi';
-    } elseif (strtotime($tanggal_lahir_mati) > strtotime('today')) {
-        $errors[] = 'Tanggal peristiwa tidak boleh lebih dari hari ini';
-    }
-    
-    if (empty($nama_ayah)) {
-        $errors[] = 'Nama ayah wajib diisi';
-    }
-    
-    if (empty($nama_ibu)) {
-        $errors[] = 'Nama ibu wajib diisi';
-    }
+
+    // Isian khusus jenis: lahir (jenis kelamin, anak ke-, NIK ayah/ibu), pindah datang (alamat asal/tujuan).
+    [$isian_jenis, $errors_jenis] = siprima_laporan_isian_jenis($_POST, $jenis_peristiwa);
+    $errors = array_merge($errors, $errors_jenis);
 
     // Data Buku Pokok Pemakaman: hanya untuk laporan kematian.
     $pemakaman = siprima_pemakaman_kosong();
     if ($jenis_peristiwa === 'mati') {
         [$pemakaman, $errors_pemakaman] = siprima_pemakaman_dari_post($_POST, $tanggal_lahir_mati);
         $errors = array_merge($errors, $errors_pemakaman);
+    } elseif ($jenis_peristiwa === 'lahir') {
+        $pemakaman['jenis_kelamin'] = $isian_jenis['jenis_kelamin']; // kolom jenis_kelamin dipakai juga untuk bayi
     }
 
     // Ambil nama kecamatan/desa berdasarkan id (jika ada)
@@ -176,14 +200,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'png' => ['image/png'],
         ];
         $maxFileSize = 1 * 1024 * 1024; // 1MB
-        $requiredDocs = ['foto_selfie'];
+        // Berkas wajib per jenis (sip_pkk.php); tipe dari klien dibatasi, selain itu dicatat 'lainnya'.
+        $berkasWajib = siprima_laporan_berkas_wajib($jenis_peristiwa);
+        $requiredDocs = array_keys($berkasWajib);
+        $allowedDocTypes = array_merge($requiredDocs, ['surat_keterangan_lahir', 'kk', 'ktp', 'akta_lahir', 'akta_kematian', 'ijazah', 'buku_nikah', 'lainnya']);
         $uploadedDocTypes = [];
         
         // **PERBAIKAN PATH: Sesuaikan dengan struktur website**
         // Contoh dari kk.php: __DIR__ . '/uploads/kk/'
         // Untuk lapor_peristiwa: __DIR__ . '/uploads/laporan_peristiwa/'
         
-        $base_upload_dir = __DIR__ . '/uploads/laporan_peristiwa/';
+        $base_upload_dir = __DIR__ . '/../user/uploads/laporan_peristiwa/';
         
         // Debug: cek path upload
         error_log("Base upload directory: " . $base_upload_dir);
@@ -231,7 +258,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $fileTmp = $_FILES['dokumen']['tmp_name'][$i];
                         $fileName = basename($_FILES['dokumen']['name'][$i]);
                         $fileSize = $_FILES['dokumen']['size'][$i];
-                        $docType = $_POST['doc_type'][$i] ?? 'lainnya';
+                        $docType = is_string($_POST['doc_type'][$i] ?? null) ? $_POST['doc_type'][$i] : '';
+                        if (!in_array($docType, $allowedDocTypes, true)) $docType = 'lainnya';
                         
                         // Debug
                         error_log("Processing file: " . $fileName);
@@ -324,7 +352,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $missingRequired = array_diff($requiredDocs, $uploadedDocTypes);
         if (!empty($missingRequired)) {
-            $errors[] = 'Dokumen wajib belum diupload: Foto Selfie Pemohon';
+            $errors[] = 'Dokumen wajib belum diupload: ' . implode(', ', array_intersect_key($berkasWajib, array_flip($missingRequired)));
         }
         
         // Jika ada error upload, jangan lanjut ke insert database
@@ -353,15 +381,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  tempat_lahir_mati, tanggal_lahir_mati, nama_ayah, nama_ibu,
                  keterangan, status, nama_folder, dokumen,
                  jenis_kelamin, umur, dusun, rt, rw, sebab_kematian, tanggal_dimakamkan,
-                 lokasi_makam, nomor_makam, nama_ahli_waris, no_hp_ahli_waris, created_at)
+                 lokasi_makam, nomor_makam, nama_ahli_waris, no_hp_ahli_waris,
+                 anak_ke, nik_ayah, nik_ibu, alamat_asal, alamat_tujuan, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
 
             if (!$stmt) {
                 $errors[] = 'Prepare statement error: ' . $koneksi->error;
             } else {
-                // 20 kolom laporan + 11 kolom Buku Pokok Pemakaman (null untuk selain kematian)
-                $stmt->bind_param("iiisssssssssssssssss" . "sisssssssss",
+                // 20 kolom laporan + 11 kolom Buku Pokok Pemakaman (null untuk selain kematian) + 5 isian jenis
+                $stmt->bind_param("iiisssssssssssssssss" . "sisssssssss" . "issss",
                     $user_id,            // i (integer)
                     $id_kecamatan,       // i (integer)
                     $id_desa,            // i (integer)
@@ -392,14 +421,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pemakaman['lokasi_makam'],
                     $pemakaman['nomor_makam'],
                     $pemakaman['nama_ahli_waris'],
-                    $pemakaman['no_hp_ahli_waris']
+                    $pemakaman['no_hp_ahli_waris'],
+                    $isian_jenis['anak_ke'],  // i
+                    $isian_jenis['nik_ayah'],
+                    $isian_jenis['nik_ibu'],
+                    $isian_jenis['alamat_asal'],
+                    $isian_jenis['alamat_tujuan']
                 );
                 
                 if ($stmt->execute()) {
                     $stmt->close();
                     
                     $_SESSION['success_message'] = 'Laporan peristiwa berhasil diajukan.';
-                    header('Location: ajukan_permohonan.php');
+                    header('Location: dasawisma_status_laporan.php');
                     exit;
                 } else {
                     $errors[] = 'Database error: ' . $stmt->error;
@@ -472,25 +506,25 @@ if (isset($_SESSION['success_message'])) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lapor Peristiwa Kependudukan</title>
-  <link rel="stylesheet" href="css/lapor_peristiwa.css?v=20261015-1">
-  <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
-  <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
+  <title>Lapor Peristiwa Kependudukan - SIP PKK</title>
+  <link rel="stylesheet" href="../user/css/lapor_peristiwa.css?v=20261015-1">
+  <link rel="stylesheet" href="../user/css/mobile_bottom_nav.css?v=20260903-1">
+  <link rel="stylesheet" href="../user/css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>
 <body class="tema-form tema-line">
 
   <div class="layout">
 
-    <?php include __DIR__ . '/user_sidebar.php'; ?>
+    <?php include __DIR__ . '/dasawisma_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
     <main class="main">
       <header class="header user-general-header">
         <?php
-        require_once __DIR__ . '/user_header_brand.php';
-        render_user_header_brand('Lapor Peristiwa Kependudukan');
+        require_once __DIR__ . '/dasawisma_header_brand.php';
+        render_dasawisma_header_brand('Lapor Peristiwa Kependudukan');
         ?>
         <div class="user-info">
           Hai, <?= esc($_SESSION['nama']) ?>
@@ -562,52 +596,16 @@ if (isset($_SESSION['success_message'])) {
               </div>
             </div>
 
-            <!-- Kecamatan & Desa -->
+            <!-- Wilayah tugas (otomatis dari akun) -->
             <div class="form-grid-2">
               <div>
-                <label class="field-label">Kecamatan <span style="color:red">*</span></label>
-                <select name="id_kecamatan" id="kecamatanSelect" required class="select">
-                  <option value="">-- Pilih Kecamatan --</option>
-                  <?php
-                  $kec = $koneksi->query("SELECT id, nama_kecamatan FROM tb_kecamatan ORDER BY nama_kecamatan");
-                  while ($row = $kec->fetch_assoc()) {
-                      $sel = ($selected_kecamatan == $row['id']) ? ' selected' : '';
-                      echo "<option value='" . esc($row['id']) . "'{$sel}>" . esc($row['nama_kecamatan']) . "</option>";
-                  }
-                  ?>
-                </select>
+                <label class="field-label">Kecamatan</label>
+                <input type="text" readonly class="input bg-gray-100" value="<?= esc($pre_nama_kecamatan) ?>">
               </div>
 
               <div>
-                <label class="field-label">Desa <span style="color:red">*</span></label>
-                <select name="id_desa" id="desaSelect" required class="select">
-                  <option value="">-- Pilih Desa --</option>
-                <?php
-                if (!empty($selected_kecamatan)) {
-                    $des = $koneksi->prepare("SELECT id, nama_desa FROM tb_desa WHERE kecamatan_id = ? ORDER BY nama_desa");
-                    $des->bind_param("i", $selected_kecamatan);
-                    $des->execute();
-                    $resDes = $des->get_result();
-                    while ($drow = $resDes->fetch_assoc()) {
-                        $selD = ($selected_desa == $drow['id']) ? ' selected' : '';
-                        echo "<option value='" . esc($drow['id']) . "'{$selD}>" . esc($drow['nama_desa']) . "</option>";
-                    }
-                }
-                ?>
-                </select>
-              </div>
-            </div>
-
-            <!-- Nama Kecamatan & Desa (otomatis terisi) -->
-            <div class="form-grid-2">
-              <div>
-                <label class="field-label">Nama Kecamatan</label>
-                <input type="text" id="namaKecamatan" readonly class="input bg-gray-100" value="<?= esc($pre_nama_kecamatan ?? '') ?>">
-              </div>
-
-              <div>
-                <label class="field-label">Nama Desa</label>
-                <input type="text" id="namaDesa" readonly class="input bg-gray-100" value="<?= esc($pre_nama_desa ?? '') ?>">
+                <label class="field-label">Desa</label>
+                <input type="text" readonly class="input bg-gray-100" value="<?= esc($pre_nama_desa) ?>">
               </div>
             </div>
 
@@ -619,6 +617,7 @@ if (isset($_SESSION['success_message'])) {
                 <option value="lahir" <?= $selected_jenis_peristiwa == 'lahir' ? 'selected' : '' ?>>Lahir</option>
                 <option value="mati" <?= $selected_jenis_peristiwa == 'mati' ? 'selected' : '' ?>>Meninggal Dunia</option>
                 <option value="rentan_adminduk" <?= $selected_jenis_peristiwa == 'rentan_adminduk' ? 'selected' : '' ?>>Rentan Administrasi Kependudukan</option>
+                <option value="pindah_datang" <?= $selected_jenis_peristiwa == 'pindah_datang' ? 'selected' : '' ?>>Pindah Datang (sudah tinggal di desa, domisili masih di luar desa)</option>
               </select>
             </div>
 
@@ -644,8 +643,8 @@ if (isset($_SESSION['success_message'])) {
               </div>
             </div>
 
-            <!-- Tempat dan Tanggal -->
-            <div class="form-grid-2">
+            <!-- Tempat dan Tanggal (bukan untuk pindah datang) -->
+            <div class="form-grid-2" data-isian-untuk="lahir mati rentan_adminduk">
               <div>
                 <label class="field-label" id="labelTempat">Tempat Peristiwa <span style="color:red">*</span></label>
                 <input type="text" name="tempat_lahir_mati" value="<?= esc($_POST['tempat_lahir_mati'] ?? '') ?>" required class="input" 
@@ -659,8 +658,8 @@ if (isset($_SESSION['success_message'])) {
               </div>
             </div>
 
-            <!-- Nama Orang Tua -->
-            <div class="form-grid-2">
+            <!-- Nama Orang Tua (bukan untuk pindah datang) -->
+            <div class="form-grid-2" data-isian-untuk="lahir mati rentan_adminduk">
               <div>
                 <label class="field-label" id="labelAyah">Nama Ayah <span style="color:red">*</span></label>
                 <input type="text" name="nama_ayah" value="<?= esc($_POST['nama_ayah'] ?? '') ?>" required class="input" 
@@ -671,6 +670,43 @@ if (isset($_SESSION['success_message'])) {
                 <label class="field-label" id="labelIbu">Nama Ibu <span style="color:red">*</span></label>
                 <input type="text" name="nama_ibu" value="<?= esc($_POST['nama_ibu'] ?? '') ?>" required class="input"
                        placeholder="Nama lengkap ibu">
+              </div>
+            </div>
+
+            <!-- Data kelahiran tambahan -->
+            <div class="form-grid-2" data-isian-untuk="lahir"<?= $selected_jenis_peristiwa === 'lahir' ? '' : ' hidden' ?>>
+              <div>
+                <label class="field-label">Jenis Kelamin Bayi <span style="color:red">*</span></label>
+                <select name="jenis_kelamin" class="select" data-wajib>
+                  <option value="">-- Pilih --</option>
+                  <option value="L" <?= ($_POST['jenis_kelamin'] ?? '') === 'L' ? 'selected' : '' ?>>Laki-laki</option>
+                  <option value="P" <?= ($_POST['jenis_kelamin'] ?? '') === 'P' ? 'selected' : '' ?>>Perempuan</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Anak Ke- <span style="color:red">*</span></label>
+                <input type="number" name="anak_ke" min="1" max="20" inputmode="numeric" class="input" value="<?= esc($_POST['anak_ke'] ?? '') ?>" data-wajib>
+              </div>
+              <div>
+                <label class="field-label">NIK Ayah <span style="color:red">*</span></label>
+                <input type="text" name="nik_ayah" maxlength="16" pattern="[0-9]{16}" inputmode="numeric" placeholder="16 digit angka" class="input" value="<?= esc($_POST['nik_ayah'] ?? '') ?>" data-wajib>
+              </div>
+              <div>
+                <label class="field-label">NIK Ibu <span style="color:red">*</span></label>
+                <input type="text" name="nik_ibu" maxlength="16" pattern="[0-9]{16}" inputmode="numeric" placeholder="16 digit angka" class="input" value="<?= esc($_POST['nik_ibu'] ?? '') ?>" data-wajib>
+              </div>
+            </div>
+
+            <!-- Data pindah datang -->
+            <div data-isian-untuk="pindah_datang"<?= $selected_jenis_peristiwa === 'pindah_datang' ? '' : ' hidden' ?>>
+              <div>
+                <label class="field-label">Alamat Asal (domisili lama) <span style="color:red">*</span></label>
+                <textarea name="alamat_asal" class="input" rows="2" maxlength="255" placeholder="Alamat lengkap sesuai KK lama: jalan/dusun, RT/RW, desa, kecamatan, kabupaten/kota, provinsi" data-wajib><?= esc($_POST['alamat_asal'] ?? '') ?></textarea>
+              </div>
+              <div>
+                <label class="field-label">Alamat Tujuan di Desa Ini <span style="color:red">*</span></label>
+                <textarea name="alamat_tujuan" class="input" rows="2" maxlength="255" placeholder="Dusun, RT/RW tempat tinggal sekarang" data-wajib><?= esc($_POST['alamat_tujuan'] ?? '') ?></textarea>
+                <p class="helper">Kecamatan dan desa tujuan otomatis: <strong><?= esc($pre_nama_kecamatan) ?> / <?= esc($pre_nama_desa) ?></strong> (wilayah dasawisma).</p>
               </div>
             </div>
 
@@ -689,7 +725,7 @@ if (isset($_SESSION['success_message'])) {
             </div>
 
             <div>
-              <label class="field-label">Keterangan / Pesan untuk Operator</label>
+              <label class="field-label">Keterangan / Pesan untuk Petugas Desa</label>
               <textarea name="keterangan" class="input" rows="3" 
                 placeholder="Berikan penjelasan tambahan mengenai peristiwa yang dilaporkan, contoh : Belum memiliki akta lahir/mati, lansia tidak memiliki data, belum rekam ktp-el, dll" maxlength="500"><?= esc($_POST['keterangan'] ?? '') ?></textarea>
             </div>
@@ -702,17 +738,24 @@ if (isset($_SESSION['success_message'])) {
                   <i class="fas fa-exclamation-circle"></i> Dokumen Wajib
                 </h4>
                 <div id="wajibUploadContainer">
-                  <div class="file-input-group" id="fileGroupWajib1">
-                    <select name="doc_type[]" class="file-type-select" required>
-                      <option value="foto_selfie" selected>Foto Selfie Pemohon</option>
-                    </select>
-                    <div class="file-wrapper">
-                      <label class="file-label" for="fileInputWajib1">Upload Foto Selfie</label>
-                      <span id="fileNameWajib1" class="file-name">Belum ada file dipilih</span>
-                      <input type="file" id="fileInputWajib1" name="dokumen[]" accept="image/jpeg,image/png" required class="file-input">
+                  <?php foreach (siprima_laporan_jenis_options() as $kode_jenis => $_): ?>
+                  <div data-berkas-untuk="<?= esc($kode_jenis) ?>"<?= $selected_jenis_peristiwa === $kode_jenis ? '' : ' hidden' ?>>
+                    <?php foreach (siprima_laporan_berkas_wajib($kode_jenis) as $tipe_berkas => $label_berkas): ?>
+                    <?php $id_berkas = 'wajib_' . $kode_jenis . '_' . $tipe_berkas; ?>
+                    <div class="file-input-group slot-wajib">
+                      <input type="hidden" name="doc_type[]" value="<?= esc($tipe_berkas) ?>">
+                      <p class="field-label"><?= esc($label_berkas) ?> <span style="color:red">*</span></p>
+                      <div class="file-wrapper">
+                        <label class="file-label" for="<?= esc($id_berkas) ?>">Pilih File</label>
+                        <span class="file-name">Belum ada file dipilih</span>
+                        <input type="file" id="<?= esc($id_berkas) ?>" name="dokumen[]" accept="image/jpeg,image/png" class="file-input" data-label="<?= esc($label_berkas) ?>">
+                      </div>
+                      <div class="file-size-warning">Maksimal 5 MB per file, dikompres otomatis</div>
                     </div>
-                    <div class="file-size-warning" id="fileSizeWajib1">Maksimal 5 MB per file, dikompres otomatis</div>
+                    <?php endforeach; ?>
                   </div>
+                  <?php endforeach; ?>
+                  <p class="helper" id="pesanPilihJenis"<?= $selected_jenis_peristiwa !== '' ? ' hidden' : '' ?>>Pilih jenis peristiwa terlebih dahulu untuk melihat dokumen wajib.</p>
                 </div>
               </div>
 
@@ -746,12 +789,12 @@ if (isset($_SESSION['success_message'])) {
                 </button>
               </div>
               
-              <p class="helper"><strong>Dokumen wajib:</strong> Foto Selfie Pemohon. <strong>Format:</strong> JPG, JPEG, JFIF, JPE, PNG. <strong>Maksimal 5 MB per file; gambar dikompresi menjadi kurang dari 500 KB.</strong></p>
+              <p class="helper"><strong>Format:</strong> JPG, JPEG, JFIF, JPE, PNG. <strong>Maksimal 5 MB per file; gambar dikompresi menjadi kurang dari 500 KB.</strong></p>
               <p class="helper" id="docRequirement"></p>
             </div>
 
             <div class="flex justify-between items-center mt-6 pt-4 border-t">
-              <a href="ajukan_permohonan.php" class="btn-secondary">Kembali ke Ajukan Permohonan</a>
+              <a href="dasawisma_dashboard.php" class="btn-secondary">Kembali ke Dashboard</a>
               <button type="submit" class="btn-primary">Laporkan Peristiwa</button>
             </div>
           </form>
@@ -792,9 +835,19 @@ if (isset($_SESSION['success_message'])) {
     const jenis = jenisSelect.value;
 
     // Isian Buku Pokok Pemakaman hanya untuk kematian; required ikut tampil/sembunyi.
-    const dataPemakaman = document.getElementById('dataPemakaman');
-    dataPemakaman.hidden = jenis !== 'mati';
-    dataPemakaman.querySelectorAll('[data-wajib]').forEach((el) => { el.required = jenis === 'mati'; });
+    // Bagian yang disembunyikan juga dinonaktifkan agar tidak ikut terkirim (jenis_kelamin ada di lahir & kematian).
+    const aturBagian = (el, tampil) => {
+      el.hidden = !tampil;
+      el.querySelectorAll('input, select, textarea').forEach((x) => {
+        x.disabled = !tampil;
+        if (x.hasAttribute('data-wajib') || (x.type === 'file' && el.hasAttribute('data-berkas-untuk'))) x.required = tampil;
+      });
+    };
+    aturBagian(document.getElementById('dataPemakaman'), jenis === 'mati');
+    document.querySelectorAll('[data-isian-untuk]').forEach((el) => aturBagian(el, el.dataset.isianUntuk.split(' ').includes(jenis)));
+    document.querySelectorAll('[data-berkas-untuk]').forEach((el) => aturBagian(el, el.dataset.berkasUntuk === jenis));
+    document.getElementById('pesanPilihJenis').hidden = jenis !== '';
+    document.getElementById('nikSubjekInput').required = jenis === 'pindah_datang';
 
     if (jenis === 'lahir') {
       labelNamaSubjek.innerHTML = 'Nama Bayi <span style="color:red">*</span>';
@@ -809,11 +862,11 @@ if (isset($_SESSION['success_message'])) {
         <ul>
           <li><strong>Untuk melaporkan kelahiran bayi</strong></li>
           <li>Isi data bayi yang baru lahir</li>
-          <li>Dokumen: Surat Keterangan Lahir (Opsional)</li>
+          <li>Isi jenis kelamin, anak ke-, serta nama dan NIK ayah dan ibu</li>
           <li>NIK bayi dapat diisi nanti setelah terdaftar di Dukcapil</li>
         </ul>
       `;
-      docRequirement.innerHTML = '<strong>Dokumen wajib: Foto Selfie Pemohon</strong>';
+      docRequirement.innerHTML = '<strong>Dokumen wajib:</strong> foto Surat Keterangan Lahir, KK / Surat Keterangan Hilang KK, dan foto warga memegang Surat Keterangan Lahir';
       infoBox.style.display = 'block';
       
     } else if (jenis === 'mati') {
@@ -829,11 +882,10 @@ if (isset($_SESSION['success_message'])) {
         <ul>
           <li><strong>Untuk melaporkan kematian seseorang</strong></li>
           <li>Isi data orang yang meninggal dunia</li>
-          <li>Dokumen: KK dan KTP yang meninggal (Opsional)</li>
           <li>Jika NIK tidak diketahui, bisa dikosongkan</li>
         </ul>
       `;
-      docRequirement.innerHTML = '<strong>Dokumen wajib: Foto Selfie Pemohon</strong>';
+      docRequirement.innerHTML = '<strong>Dokumen wajib:</strong> identitas yang meninggal (KK/KTP) dan foto bersama salah satu keluarga yang meninggal';
       infoBox.style.display = 'block';
       
     } else if (jenis === 'rentan_adminduk') {
@@ -848,14 +900,29 @@ if (isset($_SESSION['success_message'])) {
       infoContent.innerHTML = `
         <ul>
           <li><strong>Untuk melaporkan peristiwa rentan administrasi kependudukan</strong></li>
-          <li>Contoh: Lansia belum rekam KTP-el, belum punya kartu keluarga, dll</li>
+          <li>Untuk warga ODGJ, disabilitas, lansia, atau lainnya yang belum rekam KTP-el atau belum punya data sama sekali</li>
           <li>Isi data lengkap orang yang mengalami kendala administrasi</li>
-          <li>Dokumen: ijazah, buku nikah, atau dokumen lainnya (Opsional)</li>
+          <li>Dokumen pendukung lain (ijazah, buku nikah, dll) boleh ditambahkan</li>
         </ul>
       `;
-      docRequirement.innerHTML = '<strong>Dokumen wajib: Foto Selfie Pemohon</strong>';
+      docRequirement.innerHTML = '<strong>Dokumen wajib:</strong> foto petugas dasawisma bersama warga tersebut';
       infoBox.style.display = 'block';
       
+    } else if (jenis === 'pindah_datang') {
+      labelNamaSubjek.innerHTML = 'Nama Kepala Keluarga <span style="color:red">*</span>';
+      labelNikSubjek.innerHTML = 'NIK Kepala Keluarga <span style="color:red">*</span>';
+      namaSubjekInput.placeholder = 'Nama lengkap kepala keluarga';
+
+      infoContent.innerHTML = `
+        <ul>
+          <li><strong>Untuk warga yang sudah tinggal di desa ini tetapi domisilinya masih di luar desa</strong></li>
+          <li>Isi data kepala keluarga, alamat asal, dan alamat tujuan di desa ini</li>
+          <li>Petugas desa akan memverifikasi lalu membuatkan permohonan Pindah Masuk</li>
+        </ul>
+      `;
+      docRequirement.innerHTML = '<strong>Dokumen wajib:</strong> foto kepala keluarga/warga memegang KTP/KK, KK / Surat Keterangan Hilang KK, dan KTP-el / Surat Keterangan Hilang KTP-el';
+      infoBox.style.display = 'block';
+
     } else {
       infoBox.style.display = 'none';
       docRequirement.innerHTML = '';
@@ -898,16 +965,19 @@ if (isset($_SESSION['success_message'])) {
       isValid = false;
     }
     
-    // Validasi NIK jika diisi
+    // Validasi NIK (wajib untuk pindah datang)
     const nikSubjek = document.getElementById('nikSubjekInput').value;
-    if (nikSubjek && !/^[0-9]{16}$/.test(nikSubjek)) {
-      errorMessages.push('NIK subjek harus 16 digit angka');
+    if ((nikSubjek || jenisPeristiwa === 'pindah_datang') && !/^[0-9]{16}$/.test(nikSubjek)) {
+      errorMessages.push(jenisPeristiwa === 'pindah_datang' ? 'NIK kepala keluarga wajib 16 digit angka' : 'NIK subjek harus 16 digit angka');
       isValid = false;
     }
+    document.querySelectorAll('[data-isian-untuk="lahir"] input[name^="nik_"]:not(:disabled)').forEach((el) => {
+      if (!/^[0-9]{16}$/.test(el.value)) { errorMessages.push('NIK ayah dan NIK ibu wajib 16 digit angka'); isValid = false; }
+    });
     
     // Validasi tanggal tidak lebih dari hari ini
     const tanggalInput = document.querySelector('input[name="tanggal_lahir_mati"]');
-    if (tanggalInput.value) {
+    if (!tanggalInput.disabled && tanggalInput.value) {
       const today = new Date().toISOString().split('T')[0];
       if (tanggalInput.value > today) {
         errorMessages.push('Tanggal peristiwa tidak boleh lebih dari hari ini');
@@ -929,13 +999,12 @@ if (isset($_SESSION['success_message'])) {
       }
     });
 
-    const selfieInput = document.getElementById('fileInputWajib1');
-    let hasFotoSelfie = selfieInput && selfieInput.files.length > 0;
-
-    if (!hasFotoSelfie) {
-      errorMessages.push('Foto Selfie Pemohon wajib diupload');
-      isValid = false;
-    }
+    document.querySelectorAll('.slot-wajib input[type="file"]:not(:disabled)').forEach((input) => {
+      if (input.files.length === 0) {
+        errorMessages.push((input.dataset.label || 'Dokumen wajib') + ' wajib diupload');
+        isValid = false;
+      }
+    });
     
     if (!isValid) {
       alert('Perbaiki kesalahan berikut:\n• ' + errorMessages.join('\n• '));
@@ -1020,47 +1089,6 @@ if (isset($_SESSION['success_message'])) {
     
     // Tampilkan info berdasarkan jenis peristiwa yang sudah dipilih
     showPeristiwaInfo();
-  });
-
-  // AJAX untuk Desa & Auto-fill Nama
-  document.getElementById("kecamatanSelect").addEventListener("change", function() {
-    var idKecamatan = this.value;
-    var desaSelect = document.getElementById("desaSelect");
-    var namaKecamatanInput = document.getElementById("namaKecamatan");
-    var namaDesaInput = document.getElementById("namaDesa");
-    desaSelect.innerHTML = "<option value=''>-- Pilih Desa --</option>";
-    namaDesaInput.value = "";
-
-    if (idKecamatan !== "") {
-      // tampilkan nama kecamatan (teks option)
-      namaKecamatanInput.value = this.options[this.selectedIndex].text;
-
-      fetch("get_desa.php?id_kecamatan=" + idKecamatan)
-        .then(response => response.text())
-        .then(data => {
-          desaSelect.innerHTML += data;
-        })
-        .catch(error => console.error('Error:', error));
-    } else {
-      namaKecamatanInput.value = "";
-    }
-  });
-
-  document.getElementById("desaSelect").addEventListener("change", function() {
-    var namaDesaInput = document.getElementById("namaDesa");
-    if (this.value !== "") {
-      namaDesaInput.value = this.options[this.selectedIndex].text;
-    } else {
-      namaDesaInput.value = "";
-    }
-  });
-
-  // Set initial values dari server jika ada
-  window.addEventListener("DOMContentLoaded", function() {
-    var preKec = "<?= addslashes($pre_nama_kecamatan ?? '') ?>";
-    var preDes = "<?= addslashes($pre_nama_desa ?? '') ?>";
-    if (preKec) document.getElementById("namaKecamatan").value = preKec;
-    if (preDes) document.getElementById("namaDesa").value = preDes;
   });
 
   // Multiple file upload functionality dengan validasi ukuran 1MB (OPSIONAL)
@@ -1181,32 +1209,28 @@ if (isset($_SESSION['success_message'])) {
 
   // Initialize file input event listeners
   document.addEventListener('DOMContentLoaded', function() {
-    for (let i = 1; i <= fileCounter.wajib; i++) {
-      const input = document.getElementById('fileInputWajib' + i);
-      const fileNameSpan = document.getElementById('fileNameWajib' + i);
-      const fileSizeSpan = document.getElementById('fileSizeWajib' + i);
-      
-      if (input && fileNameSpan && fileSizeSpan) {
-        input.addEventListener('change', function(e) {
-          if (this.files.length > 0) {
-            const file = this.files[0];
-            fileNameSpan.textContent = file.name;
-            
-            // Validasi ukuran file client-side
-            if (file.size > MAX_FILE_SIZE) {
-              fileSizeSpan.innerHTML = `<span style="color: red;">❌ Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
-              this.value = ''; // Clear file input
-              fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
-            } else {
-              fileSizeSpan.innerHTML = `Ukuran: ${formatFileSize(file.size)}`;
-            }
-          } else {
-            fileNameSpan.textContent = 'Belum ada file dipilih';
-            fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
-          }
-        });
+    // Slot dokumen wajib per jenis (dirender server): nama & ukuran file ditampilkan lewat delegasi.
+    document.getElementById('wajibUploadContainer').addEventListener('change', function(e) {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
+      const group = input.closest('.slot-wajib');
+      const fileNameSpan = group.querySelector('.file-name');
+      const fileSizeSpan = group.querySelector('.file-size-warning');
+      if (input.files.length > 0) {
+        const file = input.files[0];
+        fileNameSpan.textContent = file.name;
+        if (file.size > MAX_FILE_SIZE) {
+          fileSizeSpan.innerHTML = `<span style="color: red;">&#10060; Ukuran file: ${formatFileSize(file.size)} (gagal dikompres, pilih gambar lain)</span>`;
+          input.value = '';
+          fileNameSpan.textContent = 'File terlalu besar, pilih file lain';
+        } else {
+          fileSizeSpan.innerHTML = `Ukuran: ${formatFileSize(file.size)}`;
+        }
+      } else {
+        fileNameSpan.textContent = 'Belum ada file dipilih';
+        fileSizeSpan.innerHTML = 'Maksimal 5 MB per file, dikompres otomatis';
       }
-    }
+    });
 
     for (let i = 1; i <= fileCounter.opsional; i++) {
       const input = document.getElementById('fileInputOpsional' + i);
@@ -1234,6 +1258,6 @@ if (isset($_SESSION['success_message'])) {
   });
   </script>
 <script src="../assets/js/stable-upload.js?v=20261025-1"></script>
-<?php include __DIR__ . '/mobile_bottom_nav.php'; ?>
+<?php include __DIR__ . '/dasawisma_mobile_bottom_nav.php'; ?>
 </body>
 </html>

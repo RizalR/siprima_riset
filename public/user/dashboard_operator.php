@@ -21,7 +21,6 @@ error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';
-require_once __DIR__ . '/../functions/permohonan_loket.php';
 
 // === Tentukan kecamatan tugas operator berdasarkan session array ===
 $allowed_kecamatan_ids = $_SESSION['kecamatan_tugas'] ?? []; // Array ID kecamatan
@@ -292,7 +291,6 @@ $total_pages = ceil($total_data / $limit);
 
 // === Ambil data untuk halaman saat ini ===
 $submissions = array_slice($all_submissions, $offset, $limit);
-$loket_set = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => $r['table_name'] . ':' . $r['id'], $submissions));
 
 // Tentukan wilayah tugas untuk ditampilkan di header
 if (empty($allowed_kecamatan_names)) {
@@ -721,20 +719,6 @@ if (empty($allowed_kecamatan_names)) {
         .btn-proses:hover {
             background: #eef6fc;
         }
-
-        .loket-badge {
-            display: block;
-            width: fit-content;
-            margin-top: 4px;
-            padding: 2px 10px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            line-height: 1.4;
-        }
-
-        .loket-ya { background: #fff1d6; color: #8a4b00; }
-        .loket-klaim { background: #fef9c3; color: #854d0e; }
 
         /* Jenis layanan: pil lembut */
         .jenis-badge {
@@ -1341,7 +1325,7 @@ if (empty($allowed_kecamatan_names)) {
                                             <?= esc($r['jenis_layanan']) ?>
                                         </span>
                                     </td>
-                                    <td data-label="Pemohon" class="nama-pemohon"><?= esc($r['nama_user'] ?? $r['nama_utama'] ?? '-') ?><?= loketBadge($loket_set[$r['table_name'] . ':' . $r['id']] ?? null) ?></td>
+                                    <td data-label="Pemohon" class="nama-pemohon"><?= esc($r['nama_user'] ?? $r['nama_utama'] ?? '-') ?></td>
                                     <td class="aksi">
                                         <?php // Langsung ke detail permohonan; halaman detail memeriksa tabel dan kecamatan tugas operator.
                                         $url_detail = $r['table_name'] === 'tb_cetak_ktp'

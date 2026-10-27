@@ -54,13 +54,14 @@ $login_types = [
     'general' => 'Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat',
     'kua' => 'Sistem Pelayanan Kependudukan KUA',
     'puskesmas' => 'Sistem Pelayanan Kesehatan Masyarakat',
-    'rs' => 'Sistem Pelayanan Rumah Sakit'
+    'rs' => 'Sistem Pelayanan Rumah Sakit',
+    'dasawisma' => 'SIP PKK - Sistem Informasi Pelaporan Peristiwa Kependudukan Kolaboratif'
 ];
 $system_name = $login_types[$login_type] ?? $login_types['general'];
 $throttle_status = login_throttle_status($username_value);
 $show_captcha = $throttle_status['requires_captcha'];
 $captcha_question = $show_captcha ? login_captcha_prepare() : '';
-$is_always_open_type = in_array($login_type, ['kua', 'puskesmas', 'rs'], true);
+$is_always_open_type = in_array($login_type, ['kua', 'puskesmas', 'rs', 'dasawisma'], true);
 $show_service_event_notice = $service_event_notice !== null
     && !$is_always_open_type
     && $error_type !== 'service_event';
@@ -556,6 +557,7 @@ $show_service_notice = !$service_hours['is_open']
                     if ($login_type === 'kua') echo '🏛️';
                     elseif ($login_type === 'puskesmas') echo '🏥';
                     elseif ($login_type === 'rs') echo '🏨';
+                    elseif ($login_type === 'dasawisma') echo '📋';
                     else echo '👤';
                     ?>
                 </span>
@@ -564,10 +566,15 @@ $show_service_notice = !$service_hours['is_open']
                     if ($login_type === 'kua') echo 'Login untuk Pengguna KUA';
                     elseif ($login_type === 'puskesmas') echo 'Login Khusus Petugas AHLAK / Puskesmas';
                     elseif ($login_type === 'rs') echo 'Login untuk Pengguna Rumah Sakit';
+                    elseif ($login_type === 'dasawisma') echo 'Login Khusus Petugas Dasawisma';
                     else echo 'Login Pengguna Umum';
                     ?>
                 </span>
             </div>
+        <?php endif; ?>
+
+        <?php if ($login_type === 'dasawisma' && ($_GET['registered'] ?? '') === '1'): ?>
+            <div class="system-type"><span>Pendaftaran berhasil. Silakan login sebagai Petugas Dasawisma.</span></div>
         <?php endif; ?>
 
         <!-- NOTIFIKASI ERROR -->
@@ -663,7 +670,7 @@ $show_service_notice = !$service_hours['is_open']
             <a href="login_ahlak.php" class="btn-login-option">Login AHLAK</a>
         </div>
         -->
-        <p class="footer-text">Belum punya akun? <a href="register.php">Register</a></p>
+        <p class="footer-text">Belum punya akun? <a href="<?= $login_type === 'dasawisma' ? 'register_dasawisma.php' : 'register.php' ?>">Register</a></p>
         <p class="footer-text" style="margin-top: 5px; font-size: 13px;">
             <a href="https://api.whatsapp.com/send?phone=6281243425557" target="_blank" rel="noopener noreferrer">Lupa Password? Hubungi Admin</a>
         </p>

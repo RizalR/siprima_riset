@@ -1,6 +1,8 @@
 (function () {
     'use strict';
-    const allowed = status => ({diajukan: ['diajukan', 'diproses'], diproses: ['diproses', 'selesai', 'ditolak'], selesai: ['selesai'], ditolak: ['ditolak']}[status] || []);
+    // Peta transisi dari server (service_tracking_form.php) bila ada; default sama dengan serviceTrackingTransitionAllowed.
+    let transitions = null;
+    const allowed = status => ((transitions || {diajukan: ['diajukan', 'diproses'], diproses: ['diproses', 'selesai', 'ditolak'], selesai: ['selesai'], ditolak: ['ditolak']})[status] || []);
     function toggle(select) {
         const form = select.closest('form');
         if (!form) return;
@@ -17,18 +19,19 @@
         if (section) section.style.display = canUpload ? 'block' : 'none';
         if (input) input.disabled = !canUpload;
         const button = form.querySelector('button[type="submit"]');
-        if (button && !form.dataset.statusBusy) button.textContent = progress ? 'Simpan Pembaruan Progres' : select.value === 'diproses' && form.elements.expected_status.value === 'diajukan' ? 'Mulai Proses' : select.value === 'selesai' && form.elements.expected_status.value === 'diproses' ? 'Selesaikan Pelayanan' : select.value === 'ditolak' && form.elements.expected_status.value === 'diproses' ? 'Tolak Permohonan' : 'Simpan Pembaruan';
+        if (button && !form.dataset.statusBusy) button.textContent = progress ? 'Simpan Pembaruan Progres' : select.value === 'diproses' && form.elements.expected_status.value === 'diajukan' ? 'Mulai Proses' : select.value === 'selesai' && form.elements.expected_status.value === 'diproses' ? 'Selesaikan Pelayanan' : select.value === 'ditolak' && form.elements.expected_status.value !== 'ditolak' ? 'Tolak Permohonan' : 'Simpan Pembaruan';
     }
     function syncOptions(form, status) {
         const select = form.elements.status;
         Array.from(select.options).forEach(option => { option.disabled = !allowed(status).includes(option.value); });
-        select.value = status === 'diajukan' ? 'diproses' : status;
+        select.value = status === 'diajukan' && allowed(status).includes('diproses') ? 'diproses' : status;
         toggle(select);
     }
     document.addEventListener('DOMContentLoaded', function () {
         const stateNode = document.getElementById('service-tracking-state');
         if (!stateNode) return;
         const state = JSON.parse(stateNode.textContent);
+        transitions = state.transitions || null;
         const form = document.querySelector('form.status-form');
         if (!form) return;
         form.dataset.serviceTracking = '1';

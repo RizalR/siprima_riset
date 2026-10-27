@@ -1313,38 +1313,4 @@
     td .sumber-ket { display: none; }
 }
 
-/* Penanda Loket (lencana dan tombol operator) */
-.loket-badge {
-    display: block;
-    width: fit-content;
-    margin-top: 4px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.4;
-}
-.detail-value .loket-badge { display: inline-block; margin: 0 8px 0 0; }
 .detail-value .pemilik-info { margin-top: 4px; font-size: 14px; }
-.loket-ya { background: #fff1d6; color: #8a4b00; }
-.loket-klaim { background: #fef9c3; color: #854d0e; }
-.loket-form { display: inline-block; margin: 0 8px 0 0; }
-.loket-btn {
-    min-height: 40px;
-    padding: 0 14px;
-    border: 1px solid #2373b5;
-    border-radius: 8px;
-    background: #fff;
-    color: #2373b5;
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-}
-.loket-btn:hover { background: #eef6fc; }
-.loket-btn--tolak, .loket-btn--batal { border-color: #b42318; color: #b42318; }
-.loket-btn--tolak:hover, .loket-btn--batal:hover { background: #fdecec; }
-@media (max-width: 640px) {
-    .loket-form { display: block; margin: 6px 0 0; }
-    .loket-btn { width: 100%; min-height: 44px; }
-}

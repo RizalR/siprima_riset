@@ -164,12 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $nama_subjek = $user_result['nama_subjek'] ?? '';
 
             if ($user_id_pelapor) {
-                $jenis_label = match($jenis_peristiwa) {
-                    'lahir' => 'Kelahiran',
-                    'mati' => 'Kematian',
-                    'rentan_adminduk' => 'Rentan Administrasi',
-                    default => 'Peristiwa'
-                };
+                $jenis_label = siprima_laporan_jenis_label((string)$jenis_peristiwa);
 
                 if ($status_baru === 'ditolak') {
                     buatNotifikasi($koneksi, $user_id_pelapor,
@@ -270,7 +265,7 @@ if (!isset($_GET['detail_id'])) {
     }
     
     // Filter berdasarkan jenis peristiwa
-    if ($filter_jenis && in_array($filter_jenis, ['lahir', 'mati', 'rentan_adminduk'])) {
+    if ($filter_jenis && isset(siprima_laporan_jenis_options()[$filter_jenis])) {
         $count_query .= " AND jenis_peristiwa = ?";
         $count_params[] = $filter_jenis;
         $count_types .= 's';
@@ -305,7 +300,7 @@ if (!isset($_GET['detail_id'])) {
         }
         
         // Tambahkan filter jenis
-        if ($filter_jenis && in_array($filter_jenis, ['lahir', 'mati', 'rentan_adminduk'])) {
+        if ($filter_jenis && isset(siprima_laporan_jenis_options()[$filter_jenis])) {
             $query .= " AND jenis_peristiwa = ?";
         }
         
@@ -463,12 +458,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 'rentan_adminduk' => 'jenis-rentan',
                                 default => ''
                             } ?>">
-                                <?= match($detail_data['jenis_peristiwa']) {
-                                    'lahir' => 'Kelahiran',
-                                    'mati' => 'Kematian',
-                                    'rentan_adminduk' => 'Rentan Administrasi',
-                                    default => $detail_data['jenis_peristiwa']
-                                } ?>
+                                <?= esc(siprima_laporan_jenis_label((string)$detail_data['jenis_peristiwa'])) ?>
                             </span>
                         </h1>
                         <div class="detail-status status-<?= strtolower($detail_data['status'] ?? '') ?>">
@@ -515,17 +505,28 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                             </div>
                         </div>
                         
+                        <?php $detail_pindah = $detail_data['jenis_peristiwa'] === 'pindah_datang'; ?>
                         <!-- Informasi Subjek Peristiwa -->
                         <div class="detail-card">
-                            <h3>Informasi Subjek Peristiwa</h3>
+                            <h3><?= $detail_pindah ? 'Informasi Kepala Keluarga' : 'Informasi Subjek Peristiwa' ?></h3>
                             <div class="detail-row">
-                                <div class="detail-label">Nama Subjek</div>
+                                <div class="detail-label"><?= $detail_pindah ? 'Nama Kepala Keluarga' : 'Nama Subjek' ?></div>
                                 <div class="detail-value"><?= esc($detail_data['nama_subjek']) ?></div>
                             </div>
                             <div class="detail-row">
-                                <div class="detail-label">NIK Subjek</div>
+                                <div class="detail-label"><?= $detail_pindah ? 'NIK Kepala Keluarga' : 'NIK Subjek' ?></div>
                                 <div class="detail-value"><?= esc($detail_data['nik_subjek'] ?: '-') ?></div>
                             </div>
+                            <?php if ($detail_pindah): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">Alamat Asal</div>
+                                <div class="detail-value"><?= nl2br(esc($detail_data['alamat_asal'] ?? '-')) ?></div>
+                            </div>
+                            <div class="detail-row">
+                                <div class="detail-label">Alamat Tujuan</div>
+                                <div class="detail-value"><?= nl2br(esc($detail_data['alamat_tujuan'] ?? '-')) ?></div>
+                            </div>
+                            <?php else: ?>
                             <div class="detail-row">
                                 <div class="detail-label">Tempat Peristiwa</div>
                                 <div class="detail-value"><?= esc($detail_data['tempat_lahir_mati']) ?></div>
@@ -534,8 +535,20 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 <div class="detail-label">Tanggal Peristiwa</div>
                                 <div class="detail-value"><?= formatDate($detail_data['tanggal_lahir_mati']) ?></div>
                             </div>
+                            <?php endif; ?>
+                            <?php if ($detail_data['jenis_peristiwa'] === 'lahir'): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">Jenis Kelamin</div>
+                                <div class="detail-value"><?= esc(['L' => 'Laki-laki', 'P' => 'Perempuan'][$detail_data['jenis_kelamin'] ?? ''] ?? '-') ?></div>
+                            </div>
+                            <div class="detail-row">
+                                <div class="detail-label">Anak Ke-</div>
+                                <div class="detail-value"><?= esc($detail_data['anak_ke'] ?? '-') ?></div>
+                            </div>
+                            <?php endif; ?>
                         </div>
-                        
+
+                        <?php if (!$detail_pindah): ?>
                         <!-- Informasi Orang Tua -->
                         <div class="detail-card">
                             <h3>Informasi Orang Tua</h3>
@@ -543,11 +556,24 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 <div class="detail-label">Nama Ayah</div>
                                 <div class="detail-value"><?= esc($detail_data['nama_ayah']) ?></div>
                             </div>
+                            <?php if ($detail_data['jenis_peristiwa'] === 'lahir'): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">NIK Ayah</div>
+                                <div class="detail-value"><?= esc($detail_data['nik_ayah'] ?? '-') ?></div>
+                            </div>
+                            <?php endif; ?>
                             <div class="detail-row">
                                 <div class="detail-label">Nama Ibu</div>
                                 <div class="detail-value"><?= esc($detail_data['nama_ibu']) ?></div>
                             </div>
+                            <?php if ($detail_data['jenis_peristiwa'] === 'lahir'): ?>
+                            <div class="detail-row">
+                                <div class="detail-label">NIK Ibu</div>
+                                <div class="detail-value"><?= esc($detail_data['nik_ibu'] ?? '-') ?></div>
+                            </div>
+                            <?php endif; ?>
                         </div>
+                        <?php endif; ?>
 
                         <?php if ($detail_data['jenis_peristiwa'] === 'mati'): ?>
                         <!-- Data Buku Pokok Pemakaman -->
@@ -599,16 +625,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                     'jpg', 'jpeg', 'png', 'gif' => '🖼️',
                                     default => '📎'
                                 };
-                                $type_label = match($file['type'] ?? 'lainnya') {
-                                    'surat_keterangan_lahir' => 'Surat Keterangan Lahir',
-                                    'kk' => 'Kartu Keluarga',
-                                    'ktp' => 'KTP',
-                                    'akta_lahir' => 'Akta Lahir',
-                                    'akta_kematian' => 'Akta Kematian',
-                                    'ijazah' => 'Ijazah',
-                                    'buku_nikah' => 'Buku Nikah',
-                                    default => ucfirst($file['type'] ?? 'Dokumen')
-                                };
+                                $type_label = siprima_laporan_dokumen_label((string)($file['type'] ?? 'lainnya'));
                             ?>
                             <div class="dokumen-card" onclick="previewDokumen('<?= esc($file['path']) ?>', '<?= $ext ?>')">
                                 <div class="dokumen-icon"><?= $icon ?></div>
@@ -709,6 +726,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 <option value="lahir" <?= ($_GET['jenis'] ?? '') === 'lahir' ? 'selected' : '' ?>>Kelahiran</option>
                                 <option value="mati" <?= ($_GET['jenis'] ?? '') === 'mati' ? 'selected' : '' ?>>Kematian</option>
                                 <option value="rentan_adminduk" <?= ($_GET['jenis'] ?? '') === 'rentan_adminduk' ? 'selected' : '' ?>>Rentan Administrasi</option>
+                                <option value="pindah_datang" <?= ($_GET['jenis'] ?? '') === 'pindah_datang' ? 'selected' : '' ?>>Pindah Datang</option>
                             </select>
                         </div>
                         
@@ -760,12 +778,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                                 <?php 
                                 $no = ($current_page - 1) * $per_page + 1;
                                 foreach ($peristiwa_list as $row): 
-                                    $jenis_label = match($row['jenis_peristiwa']) {
-                                        'lahir' => 'Kelahiran',
-                                        'mati' => 'Kematian',
-                                        'rentan_adminduk' => 'Rentan Administrasi',
-                                        default => $row['jenis_peristiwa']
-                                    };
+                                    $jenis_label = siprima_laporan_jenis_label((string)$row['jenis_peristiwa']);
                                     $jenis_class = match($row['jenis_peristiwa']) {
                                         'lahir' => 'jenis-lahir',
                                         'mati' => 'jenis-mati',

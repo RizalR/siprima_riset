@@ -54,14 +54,6 @@ if (isset($_SESSION['success_message'])) {
 
         <div class="service-grid">
 
-          <!-- Laporkan Peristiwa -->
-          <?= layanan_aktif_kartu_buka($aktif['lapor_peristiwa'], 'lapor_peristiwa.php') ?>
-            <div class="icon">⚠️</div>
-            <h3>Laporkan Peristiwa</h3>
-            <p>Untuk dasawisma melaporkan peristiwa lahir/mati/penduduk rentan adminduk</p>
-            <button class="btn-select">Lapor Sekarang</button>
-          <?= layanan_aktif_kartu_tutup($aktif['lapor_peristiwa']) ?>
-
           <!-- Kartu Keluarga -->
           <?= layanan_aktif_kartu_buka($aktif['kk'], 'kk_pilih_jenis.php') ?>
             <div class="icon">👨‍👩‍👧‍👦</div>

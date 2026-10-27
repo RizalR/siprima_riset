@@ -10,7 +10,6 @@ require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
 require_once __DIR__ . '/../functions/sumber_pemohon.php';
-require_once __DIR__ . '/../functions/permohonan_loket.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
 
 const KTP_TABEL = 'tb_cetak_ktp';
@@ -115,17 +114,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
-    // Penanda Loket: konfirmasi klaim pemohon, tandai langsung, tolak, atau batalkan (wilayah tugas dicek di fungsi).
-    if ($_POST['action'] === 'ubah_loket') {
+    // Syarat lanjut cetak: front office mengonfirmasi pemohon Ambil di Kantor sudah hadir, atau menolak
+    // screenshot pesanan kurir COD yang tidak sah (pemohon diminta mengunggah ulang).
+    if (in_array($_POST['action'], ['konfirmasi_hadir', 'tolak_kurir'], true)) {
         $permohonan_id = (int)($_POST['permohonan_id'] ?? 0);
-        [$loket_ok, $loket_pesan] = permohonanLoketKonfirmasi($koneksi, KTP_TABEL, $permohonan_id, (string)($_POST['aksi'] ?? ''), (int)($_SESSION['id_user'] ?? 0), $allowed_kecamatan_names);
-        $_SESSION[$loket_ok ? 'success_message' : 'error_message'] = $loket_pesan;
+        $operator_id = (int)($_SESSION['id_user'] ?? 0);
+        $hadir = $_POST['action'] === 'konfirmasi_hadir';
+        try {
+            if (!siprima_cetak_ktp_syarat_aktif($koneksi)) throw new DomainException('Fitur syarat cetak belum aktif (migrasi database belum dijalankan).');
+            $baris = $permohonan_id > 0 ? ktp_ambil_baris($koneksi, $permohonan_id) : null;
+            if ($baris === null || !$boleh_akses($baris)) throw new DomainException('Anda tidak memiliki akses ke permohonan ini.');
+            $stmt = $koneksi->prepare($hadir
+                ? "UPDATE tb_cetak_ktp SET hadir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_oleh = ?, updated_at = updated_at
+                    WHERE id = ? AND status IN ('diajukan', 'diproses') AND metode_pengambilan = 'ambil_kantor' AND hadir_dikonfirmasi_at IS NULL"
+                : "UPDATE tb_cetak_ktp SET kurir = NULL, bukti_kurir = NULL, kurir_dikonfirmasi_at = NULL, updated_at = updated_at
+                    WHERE id = ? AND status IN ('diajukan', 'diproses') AND metode_pengambilan = 'cod' AND kurir_dikonfirmasi_at IS NOT NULL");
+            if ($hadir) $stmt->bind_param('ii', $operator_id, $permohonan_id);
+            else $stmt->bind_param('i', $permohonan_id);
+            $stmt->execute();
+            $diubah = $stmt->affected_rows;
+            $stmt->close();
+            if ($diubah !== 1) {
+                throw new DomainException($hadir
+                    ? 'Konfirmasi hadir hanya untuk permohonan Ambil di Kantor yang belum selesai dan belum dikonfirmasi.'
+                    : 'Tidak ada konfirmasi kurir yang dapat ditolak.');
+            }
+            if (!$hadir && !empty($baris['bukti_kurir']) && is_file(__DIR__ . '/' . $baris['bukti_kurir'])) @unlink(__DIR__ . '/' . $baris['bukti_kurir']);
+            logPermohonanStatusHistory($koneksi, KTP_TABEL, $permohonan_id, (string)$baris['status'],
+                $hadir ? 'Pemohon hadir di kantor, dikonfirmasi petugas front office' : 'Screenshot pesanan kurir ditolak petugas',
+                $operator_id, (string)($_SESSION['role'] ?? ''), $hadir ? 'hadir_konfirmasi' : 'kurir_tolak', ['actor_name' => (string)($_SESSION['nama'] ?? '')]);
+            $_SESSION['success_message'] = $hadir ? 'Kehadiran pemohon dikonfirmasi. KTP-el dapat dicetak.' : 'Konfirmasi kurir ditolak. Pemohon diminta mengunggah ulang pesanan kurir resmi.';
+            try {
+                buatNotifikasi($koneksi, (int)$baris['id_user'],
+                    $hadir ? 'Kehadiran di Kantor Dikonfirmasi' : 'Konfirmasi Kurir Ditolak',
+                    $hadir ? 'Petugas sudah mengonfirmasi kehadiran Anda di kantor. KTP-el segera dicetak.'
+                        : 'Screenshot pesanan kurir tidak dapat diterima. Pesan kurir resmi (Gojek/Grab/Maxim/InDrive) lalu unggah ulang screenshotnya.',
+                    $hadir ? 'success' : 'warning',
+                    notifikasiTargetDetailPemohon($koneksi, (int)$baris['id_user'], $permohonan_id, 'ktp', KTP_TABEL), KTP_TABEL, $permohonan_id);
+            } catch (Throwable $e) {
+                error_log('Notifikasi syarat cetak KTP-el gagal: ' . $e->getMessage());
+            }
+        } catch (Throwable $e) {
+            if (!$e instanceof DomainException) error_log('Syarat cetak KTP-el: ' . $e->getMessage());
+            $_SESSION['error_message'] = $e instanceof DomainException ? $e->getMessage() : 'Perubahan gagal disimpan. Silakan coba lagi.';
+        }
         header('Location: proses_cetak_ktp.php' . ($permohonan_id > 0 ? '?detail_id=' . $permohonan_id : ''));
         exit;
     }
 
     if ($_POST['action'] === 'update_status') {
-        serviceTrackingUpdate($koneksi, [KTP_TABEL], static fn(array $row): bool => in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true));
+        // Permohonan tetap Diajukan sampai syarat cara pengambilan terpenuhi: Diproses dan Selesai ditahan (dicek pada
+        // baris terkunci). Ditolak tetap boleh, langsung dari Diajukan (serviceTrackingTransitionAllowed).
+        serviceTrackingUpdate($koneksi, [KTP_TABEL], static function (array $row) use ($allowed_kecamatan_names): bool {
+            if (!in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true)) return false;
+            if (in_array($_POST['status'] ?? '', ['diproses', 'selesai'], true) && ($_POST['status'] ?? '') !== ($row['status'] ?? '')
+                && ($kurang = siprima_cetak_ktp_syarat_cetak_kurang($row)) !== null) {
+                throw new DomainException($kurang);
+            }
+            return true;
+        });
     }
 
     // Tahap pengambilan (terpisah dari status permohonan): satu langkah sesuai pilihan pemohon.
@@ -274,20 +321,24 @@ if (!isset($_GET['detail_id'])) {
 
     // Tanpa migrasi pengambilan, kolomnya diganti NULL agar daftar tetap tampil (hanya badge pengambilan yang hilang).
     $kolomAmbil = siprima_cetak_ktp_pengambilan_aktif($koneksi) ? 't.metode_pengambilan, t.tahap_pengambilan' : 'NULL AS metode_pengambilan, NULL AS tahap_pengambilan';
-    // Antrean kerja: yang masih perlu ditangani operator dulu (Diajukan, Diproses, Selesai yang pengambilannya belum tuntas); LOKET terkonfirmasi lebih dulu;
+    $syaratAktif = siprima_cetak_ktp_syarat_aktif($koneksi);
+    $kolomAmbil .= $syaratAktif ? ', t.kurir, t.bukti_kurir, t.kurir_dikonfirmasi_at, t.hadir_dikonfirmasi_at' : '';
+    // Antrean kerja: yang masih perlu ditangani operator dulu (Diajukan, Diproses, Selesai yang pengambilannya belum tuntas); yang siap dicetak lebih dulu;
     // lalu paling lama pertama (No 1 = yang pertama mengajukan). Di bawah: Ditolak, Selesai tanpa pilihan pengambilan, dan Selesai yang pengambilannya tuntas.
     $urutBawah = siprima_cetak_ktp_pengambilan_aktif($koneksi)
         ? "(t.status = 'ditolak' OR (t.status = 'selesai' AND (COALESCE(t.metode_pengambilan, '') = ''
             OR (t.metode_pengambilan = 'ambil_kantor' AND COALESCE(t.tahap_pengambilan, '') = 'sudah_diambil')
             OR (t.metode_pengambilan = 'cod' AND COALESCE(t.tahap_pengambilan, '') = 'diterima'))))"
         : "(t.status IN ('selesai', 'ditolak'))";
-    $urutLoket = permohonanLoketAktif($koneksi)
-        ? "NOT EXISTS (SELECT 1 FROM tb_permohonan_loket l WHERE l.tabel = '" . KTP_TABEL . "' AND l.id_permohonan = t.id AND l.status = 'loket' AND " . permohonanLoketTandaBaru($koneksi, KTP_TABEL, 't') . "), "
+    // Siap dicetak (pemohon sudah hadir / kurir sudah dipesan) didahulukan karena pemohon atau kurir sedang menunggu di kantor.
+    $urutSiap = $syaratAktif
+        ? "NOT (t.status IN ('diajukan', 'diproses') AND ((t.metode_pengambilan = 'ambil_kantor' AND t.hadir_dikonfirmasi_at IS NOT NULL)
+            OR (t.metode_pengambilan = 'cod' AND t.kurir_dikonfirmasi_at IS NOT NULL))), "
         : '';
     $stmtList = $koneksi->prepare("SELECT t.id, t.status, t.nama_kecamatan, t.nama_desa, t.nama_pemohon, t.nama_pemilik, t.nik_pemilik,
             t.daftar_pemilik, t.jenis_permohonan, t.satu_kk, $kolomAmbil, COALESCE(t.resubmitted_at, t.created_at) AS created_at, t.updated_at,
             (SELECT u.role FROM tb_users u WHERE u.id = t.id_user) AS role_pemohon
-        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY $urutBawah, $urutLoket COALESCE(t.resubmitted_at, t.created_at) ASC, t.id ASC LIMIT ? OFFSET ?");
+        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY $urutBawah, $urutSiap COALESCE(t.resubmitted_at, t.created_at) ASC, t.id ASC LIMIT ? OFFSET ?");
     if ($stmtList) {
         $paramsList = array_merge($params, [$per_page, $offset]);
         $stmtList->bind_param($types . 'ii', ...$paramsList);
@@ -337,7 +388,7 @@ $dokumen_kartu = static function (array $file): void {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
-    <script src="../assets/js/service-tracking.js?v=20260908-1"></script>
+    <script src="../assets/js/service-tracking.js?v=20261027-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
     <style>
         /* HP: kolom utama boleh menyusut agar tabel menggulir di dalam pembungkusnya, bukan melebarkan halaman. */
@@ -448,10 +499,6 @@ $dokumen_kartu = static function (array $file): void {
                             <?php if ($sumber_badge = sumberPemohonBadge($detail_data['role_pemohon'] ?? null)): ?>
                             <div class="detail-row"><div class="detail-label">Sumber Pengajuan</div><div class="detail-value"><?= $sumber_badge ?></div></div>
                             <?php endif; ?>
-                            <?php if (permohonanLoketAktif($koneksi)): ?>
-                            <?php $loket_kunci = KTP_TABEL . ':' . (int)$detail_data['id']; $loket_detail = permohonanLoketSet($koneksi, [$loket_kunci])[$loket_kunci] ?? null; ?>
-                            <div class="detail-row"><div class="detail-label">Penanda Loket</div><div class="detail-value"><?= loketBadge($loket_detail) ?><?= loketAksiOperator(KTP_TABEL, (int)$detail_data['id'], $loket_detail, in_array(strtolower((string)($detail_data['status'] ?? '')), ['diajukan', 'diproses'], true)) ?></div></div>
-                            <?php endif; ?>
                             <div class="detail-row"><div class="detail-label">NIK Pemohon</div><div class="detail-value"><?= esc($detail_data['nik_pemohon'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">No HP</div><div class="detail-value"><?= esc($detail_data['no_hp'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">Email</div><div class="detail-value"><?= esc($detail_data['email'] ?? '-') ?></div></div>
@@ -493,6 +540,49 @@ $dokumen_kartu = static function (array $file): void {
                             </div>
                             <?php endforeach; ?>
                         </div>
+
+                        <?php
+                        $syarat_metode = (string)($detail_data['metode_pengambilan'] ?? '');
+                        $syarat_tampil = $syarat_metode !== '' && in_array($detail_data['status'] ?? '', ['diajukan', 'diproses'], true) && siprima_cetak_ktp_syarat_aktif($koneksi);
+                        ?>
+                        <?php if ($syarat_tampil): ?>
+                        <?php $syarat_kurang = siprima_cetak_ktp_syarat_cetak_kurang($detail_data); ?>
+                        <div class="detail-card">
+                            <h3>Syarat Cetak KTP-el</h3>
+                            <div class="detail-row"><div class="detail-label">Cara Pengambilan</div><div class="detail-value"><?= esc(siprima_cetak_ktp_metode_label($syarat_metode)) ?></div></div>
+                            <div class="detail-row"><div class="detail-label">Syarat</div><div class="detail-value"><span class="status-badge <?= $syarat_kurang === null ? 'status-selesai' : 'status-diajukan' ?>"><?= esc(siprima_cetak_ktp_syarat_teks($detail_data)) ?></span></div></div>
+                            <?php if ($syarat_metode === 'ambil_kantor'): ?>
+                                <?php if (!empty($detail_data['hadir_dikonfirmasi_at'])): ?>
+                                <div class="detail-row"><div class="detail-label">Dikonfirmasi</div><div class="detail-value"><?= esc(formatDate($detail_data['hadir_dikonfirmasi_at'])) ?></div></div>
+                                <?php else: ?>
+                                <form method="POST" style="margin-top:10px" onsubmit="return confirm('Pemohon sudah hadir di kantor dan identitasnya sesuai?');">
+                                    <?= csrf_input(); ?>
+                                    <input type="hidden" name="action" value="konfirmasi_hadir">
+                                    <input type="hidden" name="permohonan_id" value="<?= (int)$detail_data['id'] ?>">
+                                    <button type="submit" class="update-btn">Konfirmasi Hadir</button>
+                                </form>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <div class="detail-row"><div class="detail-label">Alamat Pengiriman</div><div class="detail-value" style="white-space:pre-line"><?= esc($detail_data['alamat_pengiriman'] ?? '-') ?></div></div>
+                                <div class="detail-row"><div class="detail-label">No HP Penerima</div><div class="detail-value"><?= esc($detail_data['no_hp_penerima'] ?? '-') ?></div></div>
+                                <?php if (!empty($detail_data['kurir_dikonfirmasi_at'])): ?>
+                                <div class="detail-row"><div class="detail-label">Kurir</div><div class="detail-value"><?= esc(siprima_cetak_ktp_kurir_label($detail_data['kurir'] ?? null)) ?> <small>(<?= esc(formatDate($detail_data['kurir_dikonfirmasi_at'])) ?>)</small></div></div>
+                                <?php if (!empty($detail_data['bukti_kurir'])): ?>
+                                <div class="dokumen-grid" style="margin-top:8px"><?php $dokumen_kartu(['path' => $detail_data['bukti_kurir'], 'uploaded_name' => basename((string)$detail_data['bukti_kurir']), 'original_name' => 'Screenshot pesanan kurir', 'type' => 'bukti_kurir']); ?></div>
+                                <?php endif; ?>
+                                <form method="POST" style="margin-top:10px" onsubmit="return confirm('Tolak screenshot pesanan kurir? Pemohon diminta mengunggah ulang.');">
+                                    <?= csrf_input(); ?>
+                                    <input type="hidden" name="action" value="tolak_kurir">
+                                    <input type="hidden" name="permohonan_id" value="<?= (int)$detail_data['id'] ?>">
+                                    <button type="submit" class="update-btn" style="background:#b91c1c">Tolak Bukti Kurir</button>
+                                </form>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if ($syarat_kurang !== null): ?>
+                            <p style="color:#92400e; font-size:13px; margin-top:8px;">Jangan cetak KTP-el dulu. Status tetap Diajukan; Diproses dan Selesai baru dapat dipilih setelah syarat ini terpenuhi (berkas yang salah tetap bisa Ditolak).</p>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
 
                         <?php if (($detail_data['status'] ?? '') === 'selesai'): ?>
                         <?php
@@ -581,12 +671,17 @@ $dokumen_kartu = static function (array $file): void {
                     <div class="status-form-container">
                         <?php
                         $serviceTrackingTable = KTP_TABEL;
+                        // Syarat cetak belum terpenuhi: dari Diajukan hanya boleh tetap Diajukan atau Ditolak.
+                        $trackingTransitions = serviceTrackingTransitions(KTP_TABEL);
+                        if (siprima_cetak_ktp_syarat_cetak_kurang($detail_data) !== null) {
+                            $trackingTransitions['diajukan'] = array_values(array_diff($trackingTransitions['diajukan'], ['diproses']));
+                        }
                         ob_start();
                         include __DIR__ . '/service_tracking_form.php';
                         $tracking_panel_html = ob_get_clean();
                         ?>
                         <h3>Ubah Status Pengajuan</h3>
-                        <p class="status-ktp-info">Pilih <strong><?= esc(CETAK_KTP_LABEL_SELESAI) ?></strong> bila seluruh KTP-el dalam pengajuan ini sudah dicetak: pemohon akan diberi tahu bahwa KTP-el sudah bisa diambil lalu memilih Ambil di Kantor atau COD. Tulis lokasi/jadwal pengambilan di catatan bila perlu.</p>
+                        <p class="status-ktp-info">Pilih <strong><?= esc(CETAK_KTP_LABEL_SELESAI) ?></strong> bila seluruh KTP-el dalam pengajuan ini sudah dicetak: pemohon akan diberi tahu bahwa KTP-el sudah bisa diambil. Pengajuan dengan cara pengambilan tetap Diajukan sampai syarat cetak terpenuhi (hadir di kantor / pesanan kurir resmi); Ditolak boleh langsung dari Diajukan. Tulis lokasi/jadwal pengambilan di catatan bila perlu.</p>
                         <form method="POST" class="status-form">
                             <?= csrf_input(); ?>
                             <input type="hidden" name="action" value="update_status">
@@ -781,7 +876,6 @@ $dokumen_kartu = static function (array $file): void {
                             </thead>
                             <tbody id="tabel-permohonan-konten">
                                 <?php $no = ($current_page - 1) * $per_page + 1; ?>
-                                <?php $loket_set = permohonanLoketSet($koneksi, array_map(static fn(array $r): string => KTP_TABEL . ':' . $r['id'], $submissions)); ?>
                                 <?php foreach ($submissions as $row): ?>
                                     <?php
                                     $pemilik = siprima_cetak_ktp_daftar_dari_baris($row);
@@ -803,7 +897,7 @@ $dokumen_kartu = static function (array $file): void {
                                             <small>Pengajuan:</small> <?= esc(formatDate($row['created_at'] ?? '')) ?><br>
                                             <small>Update:</small> <?= esc(formatDate($row['updated_at'] ?? '')) ?>
                                         </td>
-                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?><?= loketBadge($loket_set[KTP_TABEL . ':' . $row['id']] ?? null) ?></td>
+                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?></td>
                                         <td>
                                             <?= esc($pemilik[0]['nama'] !== '' ? $pemilik[0]['nama'] : '-') ?>
                                             <?php if (count($pemilik) > 1): ?><br><small>dan <?= count($pemilik) - 1 ?> orang lainnya</small><?php endif; ?>
@@ -818,6 +912,10 @@ $dokumen_kartu = static function (array $file): void {
                                             <small style="display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:#ecfdf5;color:#065f46;font-weight:600">
                                                 <?= esc(empty($row['metode_pengambilan']) ? 'Menunggu pilihan pengambilan'
                                                     : siprima_cetak_ktp_metode_label($row['metode_pengambilan']) . (!empty($row['tahap_pengambilan']) ? ': ' . siprima_cetak_ktp_tahap_label($row['tahap_pengambilan']) : '')) ?>
+                                            </small>
+                                            <?php elseif (in_array($status, ['diajukan', 'diproses'], true) && ($syarat_teks = siprima_cetak_ktp_syarat_teks($row)) !== ''): ?>
+                                            <small style="display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-weight:600;<?= siprima_cetak_ktp_syarat_cetak_kurang($row) === null ? 'background:#ecfdf5;color:#065f46' : 'background:#fef3c7;color:#92400e' ?>">
+                                                <?= esc(siprima_cetak_ktp_metode_label($row['metode_pengambilan']) . ': ' . $syarat_teks) ?>
                                             </small>
                                             <?php endif; ?>
                                             <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, KTP_TABEL, (int)$row['id'])) ?></small>

@@ -9,15 +9,171 @@
 const SIPRIMA_PEMAKAMAN_STATUS = ['diajukan', 'diproses', 'selesai'];
 
 // Tabel permohonan tujuan tindak lanjut per jenis laporan.
+// pindah_datang (sql/20261027_laporan_peristiwa_dasawisma.sql): warga sudah tinggal di desa, domisili masih di luar desa.
 const SIPRIMA_LAPORAN_TUJUAN = [
     'lahir' => 'tb_akta_kelahiran',
     'mati' => 'tb_akta_kematian',
     'rentan_adminduk' => 'tb_kartukeluarga',
+    'pindah_datang' => 'tb_pindah_online',
 ];
+
+function siprima_laporan_jenis_options(): array
+{
+    return ['lahir' => 'Kelahiran', 'mati' => 'Kematian', 'rentan_adminduk' => 'Rentan Administrasi', 'pindah_datang' => 'Pindah Datang'];
+}
 
 function siprima_laporan_jenis_label(string $jenis): string
 {
-    return ['lahir' => 'Kelahiran', 'mati' => 'Kematian', 'rentan_adminduk' => 'Rentan Administrasi'][$jenis] ?? 'Peristiwa';
+    return siprima_laporan_jenis_options()[$jenis] ?? 'Peristiwa';
+}
+
+// Berkas wajib per jenis laporan (tipe => label). Rentan adminduk (ODGJ/disabilitas/lansia/belum rekam/tanpa data)
+// memakai tipe lama foto_selfie, sehingga laporan lama tetap terbaca.
+function siprima_laporan_berkas_wajib(string $jenis): array
+{
+    return [
+        'lahir' => [
+            'surat_keterangan_lahir' => 'Foto Surat Keterangan Lahir',
+            'kk_suket_hilang' => 'Foto KK / Surat Keterangan Hilang KK',
+            'foto_pegang_suket_lahir' => 'Foto Warga Memegang Surat Keterangan Lahir',
+        ],
+        'mati' => [
+            'identitas_meninggal' => 'Foto Identitas yang Meninggal (KK/KTP)',
+            'foto_bersama_keluarga' => 'Foto Bersama Salah Satu Keluarga yang Meninggal',
+        ],
+        'rentan_adminduk' => [
+            'foto_selfie' => 'Foto Petugas Dasawisma Bersama Warga',
+        ],
+        'pindah_datang' => [
+            'foto_pegang_ktp_kk' => 'Foto Kepala Keluarga/Warga Memegang KTP/KK',
+            'kk_suket_hilang' => 'Foto KK / Surat Keterangan Hilang KK',
+            'ktp_suket_hilang' => 'Foto KTP-el / Surat Keterangan Hilang KTP-el',
+        ],
+    ][$jenis] ?? [];
+}
+
+// Label semua tipe berkas laporan (wajib per jenis, opsional, dan tipe lama).
+function siprima_laporan_dokumen_label(string $type): string
+{
+    $wajib = [];
+    foreach (array_keys(siprima_laporan_jenis_options()) as $jenis) $wajib += siprima_laporan_berkas_wajib($jenis);
+    $wajib['foto_selfie'] = 'Foto Petugas Bersama Warga / Foto Selfie';
+    return $wajib[$type] ?? ([
+        'kk' => 'Kartu Keluarga', 'ktp' => 'KTP', 'akta_lahir' => 'Akta Lahir', 'akta_kematian' => 'Akta Kematian',
+        'ijazah' => 'Ijazah', 'buku_nikah' => 'Buku Nikah', 'lainnya' => 'Dokumen Lainnya',
+    ][$type] ?? ucwords(str_replace('_', ' ', $type)));
+}
+
+/**
+ * Isian khusus per jenis dari form lapor/edit: lahir (jenis kelamin, anak ke-, NIK ayah/ibu) dan
+ * pindah datang (NIK kepala keluarga wajib, alamat asal & tujuan). Mengembalikan [data, errors];
+ * kolom yang tidak berlaku untuk jenisnya bernilai null.
+ */
+function siprima_laporan_isian_jenis(array $post, string $jenis): array
+{
+    $v = static fn(string $k): string => is_string($post[$k] ?? null) ? trim($post[$k]) : '';
+    $data = ['anak_ke' => null, 'nik_ayah' => null, 'nik_ibu' => null, 'alamat_asal' => null, 'alamat_tujuan' => null, 'jenis_kelamin' => null];
+    $errors = [];
+    if ($jenis === 'lahir') {
+        if (!in_array($v('jenis_kelamin'), ['L', 'P'], true)) $errors[] = 'Jenis kelamin bayi wajib dipilih.';
+        else $data['jenis_kelamin'] = $v('jenis_kelamin');
+        if (!ctype_digit($v('anak_ke')) || (int)$v('anak_ke') < 1 || (int)$v('anak_ke') > 20) $errors[] = 'Anak ke- wajib diisi angka 1–20.';
+        else $data['anak_ke'] = (int)$v('anak_ke');
+        foreach (['nik_ayah' => 'NIK ayah', 'nik_ibu' => 'NIK ibu'] as $k => $label) {
+            if (preg_match('/^[0-9]{16}$/D', $v($k)) !== 1) $errors[] = "{$label} wajib 16 digit angka.";
+            else $data[$k] = $v($k);
+        }
+    } elseif ($jenis === 'pindah_datang') {
+        foreach (['alamat_asal' => 'Alamat asal', 'alamat_tujuan' => 'Alamat tujuan'] as $k => $label) {
+            $panjang = mb_strlen($v($k), 'UTF-8');
+            if ($panjang < 5 || $panjang > 255) $errors[] = "{$label} wajib diisi (5–255 karakter).";
+            else $data[$k] = $v($k);
+        }
+    }
+    return [$data, $errors];
+}
+
+/**
+ * Dokumen laporan yang dilampirkan otomatis ke permohonan tindak lanjut (tanpa upload ulang): path sama,
+ * tipe dipetakan ke tipe form tujuan, sisanya 'lainnya'. Hanya path di uploads/laporan_peristiwa/.
+ */
+function siprima_laporan_dokumen_terlampir(array $laporan, string $tabelTujuan): array
+{
+    $peta = [
+        'tb_akta_kelahiran' => ['surat_keterangan_lahir' => 'surat_keterangan_lahir', 'kk_suket_hilang' => 'kk', 'kk' => 'kk', 'buku_nikah' => 'buku_nikah'],
+        'tb_akta_kematian' => ['identitas_meninggal' => 'kk_ktp_meninggal'],
+        'tb_pindah_online' => ['foto_pegang_ktp_kk' => 'foto_pemohon', 'kk_suket_hilang' => 'kk_ktp', 'buku_nikah' => 'buku_nikah'],
+    ][$tabelTujuan] ?? null;
+    if ($peta === null) return [];
+    $dokumen = json_decode((string)($laporan['dokumen'] ?? ''), true);
+    $hasil = [];
+    foreach (is_array($dokumen) ? $dokumen : [] as $d) {
+        $path = is_array($d) && is_string($d['path'] ?? null) ? $d['path'] : '';
+        if (!str_starts_with($path, 'uploads/laporan_peristiwa/') || str_contains($path, '..') || str_contains($path, '\\')) continue;
+        $asal = (string)($d['type'] ?? 'lainnya');
+        $hasil[] = [
+            'path' => $path,
+            'type' => $peta[$asal] ?? 'lainnya',
+            'original_name' => siprima_laporan_dokumen_label($asal) . ' (dari laporan)',
+            'size' => (int)($d['size'] ?? 0),
+            'uploaded_at' => (string)($d['uploaded_at'] ?? date('Y-m-d H:i:s')),
+            'dari_laporan' => (int)($laporan['id_lapor'] ?? 0),
+        ];
+    }
+    return $hasil;
+}
+
+// Nama berkas + tautan pratinjau bertoken ($baseDir = folder public/user, akar path uploads/...).
+function siprima_laporan_dokumen_tautan_html(array $d, string $baseDir): string
+{
+    $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $url = function_exists('siprima_document_token_url') ? siprima_document_token_url($baseDir, (string)$d['path']) : null;
+    return $e($d['original_name']) . ($url ? ' — <a href="' . $e($url) . '" target="_blank" rel="noopener noreferrer">Lihat</a>' : '');
+}
+
+/**
+ * Kotak "Dokumen pendukung lain dari laporan" pada form tindak lanjut: hanya berkas laporan yang tidak punya
+ * slot unggah sendiri (tipe 'lainnya'); berkas yang cocok dengan slot ditampilkan di slotnya.
+ */
+function siprima_laporan_dokumen_terlampir_html(array $dokumen, string $baseDir): string
+{
+    $lain = array_filter($dokumen, static fn(array $d): bool => ($d['type'] ?? '') === 'lainnya');
+    if (!$lain) return '';
+    $html = '<div class="f-doc-group" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:12px;margin-bottom:12px">'
+        . '<h4 class="f-doc-group__judul">Dokumen pendukung lain dari laporan dasawisma (terlampir otomatis)</h4><ul style="margin:6px 0 0 18px">';
+    foreach ($lain as $d) $html .= '<li>' . siprima_laporan_dokumen_tautan_html($d, $baseDir) . '</li>';
+    return $html . '</ul></div>';
+}
+
+// Isi slot unggah yang sudah terpenuhi berkas laporan bertipe $tipe; string kosong bila tidak ada.
+function siprima_laporan_dokumen_slot_html(array $dokumen, string $tipe, string $baseDir): string
+{
+    $cocok = array_filter($dokumen, static fn(array $d): bool => ($d['type'] ?? '') === $tipe);
+    if (!$cocok) return '';
+    $html = '<div class="dokumen-dari-laporan" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:14px">'
+        . '<strong>&#10004; Terlampir dari laporan dasawisma:</strong> ';
+    $html .= implode('; ', array_map(static fn(array $d): string => siprima_laporan_dokumen_tautan_html($d, $baseDir), $cocok));
+    return $html . '<br><small>Unggah file hanya bila ingin mengganti berkas ini.</small></div>';
+}
+
+// Berkas laporan yang tidak diganti unggahan baru bertipe sama (unggahan petugas desa menggantikan berkas laporan).
+function siprima_laporan_dokumen_tanpa_tipe(array $dokumen, array $tipeBaru): array
+{
+    return array_values(array_filter($dokumen, static fn(array $d): bool => ($d['type'] ?? '') === 'lainnya' || !in_array($d['type'] ?? '', $tipeBaru, true)));
+}
+
+// Saksi 1 otomatis pada akta: petugas dasawisma yang melapor. Null bila pelapor bukan dasawisma (laporan lama warga).
+function siprima_laporan_saksi_dasawisma(mysqli $db, array $laporan): ?array
+{
+    $id = (int)($laporan['id_user'] ?? 0);
+    if ($id < 1) return null;
+    $stmt = $db->prepare("SELECT nama, nik FROM tb_users WHERE id = ? AND role = 'petugas_dasawisma' LIMIT 1");
+    if (!$stmt) return null;
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? ['nama' => (string)$row['nama'], 'nik' => (string)$row['nik']] : null;
 }
 
 // Isian pemakaman di form lapor/edit: name => [label, tipe, wajib, maxlength].
@@ -240,7 +396,8 @@ function siprima_buku_pemakaman_xls(array $rows, string $judul, string $namaFile
 
 function siprima_laporan_layanan_label(string $tabel): string
 {
-    return ['tb_akta_kelahiran' => 'Akta Kelahiran', 'tb_akta_kematian' => 'Akta Kematian', 'tb_kartukeluarga' => 'KK Baru'][$tabel] ?? 'Permohonan';
+    return ['tb_akta_kelahiran' => 'Akta Kelahiran', 'tb_akta_kematian' => 'Akta Kematian', 'tb_kartukeluarga' => 'KK Baru',
+        'tb_pindah_online' => 'Pindah Masuk'][$tabel] ?? 'Permohonan';
 }
 
 /** Laporan belum ditindaklanjuti: belum tertaut dan belum ditolak/selesai (diproses = laporan lama). */
@@ -257,6 +414,7 @@ function siprima_laporan_url_permohonan(array $laporan): string
         'lahir' => 'petugas_desa_akta_kelahiran.php?jenis='
             . (trim((string)($laporan['nik_subjek'] ?? '')) !== '' ? 'baru_sudah_nik' : 'baru_belum_nik') . '&lapor_id=' . $id,
         'mati' => 'petugas_desa_akta_kematian.php?lapor_id=' . $id,
+        'pindah_datang' => 'petugas_desa_pindah_online.php?lapor_id=' . $id,
         default => 'petugas_desa_kk.php?lapor_id=' . $id,
     };
 }

@@ -216,7 +216,7 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
     // Cetak KTP-el menghasilkan kartu fisik: selesai berarti KTP-el siap diambil, bukan dikirim lewat email.
     if ($sourceTable === 'tb_cetak_ktp' && $status === 'selesai') {
         $statusLabel = 'Selesai – KTP-el siap diambil';
-        $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Pemilik: ' . $context['nama_subjek'] . '. KTP-el Anda sudah dicetak dan dapat diambil. Silakan pilih cara pengambilan: ambil di kantor atau COD.';
+        $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Pemilik: ' . $context['nama_subjek'] . '. KTP-el Anda sudah dicetak dan dapat diambil. Lihat cara pengambilan (ambil di kantor atau COD) di Status Permohonan.';
     }
     if ($alasan !== '') $pesan .= ' Catatan: ' . $alasan;
     $tipe = $status === 'ditolak' ? 'danger' : ($status === 'selesai' ? 'success' : 'info');

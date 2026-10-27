@@ -335,6 +335,7 @@ if ($total_laporan_diajukan > 0) {
                                     'lahir' => 'Kelahiran',
                                     'mati' => 'Kematian',
                                     'rentan_adminduk' => 'Rentan Administrasi',
+                                    'pindah_datang' => 'Pindah Datang',
                                     default => $row['jenis_peristiwa'] ?? '-'
                                 };
                                 $jenis_class = match($row['jenis_peristiwa'] ?? '') {

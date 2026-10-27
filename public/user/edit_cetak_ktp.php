@@ -23,7 +23,8 @@ if ($permohonan_id <= 0) {
 
 // Batas akses horizontal: permohonan hanya bisa dibuka pemiliknya sendiri.
 $stmt = $koneksi->prepare("SELECT id, nama_pemohon, nik_pemohon, nama_kecamatan, nama_desa,
-    jenis_permohonan, satu_kk, nama_pemilik, nik_pemilik, daftar_pemilik, keterangan, dokumen, status, alasan, nama_folder
+    jenis_permohonan, satu_kk, nama_pemilik, nik_pemilik, daftar_pemilik, keterangan, dokumen, status, alasan, nama_folder,
+    metode_pengambilan, alamat_pengiriman, no_hp_penerima, bukti_kurir
     FROM tb_cetak_ktp WHERE id = ? AND id_user = ?");
 $stmt->bind_param('ii', $permohonan_id, $user_id);
 $stmt->execute();
@@ -42,7 +43,8 @@ $jenis = siprima_cetak_ktp_jenis_normalize($permohonan['jenis_permohonan'] ?? nu
 $milik_sendiri = $jenis === 'milik_sendiri';
 // Pemohon umum: KTP milik sendiri selalu atas nama pemegang akun (orang pertama terkunci).
 $kunci_pemilik = $milik_sendiri;
-$satu_kk = $milik_sendiri && !empty($permohonan['satu_kk']);
+// Mode 1 KK (milik sendiri bersama anggota, atau mewakili anggota 1 KK tanpa surat kuasa) tetap seperti saat diajukan.
+$satu_kk = !empty($permohonan['satu_kk']);
 $hanya_akun = $milik_sendiri && !$satu_kk; // pemilik = pemegang akun, isian POST diabaikan
 $banyak = !$hanya_akun;
 $dokumen_data = json_decode((string)$permohonan['dokumen'], true);
@@ -70,6 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keterangan_form = $keterangan;
     $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik, true);
     $errors = array_merge($errors, siprima_cetak_ktp_validasi_keterangan($keterangan));
+    $errors = array_merge($errors, siprima_cetak_ktp_validasi_pengambilan_form($_POST, $daftar_pemilik ?? [], $pilihan));
 
     // pemilik_asal[] sejajar dengan kartu: indeks pemilik di data tersimpan ('' = kartu baru).
     $asal_post = $hanya_akun ? ['0'] : array_map('strval', array_values(is_array($_POST['pemilik_asal'] ?? null) ? $_POST['pemilik_asal'] : []));
@@ -123,16 +126,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $koneksi->prepare("UPDATE tb_cetak_ktp SET
             nama_pemilik = ?, nik_pemilik = ?, daftar_pemilik = ?, keterangan = ?, dokumen = ?,
             status = 'diajukan', alasan = NULL,
+            metode_pengambilan = ?, alamat_pengiriman = ?, no_hp_penerima = ?,
+            kurir = NULL, bukti_kurir = NULL, kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL,
             resubmitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND id_user = ?");
         if (!$stmt) {
             error_log('Cetak KTP update prepare error: ' . $koneksi->error);
             $errors[] = 'Terjadi gangguan sistem saat memperbarui permohonan. Silakan coba lagi.';
         } else {
-            $stmt->bind_param('sssssii', $nama_pemilik, $nik_pemilik, $daftar_json, $keterangan, $dokumen_json, $permohonan_id, $user_id);
+            $stmt->bind_param('ssssssssii', $nama_pemilik, $nik_pemilik, $daftar_json, $keterangan, $dokumen_json,
+                $pilihan['metode'], $pilihan['alamat'], $pilihan['no_hp'], $permohonan_id, $user_id);
             if ($stmt->execute()) {
                 logPermohonanStatusHistory($koneksi, 'tb_cetak_ktp', $permohonan_id, 'diajukan', null,
                     $user_id, (string)($_SESSION['role'] ?? 'user'), 'resubmit');
+                // Konfirmasi hadir/kurir berlaku untuk pengajuan sebelumnya; screenshot pesanan lama dibuang.
+                if (!empty($permohonan['bukti_kurir']) && is_file(__DIR__ . '/' . $permohonan['bukti_kurir'])) {
+                    @unlink(__DIR__ . '/' . $permohonan['bukti_kurir']);
+                }
                 // Hapus file lama yang tidak dipertahankan.
                 foreach ($dokumen_data as $index => $doc) {
                     if (!in_array((int)$index, $dipertahankan, true)
@@ -260,7 +270,9 @@ $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk);
 
             <h3 class="f-section-title">Pemilik KTP-el dan Dokumennya</h3>
             <p class="helper">Pada setiap pemilik, centang <strong>Pertahankan</strong> untuk memakai berkas lama, atau unggah berkas baru untuk menggantinya.</p>
-            <?php if (!$milik_sendiri): ?>
+            <?php if (!$milik_sendiri && $satu_kk): ?>
+            <p class="helper">Pemilik KTP-el masih satu KK dengan Anda: tanpa surat kuasa. Setiap pemilik wajib foto KTP-el / Surat Keterangan Hilang; foto KK dan foto Anda memegang KTP-el Anda ada di Dokumen Bersama.</p>
+            <?php elseif (!$milik_sendiri): ?>
             <p class="helper">
               Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan foto Anda (pemohon) memegang surat kuasa tersebut.
               <?php if ($link_f107 !== ''): ?>Formulir F-1.07 dapat diunduh <a href="<?= esc($link_f107) ?>" target="_blank" rel="noopener noreferrer">di sini</a>, lalu isi dan tanda tangani di atas materai.<?php endif; ?>
@@ -298,6 +310,12 @@ $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk);
               <?php endforeach; ?>
             </div>
             <?php endif; ?>
+
+            <?php siprima_cetak_ktp_form_pengambilan([
+                'metode' => is_string($_POST['metode_pengambilan'] ?? null) ? $_POST['metode_pengambilan'] : (string)($permohonan['metode_pengambilan'] ?? ''),
+                'alamat' => is_string($_POST['alamat_pengiriman'] ?? null) ? $_POST['alamat_pengiriman'] : (string)($permohonan['alamat_pengiriman'] ?? ''),
+                'no_hp' => is_string($_POST['no_hp_penerima'] ?? null) ? $_POST['no_hp_penerima'] : (string)($permohonan['no_hp_penerima'] ?? ''),
+            ]); ?>
 
             <div>
               <label class="field-label" for="keteranganKtp">Keterangan (Opsional)</label>

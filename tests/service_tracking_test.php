@@ -8,6 +8,11 @@ verify(!serviceTrackingTransitionAllowed('diajukan', 'selesai'), 'Cannot skip pr
 verify(serviceTrackingTransitionAllowed('diproses', 'ditolak'), 'Rejection from processing');
 verify(!serviceTrackingTransitionAllowed('selesai', 'diproses'), 'Terminal state protected');
 verify(!serviceTrackingTransitionAllowed('unknown', 'unknown'), 'Unknown states rejected');
+verify(!serviceTrackingTransitionAllowed('diajukan', 'ditolak'), 'Other services: no rejection before processing');
+verify(serviceTrackingTransitionAllowed('diajukan', 'ditolak', 'tb_cetak_ktp'), 'Cetak KTP-el: rejection straight from submitted');
+verify(!serviceTrackingTransitionAllowed('diajukan', 'selesai', 'tb_cetak_ktp'), 'Cetak KTP-el: still cannot skip processing');
+verify(serviceTrackingTransitions('tb_cetak_ktp')['diajukan'] === ['diajukan', 'diproses', 'ditolak']
+    && serviceTrackingTransitions('tb_kartukeluarga')['diajukan'] === ['diajukan', 'diproses'], 'Form transitions follow the same rule');
 $sample = [
     ['id'=>1,'status'=>'diajukan','epoch'=>0,'created_at_formatted'=>'08:00 WITA'],
     ['id'=>2,'status'=>'diproses','epoch'=>3600,'created_at_formatted'=>'09:00 WITA','actor_name'=>'<script>','actor_role'=>'operator','alasan'=>'<img onerror=alert(1)>'],

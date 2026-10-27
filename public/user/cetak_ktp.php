@@ -28,7 +28,8 @@ $milik_sendiri = $jenis === 'milik_sendiri';
 // Pemohon umum: KTP milik sendiri selalu atas nama pemegang akun (orang pertama terkunci) dan boleh
 // ditambah anggota yang masih satu KK tanpa surat kuasa.
 $kunci_pemilik = $milik_sendiri;
-$izin_satu_kk = $milik_sendiri;
+// Milik orang lain: boleh mewakili anggota yang masih 1 KK dengan pemohon tanpa surat kuasa.
+$izin_satu_kk = true;
 
 $stmt_user = $koneksi->prepare("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = ?");
 $stmt_user->bind_param("i", $user_id);
@@ -57,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Hanya milik saya: pemilik selalu pemegang akun, isian POST diabaikan.
     $errors = siprima_cetak_ktp_pemilik_validasi($_POST, $akun, $kunci_pemilik, $hanya_akun, $daftar_pemilik, true);
     $errors = array_merge($errors, siprima_cetak_ktp_validasi_keterangan($keterangan));
+    $errors = array_merge($errors, siprima_cetak_ktp_validasi_pengambilan_form($_POST, $daftar_pemilik ?? [], $pilihan));
     $nama_pemilik = (string)($daftar_pemilik[0]['nama'] ?? '');
     $nik_pemilik = (string)($daftar_pemilik[0]['nik'] ?? '');
     if ($id_kecamatan <= 0) $errors[] = 'Kecamatan wajib dipilih.';
@@ -121,19 +123,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $koneksi->prepare("INSERT INTO tb_cetak_ktp
             (id_user, id_kecamatan, id_desa, nama_pemohon, nik_pemohon, no_hp, email,
              nama_kecamatan, nama_desa, jenis_permohonan, satu_kk, nama_pemilik, nik_pemilik, daftar_pemilik,
-             dokumen, status, alasan, keterangan, nama_folder, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', '', ?, ?, NOW(), NOW())");
+             dokumen, status, alasan, keterangan, nama_folder, metode_pengambilan, alamat_pengiriman, no_hp_penerima, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'diajukan', '', ?, ?, ?, ?, ?, NOW(), NOW())");
 
         if (!$stmt) {
             error_log('Cetak KTP insert prepare error: ' . $koneksi->error);
             $errors[] = 'Terjadi gangguan sistem saat memproses permohonan. Silakan coba lagi.';
         } else {
             $stmt->bind_param(
-                "iiisssssssissssss", // 3 integer + 7 string + 1 integer + 6 string, urut sama dengan daftar kolom di atas
+                "iiisssssssisssssssss", // 3 integer + 7 string + 1 integer + 9 string, urut sama dengan daftar kolom di atas
                 $user_id, $id_kecamatan, $id_desa,
                 $nama_pemohon, $nik_pemohon, $no_hp, $email,
                 $nama_kecamatan, $nama_desa, $jenis, $satuKkInt, $nama_pemilik, $nik_pemilik, $daftarJson,
-                $dokumenJson, $keterangan, $folder_name
+                $dokumenJson, $keterangan, $folder_name, $pilihan['metode'], $pilihan['alamat'], $pilihan['no_hp']
             );
             if ($stmt->execute()) {
                 $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan.' . antrianPermohonanPesanNomor($koneksi, 'ktp', (int)$stmt->insert_id);
@@ -307,15 +309,20 @@ function esc($string) {
             </div>
 
             <h3 class="f-section-title">Pemilik KTP-el dan Dokumennya</h3>
-            <?php if ($izin_satu_kk): ?>
+            <?php if ($milik_sendiri): ?>
             <p class="helper">Pilih untuk siapa KTP-el diambil. Anggota yang masih dalam satu KK tidak perlu surat kuasa.</p>
             <div class="pilihan-radio" role="radiogroup" aria-label="KTP-el untuk siapa">
               <label><input type="radio" name="satu_kk" value="0"<?= $satu_kk ? '' : ' checked' ?>> Hanya milik saya</label>
               <label><input type="radio" name="satu_kk" value="1"<?= $satu_kk ? ' checked' : '' ?>> Saya dan anggota yang masih 1 KK</label>
             </div>
             <?php else: ?>
-            <p class="helper">Isi nama dan NIK pemilik KTP-el yang memberi kuasa, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong>.</p>
-            <p class="helper">
+            <p class="helper">Apakah pemilik KTP-el masih satu KK dengan Anda? Anggota yang masih dalam satu KK tidak perlu surat kuasa.</p>
+            <div class="pilihan-radio" role="radiogroup" aria-label="Hubungan dengan pemilik KTP-el">
+              <label><input type="radio" name="satu_kk" value="0"<?= $satu_kk ? '' : ' checked' ?>> Tidak satu KK (pakai Surat Kuasa F-1.07)</label>
+              <label><input type="radio" name="satu_kk" value="1"<?= $satu_kk ? ' checked' : '' ?>> Masih 1 KK dengan saya (tanpa surat kuasa)</label>
+            </div>
+            <p class="helper">Isi nama dan NIK pemilik KTP-el, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong>.</p>
+            <p class="helper" id="infoSuratKuasa"<?= $satu_kk ? ' hidden' : '' ?>>
               Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan foto Anda (pemohon) memegang surat kuasa tersebut.
               <?php if ($link_f107 !== ''): ?>Formulir F-1.07 dapat diunduh <a href="<?= esc($link_f107) ?>" target="_blank" rel="noopener noreferrer">di sini</a>, lalu isi dan tanda tangani di atas materai.<?php endif; ?>
             </p>
@@ -323,9 +330,12 @@ function esc($string) {
 
             <?php
             // Milik orang lain: slot per pemilik = KTP/Suket, surat kuasa, foto pemohon memegang surat kuasa.
-            $opsi_kartu = $izin_satu_kk ? [] : ['per_orang' => siprima_cetak_ktp_dokumen_per_orang($jenis, false, 'line')];
+            // Mode 1 KK menonaktifkan slot surat kuasa lewat JS (data-sembunyi-satu-kk); server tetap yang menentukan.
+            $opsi_kartu = $milik_sendiri ? [] : ['per_orang' => siprima_cetak_ktp_dokumen_per_orang($jenis, false, 'line')];
+            $sembunyi_1kk = $milik_sendiri ? 'foto_selfie' : 'surat_kuasa_f107 selfie_kuasa_pemohon';
             ?>
-            <div id="pemilikWadah" data-maks="<?= (int)CETAK_KTP_MAKS_PEMILIK ?>" data-kunci-pertama="<?= $kunci_pemilik ? '1' : '0' ?>">
+            <div id="pemilikWadah" data-maks="<?= (int)CETAK_KTP_MAKS_PEMILIK ?>" data-kunci-pertama="<?= $kunci_pemilik ? '1' : '0' ?>"
+                 data-selalu-banyak="<?= $milik_sendiri ? '0' : '1' ?>" data-sembunyi-satu-kk="<?= esc($sembunyi_1kk) ?>">
               <?php foreach ($daftar_awal as $i => $p): ?>
                 <?php siprima_cetak_ktp_kartu_pemilik($p, $i + 1, ['kunci' => $kunci_pemilik && $i === 0] + $opsi_kartu); ?>
               <?php endforeach; ?>
@@ -342,13 +352,23 @@ function esc($string) {
             <div id="bagianFotoKk"<?= $satu_kk ? '' : ' hidden' ?>>
               <div class="f-doc-group">
                 <h4 class="f-doc-group__judul"><i class="fas fa-users"></i> Dokumen Bersama</h4>
+                <?php if ($milik_sendiri): ?>
                 <p class="helper">Cukup satu foto KK dan satu foto selfie Anda (pemohon) memegang KK atau Surat Keterangan Hilang KTP-el. Anggota tidak perlu selfie masing-masing.</p>
-                <?php foreach (siprima_cetak_ktp_dokumen_bersama('milik_sendiri', true) as $type => $label): ?>
+                <?php else: ?>
+                <p class="helper">Cukup satu foto KK (bukti Anda dan pemilik KTP-el masih satu KK) dan satu foto Anda (pemohon) memegang KTP-el Anda atau Surat Keterangan Hilang KTP-el. Identitas Anda diambil dari akun.</p>
+                <?php endif; ?>
+                <?php foreach (siprima_cetak_ktp_dokumen_bersama($jenis, true) as $type => $label): ?>
                   <?php siprima_cetak_ktp_slot($type, $label, null, 'bersama_' . $type); ?>
                 <?php endforeach; ?>
               </div>
             </div>
             <?php endif; ?>
+
+            <?php siprima_cetak_ktp_form_pengambilan([
+                'metode' => is_string($_POST['metode_pengambilan'] ?? null) ? $_POST['metode_pengambilan'] : '',
+                'alamat' => is_string($_POST['alamat_pengiriman'] ?? null) ? $_POST['alamat_pengiriman'] : '',
+                'no_hp' => is_string($_POST['no_hp_penerima'] ?? null) ? $_POST['no_hp_penerima'] : (string)($data_user['no_hp'] ?? ''),
+            ]); ?>
 
             <div>
               <label class="field-label" for="keteranganKtp">Keterangan (Opsional)</label>

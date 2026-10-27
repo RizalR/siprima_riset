@@ -2,7 +2,6 @@
 $mobile_nav_current_page = basename((string)($_SERVER['PHP_SELF'] ?? ''));
 $mobile_nav_ajukan_pages = [
     'ajukan_permohonan.php',
-    'lapor_peristiwa.php',
     'kk.php',
     'pindah_alamat.php',
     'pindah_online.php',

@@ -153,10 +153,24 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
     return $html;
 }
 
-function serviceTrackingTransitionAllowed(string $from, string $to): bool
+// Cetak KTP-el boleh ditolak langsung dari Diajukan: permohonan ditahan di Diajukan sampai pemohon hadir /
+// kurir dikonfirmasi, sehingga berkas yang salah harus bisa ditolak tanpa memulai proses.
+function serviceTrackingTransitionAllowed(string $from, string $to, string $table = ''): bool
 {
     return (in_array($from, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) && $from === $to) || ($from === 'diajukan' && $to === 'diproses')
-        || ($from === 'diproses' && in_array($to, ['selesai', 'ditolak'], true));
+        || ($from === 'diproses' && in_array($to, ['selesai', 'ditolak'], true))
+        || ($table === 'tb_cetak_ktp' && $from === 'diajukan' && $to === 'ditolak');
+}
+
+/** Peta status => pilihan status yang boleh dipilih di form (sumber sama dengan serviceTrackingTransitionAllowed). */
+function serviceTrackingTransitions(string $table): array
+{
+    $semua = ['diajukan', 'diproses', 'selesai', 'ditolak'];
+    $peta = [];
+    foreach ($semua as $from) {
+        $peta[$from] = array_values(array_filter($semua, static fn(string $to): bool => serviceTrackingTransitionAllowed($from, $to, $table)));
+    }
+    return $peta;
 }
 
 /** Called only after the page's role middleware and assignment lookup. */
@@ -188,7 +202,7 @@ function serviceTrackingUpdate(mysqli $db, array $tables, callable $canAccess): 
             $response['history_html'] = serviceTrackingHtml($history, true, (string)$record['status']);
             throw new DomainException('Status telah berubah sejak halaman dibuka. Catatan Anda tetap tersimpan di formulir; muat ulang detail untuk memeriksa perubahan sebelum melanjutkan.');
         }
-        if (!serviceTrackingTransitionAllowed($record['status'], $status)) throw new DomainException('Perubahan status tidak sesuai tahapan pelayanan.');
+        if (!serviceTrackingTransitionAllowed($record['status'], $status, $table)) throw new DomainException('Perubahan status tidak sesuai tahapan pelayanan.');
         $hasFiles = function_exists('dokumen_hasil_has_uploaded_files') && dokumen_hasil_has_uploaded_files();
         if ($hasFiles && !in_array($status, ['diproses', 'selesai'], true)) throw new DomainException('Dokumen hasil hanya dapat diunggah saat Diproses atau Selesai.');
         $changed = $status !== $record['status'];
