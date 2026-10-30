@@ -125,6 +125,14 @@ function addUser() {
         $id_kecamatan = null;
         $id_desa = null;
     }
+
+    // Akun kiosk kantor dipakai bergantian oleh warga: tanpa instansi maupun petugas pendamping.
+    if ($role === 'kiosk') {
+        $id_kua = null;
+        $id_puskes = null;
+        $id_rs = null;
+        $id_petugas = null;
+    }
     
     // Validasi untuk user role: hanya boleh memiliki satu jenis (KUA, Puskesmas, atau Rumah Sakit)
     if ($role === 'user') {
@@ -194,7 +202,7 @@ function addUser() {
             throw new Exception("Prepare statement failed: " . $koneksi->error);
         }
         
-        $stmt->bind_param('sssssisssiiiiss', $nama, $nik, $no_hp, $email, $role, $is_active, $alamat, 
+        $stmt->bind_param('sssssisiiiiiis', $nama, $nik, $no_hp, $email, $role, $is_active, $alamat,
                          $id_kua, $id_puskes, $id_rs, $id_kecamatan, $id_desa, $id_petugas, $hashed_password);
         
         if (!$stmt->execute()) {
@@ -372,6 +380,14 @@ function updateUser($user_id) {
     } else {
         $id_kecamatan = null;
         $id_desa = null;
+    }
+
+    // Akun kiosk kantor dipakai bergantian oleh warga: tanpa instansi maupun petugas pendamping.
+    if ($role === 'kiosk') {
+        $id_kua = null;
+        $id_puskes = null;
+        $id_rs = null;
+        $id_petugas = null;
     }
     
     // Validasi untuk user role: hanya boleh memiliki satu jenis (KUA, Puskesmas, atau Rumah Sakit)

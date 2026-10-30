@@ -722,6 +722,10 @@ switch ($_SESSION['role']) {
         $redirect_url = 'user_dasawisma/dasawisma_dashboard.php';
         break;
 
+    case 'kiosk':
+        $redirect_url = 'kiosk/index.php';
+        break;
+
     case 'petugas_desa':
         $redirect_url = 'user/dashboard_petugas_desa.php';
         error_log("Redirecting PETUGAS_DESA to: " . $redirect_url);

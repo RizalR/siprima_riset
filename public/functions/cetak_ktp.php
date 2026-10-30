@@ -116,6 +116,26 @@ function siprima_cetak_ktp_dokumen_bersama(string $jenis, bool $satuKk = false):
     ] : [];
 }
 
+// Berkas fisik yang diperiksa operator di loket untuk pengajuan tanpa unggahan (kiosk kantor): aturan sama dengan
+// form web, tanpa foto selfie karena pemohon hadir langsung. Foto pemohon memegang KTP-el (mode 1 KK milik orang
+// lain) menjadi KTP-el pemohon itu sendiri. @return ['bersama' => [label], 'per_pemilik' => [i => [label]]]
+function siprima_cetak_ktp_berkas_fisik(string $jenis, bool $satuKk, array $daftarPemilik): array
+{
+    $saring = static function (array $dokumen): array {
+        $hasil = [];
+        foreach ($dokumen as $type => $label) {
+            if ($type === 'selfie_pemohon_ktp') $hasil[] = 'KTP-el Pemohon / Surat Keterangan Hilang KTP-el';
+            elseif (!str_contains($type, 'selfie')) $hasil[] = preg_replace('/^Foto /u', '', $label);
+        }
+        return $hasil;
+    };
+    $perPemilik = [];
+    foreach (array_values($daftarPemilik) as $i => $p) {
+        $perPemilik[$i] = $saring(siprima_cetak_ktp_dokumen_per_orang($jenis, $satuKk, 'line', (string)($p['alasan'] ?? '')));
+    }
+    return ['bersama' => $saring(siprima_cetak_ktp_dokumen_bersama($jenis, $satuKk)), 'per_pemilik' => $perPemilik];
+}
+
 function siprima_cetak_ktp_dokumen_label(string $type): string
 {
     $semua = siprima_cetak_ktp_dokumen_per_orang_semua() + siprima_cetak_ktp_dokumen_bersama('milik_sendiri', true)
@@ -630,7 +650,8 @@ function siprima_cetak_ktp_slot(string $type, string $label, ?int $owner, string
  * Kartu satu pemilik KTP-el: nama, NIK, dan slot berkas miliknya. $nomor null = isi <template> untuk JS.
  * $o: kunci (nama/NIK terkunci dari akun), asal (indeks pemilik di data tersimpan, mode edit),
  *     edit, dokumen (daftar dokumen tersimpan pemilik ini [indeks => dokumen]), urlFn,
- *     per_orang (slot yang dirender; default semua, mode 1 KK tanpa selfie per anggota).
+ *     per_orang (slot yang dirender; default semua, mode 1 KK tanpa selfie per anggota),
+ *     tanpa_dokumen (kiosk kantor: berkas diperiksa fisik di loket, blok dokumen tidak dirender).
  */
 function siprima_cetak_ktp_kartu_pemilik(array $p, ?int $nomor, array $o = []): void
 {
@@ -680,6 +701,7 @@ function siprima_cetak_ktp_kartu_pemilik(array $p, ?int $nomor, array $o = []): 
         </div>
       </div>
       <p class="helper catatan-ganti-foto"<?= $gantiFoto ? '' : ' hidden' ?>><i class="fas fa-info-circle"></i> <strong>Catatan:</strong> untuk mengganti foto, pemilik KTP-el wajib datang langsung ke kantor Disdukcapil untuk pengambilan foto. KTP-el yang baru juga diambil di kantor (tidak bisa dikirim COD).</p>
+      <?php if (empty($o['tanpa_dokumen'])): ?>
       <div class="f-doc-group">
         <h4 class="f-doc-group__judul"><i class="fas fa-exclamation-circle"></i> Dokumen Pemilik Ini</h4>
         <?php
@@ -706,6 +728,7 @@ function siprima_cetak_ktp_kartu_pemilik(array $p, ?int $nomor, array $o = []): 
         }
         ?>
       </div>
+      <?php endif; ?>
     </div>
     <?php
 }

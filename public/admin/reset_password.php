@@ -265,7 +265,8 @@ function buatTemplateEmailResetPassword($data, $resetUrl) {
         'admin' => 'Administrator',
         'operator' => 'Operator',
         'petugas_desa' => 'Petugas Desa',
-        'user' => 'Pengguna'
+        'user' => 'Pengguna',
+        'kiosk' => 'Kiosk Kantor'
     ];
     $role_display = $role_labels[$role] ?? $role;
     
@@ -329,7 +330,8 @@ function buatNotifikasiTelegramReset($data, $resetUrl) {
         'admin' => 'Administrator',
         'operator' => 'Operator',
         'petugas_desa' => 'Petugas Desa',
-        'user' => 'Pengguna'
+        'user' => 'Pengguna',
+        'kiosk' => 'Kiosk Kantor'
     ];
     $role_display = $role_labels[$role] ?? $role;
     

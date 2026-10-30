@@ -1309,6 +1309,7 @@
 }
 .sumber-line { background: #fdecec; color: #b42318; border-color: #f6c9c9; }
 .sumber-add { background: #e6f4ea; color: #1f6b3a; border-color: #bfe3cb; }
+.sumber-kiosk { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
 @media (max-width: 640px) {
     td .sumber-ket { display: none; }
 }

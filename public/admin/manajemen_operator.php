@@ -535,6 +535,7 @@ $csrf_input_html = function_exists('csrf_input')
                         <option value="operator" <?= (isset($_GET['role']) && $_GET['role'] === 'operator') ? 'selected' : '' ?>>Operator</option>
                         <option value="petugas_desa" <?= (isset($_GET['role']) && $_GET['role'] === 'petugas_desa') ? 'selected' : '' ?>>Petugas Desa</option>
                         <option value="user" <?= (isset($_GET['role']) && $_GET['role'] === 'user') ? 'selected' : '' ?>>User</option>
+                        <option value="kiosk" <?= (isset($_GET['role']) && $_GET['role'] === 'kiosk') ? 'selected' : '' ?>>Kiosk Kantor</option>
                     </select>
                     
                     <select class="filter-select" id="kuaFilter" onchange="handleFilter()">
@@ -634,6 +635,8 @@ $csrf_input_html = function_exists('csrf_input')
                                                 <span class="badge bg-primary">Operator</span>
                                             <?php elseif ($user['role'] === 'petugas_desa'): ?>
                                                 <span class="badge bg-cyan">Petugas Desa</span>
+                                            <?php elseif ($user['role'] === 'kiosk'): ?>
+                                                <span class="badge bg-primary">Kiosk Kantor</span>
                                             <?php else: ?>
                                                 <span class="badge bg-warning">User</span>
                                             <?php endif; ?>
@@ -900,6 +903,7 @@ $csrf_input_html = function_exists('csrf_input')
                         <option value="petugas_desa">Petugas Desa</option>
                         <option value="operator">Operator</option>
                         <option value="admin">Admin</option>
+                        <option value="kiosk">Kiosk Kantor (PC layar sentuh)</option>
                     </select>
                 </div>
             </div>

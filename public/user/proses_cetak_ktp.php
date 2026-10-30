@@ -11,6 +11,7 @@ require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
 require_once __DIR__ . '/../functions/sumber_pemohon.php';
 require_once __DIR__ . '/../functions/notifikasi.php';
+require_once __DIR__ . '/../functions/kiosk_qsystem.php';
 
 const KTP_TABEL = 'tb_cetak_ktp';
 $csrf_token_value = csrf_token();
@@ -114,6 +115,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
+    // Nomor antrian gagal terbit (agen/QSystem sempat mati): operator membuat ulang untuk pemohon yang sudah hadir.
+    if ($_POST['action'] === 'buat_nomor_antrian') {
+        $permohonan_id = (int)($_POST['permohonan_id'] ?? 0);
+        $baris = $permohonan_id > 0 ? ktp_ambil_baris($koneksi, $permohonan_id) : null;
+        if ($baris === null || !$boleh_akses($baris)) {
+            $_SESSION['error_message'] = 'Anda tidak memiliki akses ke permohonan ini.';
+        } elseif (!in_array($baris['status'] ?? '', ['diajukan', 'diproses'], true)
+            || (empty($baris['hadir_dikonfirmasi_at']) && ($baris['role_pemohon'] ?? '') !== 'kiosk')) {
+            $_SESSION['error_message'] = 'Nomor antrian hanya untuk pemohon yang sudah hadir dan permohonannya belum selesai.';
+        } else {
+            try {
+                if (kiosk_tiket_permohonan($koneksi, 'ktp', $permohonan_id, (int)($_SESSION['id_user'] ?? 0)) !== null) {
+                    $_SESSION['success_message'] = 'Nomor antrian loket EKTP sedang dibuat.';
+                } else {
+                    $_SESSION['error_message'] = 'Permohonan ini sudah punya nomor antrian atau nomornya masih dibuat.';
+                }
+            } catch (Throwable $e) {
+                error_log('Buat ulang nomor antrian: ' . $e->getMessage());
+                $_SESSION['error_message'] = 'Nomor antrian belum dapat dibuat. Silakan coba lagi.';
+            }
+        }
+        header('Location: proses_cetak_ktp.php' . ($permohonan_id > 0 ? '?detail_id=' . $permohonan_id : ''));
+        exit;
+    }
+
     // Syarat lanjut cetak: front office mengonfirmasi pemohon Ambil di Kantor sudah hadir, atau menolak
     // screenshot pesanan kurir COD yang tidak sah (pemohon diminta mengunggah ulang).
     if (in_array($_POST['action'], ['konfirmasi_hadir', 'tolak_kurir'], true)) {
@@ -144,10 +170,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $hadir ? 'Pemohon hadir di kantor, dikonfirmasi petugas front office' : 'Screenshot pesanan kurir ditolak petugas',
                 $operator_id, (string)($_SESSION['role'] ?? ''), $hadir ? 'hadir_konfirmasi' : 'kurir_tolak', ['actor_name' => (string)($_SESSION['nama'] ?? '')]);
             $_SESSION['success_message'] = $hadir ? 'Kehadiran pemohon dikonfirmasi. KTP-el dapat dicetak.' : 'Konfirmasi kurir ditolak. Pemohon diminta mengunggah ulang pesanan kurir resmi.';
+            // Pemohon yang sudah hadir antri ke loket EKTP: nomor QSystem dibuat otomatis (permohonan kiosk yang sudah
+            // bernomor dilewati). Gagal membuat nomor tidak membatalkan konfirmasi hadir.
+            $nomor_dibuat = false;
+            if ($hadir) {
+                try {
+                    $nomor_dibuat = kiosk_tiket_permohonan($koneksi, 'ktp', $permohonan_id, $operator_id) !== null;
+                } catch (Throwable $e) {
+                    error_log('Nomor antrian konfirmasi hadir gagal: ' . $e->getMessage());
+                }
+                if ($nomor_dibuat) $_SESSION['success_message'] .= ' Nomor antrian loket EKTP sedang dibuat.';
+            }
             try {
                 buatNotifikasi($koneksi, (int)$baris['id_user'],
                     $hadir ? 'Kehadiran di Kantor Dikonfirmasi' : 'Konfirmasi Kurir Ditolak',
                     $hadir ? 'Petugas sudah mengonfirmasi kehadiran Anda di kantor. KTP-el segera dicetak.'
+                        . ($nomor_dibuat ? ' Nomor antrian loket EKTP Anda tampil di menu Status Permohonan.' : '')
                         : 'Screenshot pesanan kurir tidak dapat diterima. Pesan kurir resmi (Gojek/Grab/Maxim/InDrive) lalu unggah ulang screenshotnya.',
                     $hadir ? 'success' : 'warning',
                     notifikasiTargetDetailPemohon($koneksi, (int)$baris['id_user'], $permohonan_id, 'ktp', KTP_TABEL), KTP_TABEL, $permohonan_id);
@@ -241,6 +279,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
 
 // === Detail ===
 $detail_data = null;
+$kiosk_nomor = null;
 $daftar_pemilik = [];
 $grup_dokumen = [];
 $detail_komentar_permohonan = [];
@@ -258,6 +297,12 @@ if (isset($_GET['detail_id'])) {
         $daftar_pemilik = siprima_cetak_ktp_daftar_dari_baris($detail_data);
         $dokumen = json_decode((string)($detail_data['dokumen'] ?? ''), true);
         $grup_dokumen = siprima_cetak_ktp_dokumen_per_pemilik(is_array($dokumen) ? $dokumen : []);
+        // Nomor antrian loket EKTP: dari kiosk atau dibuat saat Konfirmasi Hadir.
+        $kiosk_nomor = kiosk_nomor_permohonan($koneksi, 'ktp', [$detail_id])[$detail_id] ?? null;
+        // Pengajuan kiosk kantor tidak punya unggahan: operator memeriksa berkas asli di loket.
+        if (($detail_data['role_pemohon'] ?? '') === 'kiosk') {
+            $kiosk_berkas = siprima_cetak_ktp_berkas_fisik((string)($detail_data['jenis_permohonan'] ?? ''), !empty($detail_data['satu_kk']), $daftar_pemilik);
+        }
     }
 }
 
@@ -345,6 +390,7 @@ if (!isset($_GET['detail_id'])) {
         $stmtList->execute();
         $submissions = $stmtList->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmtList->close();
+        $kiosk_nomor_daftar = kiosk_nomor_permohonan($koneksi, 'ktp', array_column($submissions, 'id'));
     } else {
         // Biasanya karena migrasi 20261023_cetak_ktp_pengambilan.sql belum dijalankan.
         error_log('Daftar Cetak KTP-el gagal disiapkan: ' . $koneksi->error);
@@ -499,6 +545,35 @@ $dokumen_kartu = static function (array $file): void {
                             <?php if ($sumber_badge = sumberPemohonBadge($detail_data['role_pemohon'] ?? null)): ?>
                             <div class="detail-row"><div class="detail-label">Sumber Pengajuan</div><div class="detail-value"><?= $sumber_badge ?></div></div>
                             <?php endif; ?>
+                            <?php
+                            // Nomor hanya berlaku untuk hari antrian berjalan; pemohon yang sudah hadir (atau dari kiosk) boleh dibuatkan nomor hari ini.
+                            $boleh_nomor = in_array($detail_data['status'] ?? '', ['diajukan', 'diproses'], true)
+                                && (!empty($detail_data['hadir_dikonfirmasi_at']) || ($detail_data['role_pemohon'] ?? '') === 'kiosk');
+                            ?>
+                            <?php if ($kiosk_nomor !== null || $boleh_nomor): ?>
+                            <div class="detail-row"><div class="detail-label">Nomor Antrian</div><div class="detail-value">
+                                <?php if (($kiosk_nomor['status'] ?? '') === 'berhasil'): ?>
+                                <strong><?= esc($kiosk_nomor['nomor']) ?></strong> <small>(loket EKTP, hari ini)</small>
+                                <?php elseif ($kiosk_nomor !== null && $kiosk_nomor['status'] !== 'gagal'): ?>
+                                <strong>Sedang dibuat&hellip;</strong>
+                                <script>setTimeout(function () { window.location.reload(); }, 4000);</script>
+                                <?php else: ?>
+                                <?php if ($kiosk_nomor !== null): ?>
+                                <strong>Belum terbit</strong> <small>(server antrian sempat tidak terjangkau)</small>
+                                <?php else: ?>
+                                <strong>Belum ada nomor hari ini</strong> <small>(nomor hari sebelumnya sudah direset QSystem)</small>
+                                <?php endif; ?>
+                                <?php if ($boleh_nomor): ?>
+                                <form method="POST" style="margin-top:8px">
+                                    <?= csrf_input(); ?>
+                                    <input type="hidden" name="action" value="buat_nomor_antrian">
+                                    <input type="hidden" name="permohonan_id" value="<?= (int)$detail_data['id'] ?>">
+                                    <button type="submit" class="update-btn">Buat Nomor Antrian Hari Ini</button>
+                                </form>
+                                <?php endif; ?>
+                                <?php endif; ?>
+                            </div></div>
+                            <?php endif; ?>
                             <div class="detail-row"><div class="detail-label">NIK Pemohon</div><div class="detail-value"><?= esc($detail_data['nik_pemohon'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">No HP</div><div class="detail-value"><?= esc($detail_data['no_hp'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">Email</div><div class="detail-value"><?= esc($detail_data['email'] ?? '-') ?></div></div>
@@ -644,6 +719,24 @@ $dokumen_kartu = static function (array $file): void {
                         </div>
                         <?php endif; ?>
                     </div>
+
+                    <?php if (isset($kiosk_berkas)): ?>
+                    <div class="dokumen-section">
+                        <h3>Periksa Berkas Fisik di Loket</h3>
+                        <p>Diajukan lewat kiosk kantor tanpa unggahan. Cocokkan berkas asli sesuai jenis
+                            <strong><?= esc(siprima_cetak_ktp_jenis_label($detail_data['jenis_permohonan'] ?? null, !empty($detail_data['satu_kk']))) ?></strong>,
+                            lalu tekan <strong>Konfirmasi Hadir</strong>.</p>
+                        <?php if ($kiosk_berkas['bersama']): ?>
+                        <p><strong>Sekali untuk semua:</strong> <?= esc(implode(', ', $kiosk_berkas['bersama'])) ?></p>
+                        <?php endif; ?>
+                        <ul>
+                            <?php foreach ($daftar_pemilik as $i => $pemilik): ?>
+                            <li>Pemilik <?= $i + 1 ?> &ndash; <?= esc($pemilik['nama']) ?> (NIK: <?= esc($pemilik['nik']) ?>):
+                                <?= esc(implode(', ', $kiosk_berkas['per_pemilik'][$i] ?? [])) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                    <?php endif; ?>
 
                     <!-- Dokumen: bersama (F-1.07 / foto KK) lalu per pemilik -->
                     <?php if (!empty($grup_dokumen['bersama'])): ?>
@@ -897,7 +990,8 @@ $dokumen_kartu = static function (array $file): void {
                                             <small>Pengajuan:</small> <?= esc(formatDate($row['created_at'] ?? '')) ?><br>
                                             <small>Update:</small> <?= esc(formatDate($row['updated_at'] ?? '')) ?>
                                         </td>
-                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?></td>
+                                        <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?>
+                                            <?php if (($kiosk_nomor_daftar[(int)$row['id']]['nomor'] ?? '') !== ''): ?><br><small>Antrian <strong><?= esc($kiosk_nomor_daftar[(int)$row['id']]['nomor']) ?></strong></small><?php endif; ?></td>
                                         <td>
                                             <?= esc($pemilik[0]['nama'] !== '' ? $pemilik[0]['nama'] : '-') ?>
                                             <?php if (count($pemilik) > 1): ?><br><small>dan <?= count($pemilik) - 1 ?> orang lainnya</small><?php endif; ?>

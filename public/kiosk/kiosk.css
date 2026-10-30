@@ -1,0 +1,41 @@
+/* Kiosk kantor (PC layar sentuh): tanpa sidebar, huruf besar, target sentuh minimal 48px. */
+body.kiosk { margin: 0; background: #f1f5f9; font-size: 18px; }
+.kiosk .main, .kiosk .content { margin: 0; padding: 0; }
+.kiosk-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; background: #1e3a8a; color: #fff; }
+.kiosk-bar__judul { color: #fff; font-weight: 700; font-size: 22px; text-decoration: none; }
+.kiosk-bar__jam { font-size: 22px; font-weight: 700; padding: 6px 4px; user-select: none; -webkit-user-select: none; touch-action: none; } /* tekan-tahan 3 detik = logout petugas */
+.kiosk-isi { max-width: 1100px; margin: 24px auto; padding: 0 20px 45vh; } /* ruang bawah: kolom bisa digulir ke atas On-Screen Keyboard Windows 7 */
+.kiosk-judul { font-size: 30px; margin: 8px 0 6px; color: #0f172a; }
+.kiosk-sub { font-size: 19px; color: #475569; margin: 0 0 22px; }
+
+.kiosk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.kiosk-grid form { margin: 0; }
+.kiosk-tombol { display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 100%; min-height: 150px; padding: 22px;
+  border: 2px solid #cbd5e1; border-radius: 18px; background: #fff; color: #0f172a; font-size: 24px; font-weight: 700;
+  text-align: left; text-decoration: none; cursor: pointer; box-shadow: 0 2px 6px rgba(15, 23, 42, .06); }
+.kiosk-tombol small { font-size: 17px; font-weight: 400; color: #475569; }
+.kiosk-tombol:active { transform: scale(.98); }
+.kiosk-tombol--utama { grid-column: 1 / -1; background: #1d4ed8; border-color: #1d4ed8; color: #fff; min-height: 170px; }
+.kiosk-tombol--utama small { color: #dbeafe; }
+.kiosk-tombol[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+
+.kiosk-pesan { padding: 16px 20px; border-radius: 12px; margin-bottom: 18px; font-size: 19px; background: #fef3c7; color: #78350f; }
+.kiosk-pesan--galat { background: #fee2e2; color: #991b1b; }
+
+.kiosk .form-card { max-width: none; margin: 0; padding: 26px; border-radius: 18px; }
+.kiosk .input, .kiosk .select, .kiosk textarea.input { min-height: 56px; font-size: 20px; }
+.kiosk .pilihan-radio label { min-height: 56px; font-size: 19px; }
+.kiosk .btn-primary, .kiosk .btn-secondary { min-height: 60px; padding: 0 30px; font-size: 21px; border-radius: 14px; }
+.kiosk-aksi { display: flex; justify-content: space-between; gap: 16px; margin-top: 26px; }
+.kiosk a.btn-secondary { display: inline-flex; align-items: center; text-decoration: none; }
+
+.kiosk-berkas { margin: 18px 0 0; padding: 18px 22px; border-radius: 14px; background: #eff6ff; border: 1px solid #bfdbfe; }
+.kiosk-berkas h4 { margin: 0 0 8px; font-size: 20px; }
+.kiosk-berkas ul { margin: 6px 0 0; padding-left: 24px; }
+.kiosk-berkas li { margin: 4px 0; }
+
+.kiosk-nomor { text-align: center; background: #fff; border-radius: 22px; padding: 40px 24px; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); }
+.kiosk-nomor__label { font-size: 26px; color: #334155; margin: 0; }
+.kiosk-nomor__angka { font-size: 150px; line-height: 1.1; font-weight: 800; color: #1d4ed8; margin: 12px 0; letter-spacing: 4px; }
+.kiosk-nomor__layanan { font-size: 26px; font-weight: 700; margin: 0 0 18px; }
+.kiosk-nomor__info { font-size: 20px; color: #475569; margin: 6px 0; }

@@ -1,0 +1,184 @@
+<?php
+declare(strict_types=1);
+
+// Kiosk kantor + nomor antrian QSystem (migrasi 20261027_kiosk_qsystem.sql). Kiosk hanya membuat baris
+// tb_qsystem_tugas; agen di LAN kantor mengambil nomor di QSystem lalu melaporkannya (public/api/qsystem_agent.php).
+// Akun kiosk dipakai bergantian oleh banyak warga, jadi kiosk tidak punya daftar riwayat: layar nomor hanya
+// membuka tugas terakhir yang tercatat di sesi kiosk itu sendiri.
+
+const KIOSK_TUGAS_MAKS_MENIT = 15;
+const KIOSK_JEDA_DETIK = 5;
+const KIOSK_NOMOR_TUNGGU_DETIK = 20;
+// Agen hanya menerima tugas yang lebih muda dari ini, agar tidak ada nomor terbit setelah layar kiosk menyatakan gagal.
+const KIOSK_TUGAS_AGEN_DETIK = 15;
+// Samakan dengan "Start time of requests" di Admin QSystem (tab Network and timeouts): pada jam ini QSystem menghapus
+// semua antrian dan nomor kembali ke 1, sehingga nomor sebelum jam ini tidak berlaku lagi.
+const KIOSK_QSYSTEM_JAM_MULAI = '08:00';
+
+// Awal "hari antrian" yang sedang berjalan (epoch): hari ini pukul jam mulai WITA, atau kemarin bila belum sampai jam itu.
+function kiosk_awal_hari_antrian(?int $sekarang = null): int
+{
+    $zona = new DateTimeZone('Asia/Makassar');
+    $kini = (new DateTimeImmutable('@' . ($sekarang ?? time())))->setTimezone($zona);
+    [$jam, $menit] = array_map('intval', explode(':', KIOSK_QSYSTEM_JAM_MULAI));
+    $awal = $kini->setTime($jam, $menit);
+    return ($kini < $awal ? $awal->modify('-1 day') : $awal)->getTimestamp();
+}
+
+function kiosk_layanan(): array
+{
+    return require __DIR__ . '/../../app/config/kiosk_layanan.php';
+}
+
+// NIK tersamar untuk layar kiosk: 4 digit awal dan 4 digit akhir.
+function kiosk_nik_samar(string $nik): string
+{
+    return strlen($nik) === 16 ? substr($nik, 0, 4) . str_repeat('*', 8) . substr($nik, -4) : '****';
+}
+
+/**
+ * Data pemohon yang datang ke kiosk (pengganti data akun pada form web). No HP opsional.
+ * Hasil bersih ditulis ke $pemohon = ['nama','nik','no_hp'].
+ */
+function kiosk_validasi_pemohon(array $post, ?array &$pemohon): array
+{
+    $nama = siprima_cetak_ktp_bersihkan(is_string($post['pemohon_nama'] ?? null) ? $post['pemohon_nama'] : '', 100);
+    $nik = is_string($post['pemohon_nik'] ?? null) ? trim($post['pemohon_nik']) : '';
+    $noHp = preg_replace('/[\s.\-]/u', '', is_string($post['pemohon_hp'] ?? null) ? $post['pemohon_hp'] : '') ?? '';
+    $errors = [];
+    if ($nama === '') $errors[] = 'Nama pemohon wajib diisi.';
+    if (preg_match('/^[0-9]{16}$/D', $nik) !== 1) $errors[] = 'NIK pemohon harus 16 digit angka.';
+    if ($noHp !== '' && preg_match('/^(?:\+62|62|0)8[0-9]{7,12}$/D', $noHp) !== 1) $errors[] = 'Nomor HP tidak valid. Contoh: 081234567890.';
+    $pemohon = $errors ? null : ['nama' => $nama, 'nik' => $nik, 'no_hp' => $noHp];
+    return $errors;
+}
+
+function kiosk_buat_tugas(mysqli $db, string $layanan, int $idUser, ?int $idPermohonan = null): int
+{
+    $stmt = $db->prepare("INSERT INTO tb_qsystem_tugas (aksi, layanan, id_permohonan, id_user, status) VALUES ('tiket', ?, ?, ?, 'menunggu')");
+    if (!$stmt) throw new RuntimeException('Tugas antrian tidak dapat disiapkan.');
+    $stmt->bind_param('sii', $layanan, $idPermohonan, $idUser);
+    if (!$stmt->execute()) throw new RuntimeException('Tugas antrian tidak dapat disimpan.');
+    $id = (int)$stmt->insert_id;
+    $stmt->close();
+    return $id;
+}
+
+// Tugas yang tercatat di sesi kiosk ini, milik akun ini, dan belum kedaluwarsa; null bila bukan.
+function kiosk_tugas_sesi(mysqli $db, array $session, int $idUser): ?array
+{
+    $id = (int)($session['kiosk_tugas'] ?? 0);
+    if ($id <= 0 || $idUser <= 0) return null;
+    $stmt = $db->prepare('SELECT id, layanan, id_permohonan, status, nomor_tiket, created_at,
+            TIMESTAMPDIFF(SECOND, created_at, NOW()) AS umur_detik
+        FROM tb_qsystem_tugas WHERE id = ? AND id_user = ? AND created_at >= NOW() - INTERVAL ' . KIOSK_TUGAS_MAKS_MENIT . ' MINUTE LIMIT 1');
+    if (!$stmt) return null;
+    $stmt->bind_param('ii', $id, $idUser);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ?: null;
+}
+
+// Tugas yang tidak diambil agen tepat waktu, atau macet di agen lebih dari 1 menit, dinyatakan gagal. Dipanggil juga
+// saat membaca status agar layar operator tidak menunggu tugas yang agennya sedang mati.
+function kiosk_tugas_kedaluwarsa(mysqli $db): void
+{
+    $db->query("UPDATE tb_qsystem_tugas SET status = 'gagal', pesan = 'Kedaluwarsa sebelum diproses agen'
+        WHERE (status = 'menunggu' AND created_at < NOW() - INTERVAL " . KIOSK_TUGAS_AGEN_DETIK . " SECOND)
+           OR (status = 'diproses' AND updated_at < NOW() - INTERVAL 60 SECOND)");
+}
+
+/**
+ * Agen: tugas yang siap dikerjakan, langsung ditandai 'diproses'. Tugas yang terlalu lama menunggu, atau macet di
+ * agen lebih dari 1 menit, dinyatakan gagal (layar kiosk sudah meminta warga lapor ke petugas).
+ * @return array [{id, aksi, layanan}]
+ */
+function kiosk_agen_ambil(mysqli $db, int $batas = 10): array
+{
+    kiosk_tugas_kedaluwarsa($db);
+    $db->begin_transaction();
+    try {
+        $stmt = $db->prepare("SELECT id, aksi, layanan FROM tb_qsystem_tugas WHERE status = 'menunggu' ORDER BY id LIMIT ? FOR UPDATE");
+        $stmt->bind_param('i', $batas);
+        $stmt->execute();
+        $tugas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        if ($tugas) {
+            $ids = array_map('intval', array_column($tugas, 'id'));
+            $up = $db->prepare("UPDATE tb_qsystem_tugas SET status = 'diproses', dikunci_at = NOW() WHERE id IN ("
+                . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $up->bind_param(str_repeat('i', count($ids)), ...$ids);
+            $up->execute();
+            $up->close();
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollback();
+        throw $e;
+    }
+    return array_map(static fn($t) => ['id' => (int)$t['id'], 'aksi' => (string)$t['aksi'], 'layanan' => (string)$t['layanan']], $tugas);
+}
+
+// Agen: hasil satu tugas. Hanya tugas berstatus 'diproses' yang dapat dilaporkan; false bila isian tidak sah.
+function kiosk_agen_lapor(mysqli $db, int $id, string $status, string $nomor, string $pesan): bool
+{
+    if ($id <= 0 || !in_array($status, ['berhasil', 'gagal'], true)) return false;
+    if ($status === 'berhasil' && preg_match('/^[A-Za-z0-9-]{1,20}$/D', $nomor) !== 1) return false;
+    $nomor = $status === 'berhasil' ? strtoupper($nomor) : null;
+    $pesan = mb_substr($pesan, 0, 255, 'UTF-8');
+    $stmt = $db->prepare("UPDATE tb_qsystem_tugas SET status = ?, nomor_tiket = ?, pesan = ? WHERE id = ? AND status = 'diproses'");
+    $stmt->bind_param('sssi', $status, $nomor, $pesan, $id);
+    $stmt->execute();
+    $ok = $stmt->affected_rows === 1;
+    $stmt->close();
+    return $ok;
+}
+
+/**
+ * Tugas nomor antrian terakhir per permohonan pada hari antrian berjalan (dari kiosk maupun Konfirmasi Hadir front
+ * office). Nomor hari sebelumnya sudah dihapus QSystem, jadi diabaikan. UNIX_TIMESTAMP pada kolom TIMESTAMP tidak
+ * bergantung zona waktu sesi MySQL.
+ * @return array id_permohonan => ['status' => menunggu|diproses|berhasil|gagal, 'nomor' => 'E62' atau '']
+ */
+function kiosk_nomor_permohonan(mysqli $db, string $layanan, array $idPermohonan): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $idPermohonan))));
+    if (!$ids) return [];
+    kiosk_tugas_kedaluwarsa($db);
+    $stmt = $db->prepare('SELECT id_permohonan, status, nomor_tiket FROM tb_qsystem_tugas WHERE layanan = ? AND UNIX_TIMESTAMP(created_at) >= ? AND id_permohonan IN ('
+        . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+    if (!$stmt) return [];
+    $awal = kiosk_awal_hari_antrian();
+    $stmt->bind_param('si' . str_repeat('i', count($ids)), $layanan, $awal, ...$ids);
+    $stmt->execute();
+    $peta = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $peta[(int)$r['id_permohonan']] = ['status' => (string)$r['status'], 'nomor' => (string)($r['nomor_tiket'] ?? '')];
+    }
+    $stmt->close();
+    return $peta;
+}
+
+/**
+ * Nomor antrian untuk permohonan yang pemohonnya sudah di kantor (Konfirmasi Hadir front office). Tidak membuat
+ * tugas baru bila permohonan sudah punya nomor atau masih menunggu agen; tugas yang gagal boleh diulang.
+ * @return int|null id tugas baru, null bila sudah ada
+ */
+function kiosk_tiket_permohonan(mysqli $db, string $layanan, int $idPermohonan, int $idUser): ?int
+{
+    $terakhir = kiosk_nomor_permohonan($db, $layanan, [$idPermohonan])[$idPermohonan]['status'] ?? null;
+    if (in_array($terakhir, ['menunggu', 'diproses', 'berhasil'], true)) return null;
+    return kiosk_buat_tugas($db, $layanan, $idUser, $idPermohonan);
+}
+
+// Kotak nomor antrian loket EKTP pada kartu Status Permohonan; kosong bila nomor belum terbit atau permohonan sudah selesai.
+function kiosk_pesan_nomor_antrian(array $peta, array $row, string $kelas): string
+{
+    if (($row['jenis'] ?? '') !== 'ktp' || !in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) return '';
+    $info = $peta[(int)($row['id'] ?? 0)] ?? null;
+    if ($info === null || $info['status'] !== 'berhasil' || $info['nomor'] === '') return '';
+    return '<div class="' . htmlspecialchars($kelas, ENT_QUOTES, 'UTF-8') . '" style="background:#e0f2fe;border-left-color:#0369a1;color:#0c4a6e">'
+        . '<strong>Nomor antrian loket EKTP: ' . htmlspecialchars($info['nomor'], ENT_QUOTES, 'UTF-8') . '</strong>'
+        . ' &ndash; tunggu nomor Anda dipanggil di loket.</div>';
+}

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
 require_once __DIR__ . '/../functions/antrian_permohonan.php';
+require_once __DIR__ . '/../functions/kiosk_qsystem.php';
 
 $has_resubmitted_kelahiran = false;
 $has_resubmitted_kematian = false;
@@ -344,6 +345,8 @@ unset($permohonan_row);
 $antrian_map = antrianPermohonanMap($koneksi, $permohonan);
 // Cetak KTP-el Ambil di Kantor: pemberitahuan lapor ke petugas front office langsung di kartu.
 $ktp_ambil_map = siprima_cetak_ktp_info_pengambilan($koneksi, $permohonan, $user_id);
+// Nomor antrian loket EKTP (dibuat saat front office Konfirmasi Hadir); id hanya dari baris KTP milik akun ini.
+$ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'ktp'), 'id'));
 
 // Function to get status badge color
 function getStatusBadge($status, $jenis = '') {
@@ -808,6 +811,7 @@ $statsQuery->close();
                       </div>
 
                       <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'petugas-permohonan-card__reason', true) ?>
+                      <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'petugas-permohonan-card__reason') ?>
 
                       <?php if (!empty($row['alasan'])): ?>
                         <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
