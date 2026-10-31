@@ -10,6 +10,7 @@ declare(strict_types=1);
 const CETAK_KTP_JENIS_DEFAULT = 'milik_sendiri';
 const CETAK_KTP_LABEL_LAYANAN = 'Cetak KTP-el';
 const CETAK_KTP_LABEL_SELESAI = 'Selesai – KTP-el siap diambil';
+const CETAK_KTP_LABEL_DITERIMA = 'Selesai – KTP-el sudah diterima';
 const CETAK_KTP_MAKS_PEMILIK = 10;
 
 function siprima_cetak_ktp_jenis_options(): array
@@ -333,10 +334,11 @@ function siprima_cetak_ktp_dokumen_per_pemilik(array $dokumen): array
 }
 
 // Status untuk tampilan: selesai pada layanan ini berarti kartu siap diambil.
-function siprima_cetak_ktp_status_label(?string $status): string
+// $tahap: tahap_pengambilan; setelah tahap terakhir ditandai operator, pemohon melihat KTP-el sudah diterima.
+function siprima_cetak_ktp_status_label(?string $status, ?string $tahap = null): string
 {
     $status = strtolower(trim((string)$status));
-    if ($status === 'selesai') return CETAK_KTP_LABEL_SELESAI;
+    if ($status === 'selesai') return siprima_cetak_ktp_tahap_final($tahap) ? CETAK_KTP_LABEL_DITERIMA : CETAK_KTP_LABEL_SELESAI;
     return $status === '' ? '-' : ucfirst($status);
 }
 
@@ -360,16 +362,51 @@ function siprima_cetak_ktp_tahap_label(?string $tahap): string
 // Urutan tahap yang ditandai operator untuk tiap cara pengambilan.
 function siprima_cetak_ktp_tahap_urutan(?string $metode): array
 {
-    return ['ambil_kantor' => ['sudah_diambil'], 'cod' => ['dikirim', 'diterima']][(string)$metode] ?? [];
+    return ['ambil_kantor' => ['sudah_diambil'], 'cod' => ['diterima']][(string)$metode] ?? [];
 }
 
 // Tahap berikutnya yang boleh ditandai operator; null bila belum memilih, tahap tidak dikenal, atau sudah final.
 function siprima_cetak_ktp_tahap_berikutnya(?string $metode, ?string $tahap): ?string
 {
+    // Data lama yang ditandai Dikirim sebelum COD menjadi satu tahap tetap bisa ditandai Diterima.
+    if ($metode === 'cod' && $tahap === 'dikirim') return 'diterima';
     $urutan = siprima_cetak_ktp_tahap_urutan($metode);
     if ((string)$tahap === '') return $urutan[0] ?? null;
     $posisi = array_search($tahap, $urutan, true);
     return $posisi === false ? null : ($urutan[$posisi + 1] ?? null);
+}
+
+// Tahap terakhir: KTP-el sudah sampai ke pengambil/penerima ('dikirim' pada data lama belum termasuk).
+function siprima_cetak_ktp_tahap_final(?string $tahap): bool
+{
+    return in_array($tahap, ['sudah_diambil', 'diterima'], true);
+}
+
+// Bukti saat operator menandai tahap terakhir (migrasi 20261101_cetak_ktp_bukti_pengambilan.sql).
+// Nama wajib untuk pengambil di kantor dan penerima COD, dan juga tampil ke pemohon. Foto hanya COD, hanya untuk operator.
+function siprima_cetak_ktp_tahap_wajib_nama(?string $tahap): bool
+{
+    return siprima_cetak_ktp_tahap_final($tahap);
+}
+
+function siprima_cetak_ktp_tahap_wajib_foto(?string $tahap): bool
+{
+    return $tahap === 'diterima';
+}
+
+function siprima_cetak_ktp_label_pengambil(?string $metode): string
+{
+    return $metode === 'cod' ? 'Nama Penerima' : 'Nama Pengambil';
+}
+
+function siprima_cetak_ktp_bukti_pengambilan_aktif(mysqli $db): bool
+{
+    static $aktif = null;
+    if ($aktif === null) {
+        $res = $db->query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tb_cetak_ktp' AND COLUMN_NAME IN ('nama_pengambil','bukti_pengambilan')");
+        $aktif = $res && (int)($res->fetch_assoc()['n'] ?? 0) === 2;
+    }
+    return $aktif;
 }
 
 // Cara pengambilan kini dipilih saat mengajukan. Memilih setelah selesai hanya untuk pengajuan lama yang
@@ -382,7 +419,7 @@ function siprima_cetak_ktp_boleh_ganti_pilihan(array $row): bool
 
 // === Syarat lanjut cetak (migrasi 20261026_cetak_ktp_syarat_cetak.sql) ===
 // Ambil di Kantor: pemohon lapor ke petugas front office (operator) yang mengonfirmasi kehadirannya.
-// COD: pemohon memesan kurir resmi sendiri lalu mengunggah screenshot pesanannya.
+// COD: pemohon memesan kurir resmi sendiri dan mengunggah screenshot pesanannya, lalu kurir lapor ke front office.
 function siprima_cetak_ktp_kurir_options(): array
 {
     return ['gojek' => 'Gojek', 'grab' => 'Grab', 'maxim' => 'Maxim', 'indrive' => 'InDrive'];
@@ -414,6 +451,9 @@ function siprima_cetak_ktp_syarat_cetak_kurang(array $row): ?string
     if ($metode === 'cod' && (empty($row['kurir']) || empty($row['bukti_kurir']) || empty($row['kurir_dikonfirmasi_at']))) {
         return 'Pemohon memilih COD: tunggu pemohon mengonfirmasi pesanan kurir resmi beserta screenshot sebelum permohonan diproses.';
     }
+    if ($metode === 'cod' && empty($row['hadir_dikonfirmasi_at'])) {
+        return 'Pemohon memilih COD: konfirmasi dulu kehadiran kurir di kantor (Konfirmasi Hadir) sebelum permohonan diproses.';
+    }
     return null;
 }
 
@@ -425,24 +465,28 @@ function siprima_cetak_ktp_syarat_teks(array $row): string
         return empty($row['hadir_dikonfirmasi_at']) ? 'Menunggu pemohon hadir di kantor dan lapor ke petugas front office' : 'Kehadiran di kantor sudah dikonfirmasi';
     }
     if ($metode === 'cod') {
-        return siprima_cetak_ktp_syarat_cetak_kurang($row) === null ? 'Pesanan kurir ' . siprima_cetak_ktp_kurir_label($row['kurir'] ?? null) . ' sudah dikonfirmasi' : 'Menunggu pemohon mengonfirmasi pesanan kurir resmi';
+        $kurir = siprima_cetak_ktp_kurir_label($row['kurir'] ?? null);
+        if (empty($row['kurir']) || empty($row['bukti_kurir']) || empty($row['kurir_dikonfirmasi_at'])) return 'Menunggu pemohon mengonfirmasi pesanan kurir resmi';
+        return empty($row['hadir_dikonfirmasi_at']) ? 'Menunggu kurir ' . $kurir . ' lapor ke petugas front office' : 'Kurir ' . $kurir . ' sudah hadir di kantor';
     }
     return '';
 }
 
 /**
- * Cara pengambilan & konfirmasi hadir untuk kartu Status Permohonan (query kartu tidak memuat kolom ini).
- * Hanya baris KTP berstatus diajukan/diproses milik $userId. @return array id => ['metode_pengambilan','hadir_dikonfirmasi_at']
+ * Cara pengambilan, konfirmasi hadir, dan tahap untuk kartu Status Permohonan (query kartu tidak memuat kolom ini).
+ * Hanya baris KTP berstatus diajukan/diproses/selesai milik $userId.
+ * @return array id => ['metode_pengambilan','hadir_dikonfirmasi_at','tahap_pengambilan','nama_pengambil']
  */
 function siprima_cetak_ktp_info_pengambilan(mysqli $db, array $rows, int $userId): array
 {
     $ids = [];
     foreach ($rows as $row) {
-        if (($row['jenis'] ?? '') === 'ktp' && in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) $ids[] = (int)$row['id'];
+        if (($row['jenis'] ?? '') === 'ktp' && in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses', 'selesai'], true)) $ids[] = (int)$row['id'];
     }
     if (!$ids || $userId <= 0 || !siprima_cetak_ktp_syarat_aktif($db)) return [];
     $ids = array_values(array_unique($ids));
-    $stmt = $db->prepare('SELECT id, metode_pengambilan, hadir_dikonfirmasi_at FROM tb_cetak_ktp WHERE id IN ('
+    $kolomNama = siprima_cetak_ktp_bukti_pengambilan_aktif($db) ? 'nama_pengambil' : 'NULL AS nama_pengambil';
+    $stmt = $db->prepare('SELECT id, metode_pengambilan, hadir_dikonfirmasi_at, tahap_pengambilan, ' . $kolomNama . ' FROM tb_cetak_ktp WHERE id IN ('
         . implode(',', array_fill(0, count($ids), '?')) . ') AND id_user = ?');
     if (!$stmt) return [];
     $stmt->bind_param(str_repeat('i', count($ids) + 1), ...array_merge($ids, [$userId]));
@@ -464,6 +508,18 @@ function siprima_cetak_ktp_pesan_front_office(array $peta, array $row, string $k
         : 'Datang ke kantor Disdukcapil dan lapor ke petugas front office dengan menyebut nama dan NIK pemilik KTP-el. KTP-el dicetak setelah petugas mengonfirmasi kehadiran Anda.';
     return '<div class="' . htmlspecialchars($kelas, ENT_QUOTES, 'UTF-8') . '" style="background:#fef3c7;border-left-color:#d97706;color:#78350f">'
         . '<strong>Ambil di Kantor:</strong> ' . htmlspecialchars($teks, ENT_QUOTES, 'UTF-8') . '</div>';
+}
+
+// Nama pengambil/penerima pada kartu status setelah tahap terakhir ditandai; data lama tanpa nama tidak menampilkan apa pun.
+function siprima_cetak_ktp_pesan_diterima(array $peta, array $row, string $kelas): string
+{
+    if (($row['jenis'] ?? '') !== 'ktp' || strtolower((string)($row['status'] ?? '')) !== 'selesai') return '';
+    $info = $peta[(int)($row['id'] ?? 0)] ?? null;
+    $nama = (string)($info['nama_pengambil'] ?? '');
+    if ($info === null || $nama === '' || !siprima_cetak_ktp_tahap_final($info['tahap_pengambilan'] ?? null)) return '';
+    $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    return '<div class="' . $esc($kelas) . '" style="background:#dcfce7;border-left-color:#16a34a;color:#14532d">'
+        . '<strong>' . $esc(siprima_cetak_ktp_label_pengambil($info['metode_pengambilan'] ?? null)) . ':</strong> ' . $esc($nama) . '</div>';
 }
 
 // Ada pemilik yang mengganti foto pada daftar pemilik (hasil validasi form atau dari baris tersimpan).
@@ -506,7 +562,7 @@ function siprima_cetak_ktp_form_pengambilan(array $isian): void
       </div>
     </fieldset>
     <p class="helper"><strong>Ambil di Kantor:</strong> permohonan baru dicetak setelah Anda datang ke kantor Disdukcapil dan lapor ke petugas front office.</p>
-    <p class="helper"><strong>COD:</strong> permohonan baru dicetak setelah Anda memesan kurir resmi (Gojek, Grab, Maxim, atau InDrive) dan mengunggah screenshot pesanannya di menu Status Permohonan. Ongkos dibayar langsung kepada kurir. Pemilik yang mengganti foto wajib memilih Ambil di Kantor.</p>
+    <p class="helper"><strong>COD:</strong> permohonan baru dicetak setelah Anda memesan kurir resmi (Gojek, Grab, Maxim, atau InDrive), mengunggah screenshot pesanannya di menu Status Permohonan, dan kurir lapor ke petugas front office di kantor. Ongkos dibayar langsung kepada kurir. Pemilik yang mengganti foto wajib memilih Ambil di Kantor.</p>
     <div id="ambilCod"<?= $metode === 'cod' ? '' : ' hidden' ?>>
       <div>
         <label class="field-label" for="ambilAlamat">Alamat pengiriman lengkap <span style="color:red">*</span></label>

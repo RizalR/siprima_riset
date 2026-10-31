@@ -27,6 +27,13 @@ if ($error === '') {
     try { $data = kinerjaLoad($koneksi,$start->getTimestamp(),$until,$service,$unit); }
     catch (Throwable $e) { $error = 'Data kinerja belum dapat dimuat. Periksa ketersediaan tabel dan kolom riwayat pelayanan.'; }
 }
+if ($error === '' && kparam('export') === 'excel') {
+    header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="kinerja_operator_'.$start->format('Ymd').'_'.$end->format('Ymd').'.xls"');
+    echo kinerjaExcel($data, $start->format('d/m/Y').' s.d. '.$end->format('d/m/Y'),
+        'Unit: '.($unit ?: 'Semua unit').' | Layanan: '.($service !== '' ? $services[$service][0] : 'Semua layanan'));
+    exit;
+}
 function klink(array $changes = []): string {
     global $startText,$endText,$service,$unit,$operator;
     return '?'.http_build_query(array_merge(['from'=>$startText,'to'=>$endText,'service'=>$service,'unit'=>$unit,'operator'=>$operator],$changes));
@@ -75,6 +82,7 @@ $stats = $selected ?? ($data['total'] ?? kinerjaEmpty());
     <label>Jenis layanan<select name="service"><option value="">Semua layanan</option><?php foreach($services as $key=>[$label,$group]): ?><option value="<?=ke($key)?>" <?=$service===$key?'selected':''?>><?=ke($label)?></option><?php endforeach; ?></select></label>
     <?php if($operator): ?><input type="hidden" name="operator" value="<?=$operator?>"><?php endif; ?>
     <button class="button" type="submit">Tampilkan</button><a class="button secondary" href="kinerja_operator.php">Reset</a>
+    <?php if(!$error): ?><a class="button secondary" href="<?=ke(klink(['export'=>'excel']))?>">Export Excel</a><?php endif; ?>
 </form>
 <?php if($error): ?><p class="notice error" role="alert"><?=ke($error)?></p><?php else: ?>
 <?php if(!$data['history']): ?><p class="notice">Riwayat pelayanan belum tersedia. Data lama belum dapat dinilai per operator.</p><?php endif; ?>

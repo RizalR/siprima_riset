@@ -189,3 +189,34 @@ function kinerjaLoad(mysqli $db, int $from, int $until, string $service, string 
     }
     return $data;
 }
+/** Per-operator recap as an HTML table served as .xls (same pattern as admin/export_laporan.php). */
+function kinerjaExcel(array $data, string $periode, string $filter): string {
+    $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $row = static function (string $no, string $name, array $s) use ($e): string {
+        $total = $s['selesai'] + $s['ditolak'] + $s['diproses'];
+        $pct = static fn(int $n): string => ($total ? number_format(100 * $n / $total, 2, ',', '.') : '0,00').'%';
+        return '<tr><td>'.$no.'</td><td>'.$e($name).'</td><td>'.$total.'</td>'
+            .'<td>'.$s['selesai'].'</td><td>'.$pct($s['selesai']).'</td>'
+            .'<td>'.$s['ditolak'].'</td><td>'.$pct($s['ditolak']).'</td>'
+            .'<td>'.$s['diproses'].'</td><td>'.$pct($s['diproses']).'</td>'
+            .'<td>'.$e(kinerjaDuration(kinerjaMean($s['durations']))).'</td>'
+            .'<td>'.$e(kinerjaDuration(kinerjaMedian($s['durations']))).'</td>'
+            .'<td>'.count($s['durations']).' / '.$s['selesai'].'</td>'
+            .'<td>'.(!empty($s['service_ratings']) ? number_format(kinerjaMean($s['service_ratings']), 1, ',', '.').' / 5' : 'Belum dinilai').'</td>'
+            .'<td>'.count($s['service_ratings'] ?? []).'</td></tr>';
+    };
+    $html = "\xEF\xBB\xBF<html><head><meta charset=\"utf-8\"><style>table{border-collapse:collapse}th,td{border:1px solid #777;padding:6px}th{background:#e8eef5}</style></head><body>"
+        .'<h3>Rekap Kinerja Operator</h3><p>Periode: '.$e($periode).' | '.$e($filter).'</p>'
+        .'<table><thead><tr><th>No</th><th>Operator</th><th>Total Siklus</th><th>Selesai</th><th>% Selesai</th>'
+        .'<th>Ditolak</th><th>% Ditolak</th><th>Masih Diproses</th><th>% Diproses</th>'
+        .'<th>Rata-rata Waktu</th><th>Median Waktu</th><th>Sampel Waktu</th><th>Nilai Pelayanan</th><th>Jumlah Tanggapan</th></tr></thead><tbody>';
+    $no = 1;
+    foreach ($data['operators'] as $s) $html .= $row((string)$no++, $s['name'], $s);
+    $html .= str_replace('<tr>', '<tr style="font-weight:bold">', $row('', 'Total', $data['total']));
+    return $html.'</tbody></table>'
+        .'<p>Persentase = jumlah status ÷ total siklus (selesai + ditolak + masih diproses). Selesai dan ditolak dihitung berdasarkan tanggal keputusan dalam periode; masih diproses adalah posisi pada akhir periode.</p>'
+        .'<p>Waktu pelayanan = waktu kalender sejak mulai diproses sampai selesai, termasuk waktu menunggu. Sampel waktu = siklus selesai yang waktunya lengkap.</p>'
+        .'<p>Nilai pelayanan = rata-rata rating pelayanan (1–5) dari tanggapan pemohon pada siklus selesai dalam periode ini. Rating aplikasi tidak dihitung.</p>'
+        .'<p>'.count($data['excluded']).' siklus tidak dinilai per individu (pekerjaan bersama, identitas pelaku belum lengkap, atau status tidak cocok dengan riwayat).</p>'
+        .'</body></html>';
+}

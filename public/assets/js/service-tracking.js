@@ -3,6 +3,7 @@
     // Peta transisi dari server (service_tracking_form.php) bila ada; default sama dengan serviceTrackingTransitionAllowed.
     let transitions = null;
     const allowed = status => ((transitions || {diajukan: ['diajukan', 'diproses'], diproses: ['diproses', 'selesai', 'ditolak'], selesai: ['selesai'], ditolak: ['ditolak']})[status] || []);
+    const PESAN_MUAT_ULANG = 'siprima-status-pesan';
     function toggle(select) {
         const form = select.closest('form');
         if (!form) return;
@@ -35,6 +36,13 @@
         const form = document.querySelector('form.status-form');
         if (!form) return;
         form.dataset.serviceTracking = '1';
+        // Pesan hasil dari sebelum muat ulang otomatis (lihat handler submit).
+        try {
+            const pesan = window.sessionStorage.getItem(PESAN_MUAT_ULANG);
+            const tempat = document.getElementById('service-tracking-message');
+            if (pesan && tempat) { tempat.style.color = '#166534'; tempat.textContent = pesan; }
+            window.sessionStorage.removeItem(PESAN_MUAT_ULANG);
+        } catch (error) { /* Penyimpanan browser diblokir: hanya pesannya yang tidak tampil. */ }
         for (const [name, value] of Object.entries({expected_status: state.status, history_version: state.version, status_ajax: '1'})) {
             const input = form.querySelector('input[name="' + name + '"]') || document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input);
         }
@@ -57,6 +65,10 @@
         if (!form.matches('form[data-service-tracking]')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         if (form.dataset.statusBusy || !form.reportValidity()) return;
+        const statusLama = form.elements.expected_status.value;
+        // Halaman boleh meminta konfirmasi sebelum Selesai lewat data-konfirmasi-selesai.
+        if (form.dataset.konfirmasiSelesai && form.elements.status.value === 'selesai' && statusLama !== 'selesai'
+            && !window.confirm(form.dataset.konfirmasiSelesai)) return;
         const message = document.getElementById('service-tracking-message');
         const button = form.querySelector('button[type="submit"]');
         const note = form.elements.alasan;
@@ -83,6 +95,12 @@
             });
             if (!data.partial && note.value === submittedNote) note.value = '';
             if (upload && data.files_uploaded) upload.value = '';
+            // Kartu yang dirender server mengikuti status baru: halaman dengan data-muat-ulang-status dimuat ulang.
+            if (form.dataset.muatUlangStatus && data.status !== statusLama && !data.partial) {
+                try { window.sessionStorage.setItem(PESAN_MUAT_ULANG, data.message); } catch (error) { /* Status sudah tersimpan; hanya pesannya yang tidak tampil. */ }
+                window.location.reload();
+                return;
+            }
             message.style.color = data.partial ? '#92400e' : '#166534'; message.textContent = data.message;
             if (data.files_uploaded) {
                 const link = document.createElement('a'); link.href = window.location.href; link.textContent = ' Lihat daftar dokumen terbaru'; message.appendChild(link);

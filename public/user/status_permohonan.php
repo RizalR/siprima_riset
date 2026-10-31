@@ -370,10 +370,10 @@ $ktp_ambil_map = siprima_cetak_ktp_info_pengambilan($koneksi, $permohonan, $user
 $ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'ktp'), 'id'));
 
 // Function to get status badge color
-function getStatusBadge($status, $jenis = '') {
-    // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil.
+function getStatusBadge($status, $jenis = '', $tahap = null) {
+    // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil, lalu sudah diterima setelah operator menandainya.
     if ($jenis === 'ktp' && $status === 'selesai') {
-        return '<span data-status-value="selesai" class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . esc(CETAK_KTP_LABEL_SELESAI) . '</span>';
+        return '<span data-status-value="selesai" class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . esc(siprima_cetak_ktp_status_label($status, $tahap)) . '</span>';
     }
     switch ($status) {
         case 'diajukan':
@@ -904,7 +904,7 @@ foreach ($stats as $typeStats) {
                       <?= getJenisBadge($row['jenis']) ?>
                       <?= antrianPermohonanBadge($antrian_map, $row) ?>
                     </div>
-                    <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
+                    <?= getStatusBadge($row['status'], (string)$row['jenis'], $ktp_ambil_map[(int)$row['id']]['tahap_pengambilan'] ?? null) ?>
                   </div>
 
                   <h3><?= esc($row['nama']) ?></h3>
@@ -919,6 +919,7 @@ foreach ($stats as $typeStats) {
                   </div>
 
                   <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'mobile-rejection-reason') ?>
+                  <?= siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row, 'mobile-rejection-reason') ?>
                   <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'mobile-rejection-reason') ?>
 
                   <?php if (!empty($row['alasan'])): ?>
@@ -987,7 +988,7 @@ foreach ($stats as $typeStats) {
                         <?= getJenisBadge($row['jenis']) ?>
                         <?= antrianPermohonanBadge($antrian_map, $row) ?>
                       </div>
-                      <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
+                      <?= getStatusBadge($row['status'], (string)$row['jenis'], $ktp_ambil_map[(int)$row['id']]['tahap_pengambilan'] ?? null) ?>
                     </header>
 
                     <div class="desktop-permohonan-card__body">
@@ -1007,6 +1008,7 @@ foreach ($stats as $typeStats) {
                         </div>
 
                         <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'desktop-permohonan-card__reason') ?>
+                        <?= siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row, 'desktop-permohonan-card__reason') ?>
                         <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'desktop-permohonan-card__reason') ?>
 
                         <?php if (!empty($row['alasan'])): ?>
@@ -1760,8 +1762,9 @@ foreach ($stats as $typeStats) {
               </div>
             </div>
             ${data.status === 'selesai' ? `<div class="text-green-800 text-sm mt-2" style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 12px;">
-              <strong>KTP-el Anda sudah dicetak dan dapat diambil.</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
-              <a href="cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)</a>
+              <strong>${data.ktp_diterima ? 'KTP-el sudah diterima.' : 'KTP-el Anda sudah dicetak dan dapat diambil.'}</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
+              ${data.ktp_diterima && data.nama_pengambil ? '<div><strong>' + escapeHtml(data.label_pengambil) + ':</strong> ' + escapeHtml(data.nama_pengambil) + '</div>' : ''}
+              <a href="cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">${data.ktp_diterima ? 'Lihat detail pengambilan' : 'Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)'}</a>
             </div>` : ''}
           `;
         } else if (jenis === 'laporan') {

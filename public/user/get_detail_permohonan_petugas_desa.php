@@ -291,8 +291,12 @@ if ($jenis === 'ktp') {
     // Hasil Cetak KTP-el berupa kartu fisik: selesai berarti siap diambil, tanpa dokumen hasil/email.
     $data['jenis_permohonan_label'] = siprima_cetak_ktp_jenis_label($data['jenis_permohonan'] ?? null, !empty($data['satu_kk']));
     $data['daftar_pemilik_teks'] = siprima_cetak_ktp_pemilik_teks($data);
-    $data['status_label'] = siprima_cetak_ktp_status_label($data['status'] ?? '');
+    $data['status_label'] = siprima_cetak_ktp_status_label($data['status'] ?? '', $data['tahap_pengambilan'] ?? null);
+    $data['ktp_diterima'] = siprima_cetak_ktp_tahap_final($data['tahap_pengambilan'] ?? null);
+    $data['label_pengambil'] = siprima_cetak_ktp_label_pengambil($data['metode_pengambilan'] ?? null);
     $data['dokumen_hasil_enabled'] = false;
+    // Foto bukti pengambilan hanya untuk operator.
+    unset($data['bukti_pengambilan']);
 }
 $source_table = mapJenisToSourceTable($jenis);
 if ($source_table !== null) {

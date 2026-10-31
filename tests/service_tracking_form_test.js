@@ -72,5 +72,32 @@ function harness(status = 'diajukan') {
     h = harness('diproses'); h.note.value='Catatan konflik'; work=h.submit();
     h.requests[0].resolve({ok:false,json:async()=>({success:false,message:'Status telah berubah'})}); await work;
     assert.equal(h.note.value,'Catatan konflik'); assert.equal(h.message.textContent,'Status telah berubah');
-    console.log('Form behavior checks passed: blank notes, no navigation, duplicate click, failed request, partial upload, in-flight edits, conflict.');
+    // Opt-in lewat atribut form (Cetak KTP-el): konfirmasi Selesai dan muat ulang saat status berubah.
+    const optIn = (status, jawab, atribut = true) => {
+        const x = harness(status); x.dialog = []; x.muat = 0; x.simpan = {};
+        if (atribut) { x.form.dataset.konfirmasiSelesai = 'Yakin selesai?'; x.form.dataset.muatUlangStatus = '1'; }
+        x.context.window.confirm = teks => { x.dialog.push(teks); return jawab; };
+        x.context.window.location.reload = () => { x.muat++; };
+        x.context.window.sessionStorage = {setItem: (kunci, nilai) => { x.simpan[kunci] = nilai; }};
+        return x;
+    };
+    const berhasil = (x, data) => { const kerja = x.submit(); x.requests[0].resolve({ok:true,json:async()=>({success:true,history_version:7,message:'Status berhasil diubah',...data})}); return kerja; };
+    h = optIn('diproses', true, false); h.select.value='selesai'; await berhasil(h, {status:'selesai'});
+    assert.equal(h.dialog.length,0); assert.equal(h.muat,0); assert.equal(h.message.textContent,'Status berhasil diubah');
+    h = optIn('diproses', false); h.select.value='selesai'; await h.submit();
+    assert.equal(h.dialog.length,1); assert.equal(h.dialog[0],'Yakin selesai?'); assert.equal(h.requests.length,0); assert.equal(h.muat,0); assert.equal(h.form.dataset.statusBusy,undefined);
+    h = optIn('diproses', true); h.select.value='selesai'; await berhasil(h, {status:'selesai'});
+    assert.equal(h.dialog.length,1); assert.equal(h.muat,1); assert.equal(h.simpan['siprima-status-pesan'],'Status berhasil diubah');
+    h = optIn('diproses', true); h.select.value='ditolak'; h.note.value='Berkas salah'; await berhasil(h, {status:'ditolak'});
+    assert.equal(h.dialog.length,0); assert.equal(h.muat,1);
+    h = optIn('diproses', true); h.note.value='Masih dicetak'; await berhasil(h, {status:'diproses'});
+    assert.equal(h.dialog.length,0); assert.equal(h.muat,0);
+    h = optIn('diproses', true); h.select.value='selesai'; await berhasil(h, {status:'selesai',partial:true});
+    assert.equal(h.muat,0); assert.equal(h.message.textContent,'Status berhasil diubah');
+    h = optIn('diproses', true); h.select.value='selesai'; h.context.window.sessionStorage = {setItem() { throw new Error('Diblokir'); }}; await berhasil(h, {status:'selesai'});
+    assert.equal(h.muat,1);
+    h = optIn('diproses', true); h.select.value='selesai'; work=h.submit();
+    h.requests[0].resolve({ok:false,json:async()=>({success:false,message:'Syarat belum terpenuhi'})}); await work;
+    assert.equal(h.muat,0); assert.equal(h.message.textContent,'Syarat belum terpenuhi');
+    console.log('Form behavior checks passed: blank notes, no navigation, duplicate click, failed request, partial upload, in-flight edits, conflict, opt-in confirm and reload.');
 })().catch(error => { console.error(error); process.exitCode=1; });

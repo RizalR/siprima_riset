@@ -113,6 +113,8 @@ $posHadir = strpos($proses, "UPDATE tb_cetak_ktp SET hadir_dikonfirmasi_at = NOW
 cek('Konfirmasi Hadir membuat nomor setelah UPDATE berhasil, tanpa membatalkan konfirmasi',
     $posHadir !== false && strpos($proses, "kiosk_tiket_permohonan(\$koneksi, 'ktp', \$permohonan_id, \$operator_id)") > $posHadir
     && str_contains($proses, "error_log('Nomor antrian konfirmasi hadir gagal: '"));
+cek('COD tanpa nomor antrian: kurir dilayani langsung front office', str_contains($proses, 'if ($hadir && !$cod) {')
+    && str_contains($proses, "\$boleh_nomor = in_array(\$detail_data['status'] ?? '', ['diajukan', 'diproses'], true) && (\$detail_data['metode_pengambilan'] ?? '') !== 'cod'"));
 $blokUlang = substr($proses, (int)strpos($proses, "if (\$_POST['action'] === 'buat_nomor_antrian')"), 1200);
 cek('Buat Ulang Nomor: cek akses wilayah dan syarat sudah hadir',
     str_contains($blokUlang, '!$boleh_akses($baris)') && str_contains($blokUlang, "empty(\$baris['hadir_dikonfirmasi_at'])"));
@@ -138,11 +140,13 @@ cek('detail operator: tombol Buat Nomor Antrian Hari Ini bila belum ada nomor ha
 
 echo "Logout petugas di kiosk\n";
 $kepala = (string)file_get_contents(__DIR__ . '/../public/kiosk/kepala.php');
-cek('logout tersembunyi: tekan-tahan jam 3 detik + konfirmasi, lalu ../logout.php',
-    str_contains($kepala, "jam.addEventListener('pointerdown'") && str_contains($kepala, '}, 3000);')
-    && str_contains($kepala, "if (confirm('Logout akun kiosk?") && str_contains($kepala, "window.location.href = '../logout.php'"));
-cek('logout batal bila jari diangkat / keluar / dibatalkan', str_contains($kepala, "['pointerup', 'pointerleave', 'pointercancel']"));
-cek('tidak ada tombol logout yang terlihat warga', stripos(preg_replace('#<script>.*?</script>#s', '', $kepala), 'logout') === false);
+cek('tombol Logout di header membuka modal konfirmasi', str_contains($kepala, 'id="kioskLogout"')
+    && str_contains($kepala, 'id="logoutModal"') && str_contains($kepala, "getElementById('kioskLogout').addEventListener('click', function () { logoutModal.classList.add('show'); })"));
+cek('Ya, Logout mengarah ke ../logout.php; Batal dan sentuhan di luar kotak menutup modal',
+    str_contains($kepala, "getElementById('confirmLogout').addEventListener('click', function () { window.location.href = '../logout.php'; })")
+    && str_contains($kepala, "getElementById('cancelLogout').addEventListener('click', tutupLogout)")
+    && str_contains($kepala, 'if (e.target === logoutModal) tutupLogout();'));
+cek('logout tekan-tahan jam sudah dihapus', !str_contains($kepala, "jam.addEventListener('pointerdown'") && !str_contains($kepala, 'confirm('));
 
 echo $failures === 0 ? "\nSEMUA PEMERIKSAAN LULUS\n" : "\n$failures PEMERIKSAAN GAGAL\n";
 exit($failures === 0 ? 0 : 1);

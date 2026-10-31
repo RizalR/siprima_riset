@@ -349,10 +349,10 @@ $ktp_ambil_map = siprima_cetak_ktp_info_pengambilan($koneksi, $permohonan, $user
 $ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'ktp'), 'id'));
 
 // Function to get status badge color
-function getStatusBadge($status, $jenis = '') {
-    // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil.
+function getStatusBadge($status, $jenis = '', $tahap = null) {
+    // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil, lalu sudah diterima setelah operator menandainya.
     if ($jenis === 'ktp' && $status === 'selesai') {
-        return '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . htmlspecialchars(CETAK_KTP_LABEL_SELESAI, ENT_QUOTES, 'UTF-8') . '</span>';
+        return '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . htmlspecialchars(siprima_cetak_ktp_status_label($status, $tahap), ENT_QUOTES, 'UTF-8') . '</span>';
     }
     switch ($status) {
         case 'diajukan':
@@ -791,7 +791,7 @@ $statsQuery->close();
                       <?= getJenisBadge($row['jenis']) ?>
                       <?= antrianPermohonanBadge($antrian_map, $row) ?>
                     </div>
-                    <?= getStatusBadge($row['status'], (string)$row['jenis']) ?>
+                    <?= getStatusBadge($row['status'], (string)$row['jenis'], $ktp_ambil_map[(int)$row['id']]['tahap_pengambilan'] ?? null) ?>
                   </header>
 
                   <div class="petugas-permohonan-card__body">
@@ -811,6 +811,7 @@ $statsQuery->close();
                       </div>
 
                       <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'petugas-permohonan-card__reason', true) ?>
+                      <?= siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row, 'petugas-permohonan-card__reason') ?>
                       <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'petugas-permohonan-card__reason') ?>
 
                       <?php if (!empty($row['alasan'])): ?>
@@ -1418,8 +1419,9 @@ $statsQuery->close();
               </div>
             </div>
             ${data.status === 'selesai' ? `<div class="text-green-800 text-sm mt-2" style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 12px;">
-              <strong>KTP-el sudah dicetak dan dapat diambil.</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
-              <a href="petugas_desa_cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)</a>
+              <strong>${data.ktp_diterima ? 'KTP-el sudah diterima.' : 'KTP-el sudah dicetak dan dapat diambil.'}</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
+              ${data.ktp_diterima && data.nama_pengambil ? '<div><strong>' + escapeHtml(data.label_pengambil) + ':</strong> ' + escapeHtml(data.nama_pengambil) + '</div>' : ''}
+              <a href="petugas_desa_cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">${data.ktp_diterima ? 'Lihat detail pengambilan' : 'Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)'}</a>
             </div>` : ''}
           `;
         } else if (jenis === 'pindah_online') {

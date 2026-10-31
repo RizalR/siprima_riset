@@ -31,9 +31,10 @@ $ambilBaris = static function (bool $kunci = false) use ($koneksi, $id, $ambilUs
     if ($id <= 0) {
         return null;
     }
+    $kolomNama = siprima_cetak_ktp_bukti_pengambilan_aktif($koneksi) ? 'nama_pengambil' : 'NULL AS nama_pengambil';
     $stmt = $koneksi->prepare('SELECT id, id_user, status, alasan, nama_kecamatan, nama_desa, jenis_permohonan, satu_kk,
             nama_pemilik, nik_pemilik, daftar_pemilik, metode_pengambilan, alamat_pengiriman, no_hp_penerima,
-            tahap_pengambilan, pengambilan_updated_at, kurir, bukti_kurir, kurir_dikonfirmasi_at, hadir_dikonfirmasi_at, nama_folder
+            tahap_pengambilan, pengambilan_updated_at, kurir, bukti_kurir, kurir_dikonfirmasi_at, hadir_dikonfirmasi_at, nama_folder, '.$kolomNama.'
         FROM tb_cetak_ktp WHERE id = ? AND id_user = ? LIMIT 1'.($kunci ? ' FOR UPDATE' : ''));
     $stmt->bind_param('ii', $id, $ambilUserId);
     $stmt->execute();
@@ -93,7 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
                 throw new RuntimeException('Gagal menyimpan screenshot.');
             }
             // updated_at dipertahankan: tanggal aktivitas permohonan (riwayat operator, laporan) tidak ikut bergeser.
-            $stmt = $koneksi->prepare("UPDATE tb_cetak_ktp SET kurir = ?, bukti_kurir = ?, kurir_dikonfirmasi_at = NOW(), updated_at = updated_at
+            // Pesanan kurir baru bisa berarti kurir lain: konfirmasi kurir hadir sebelumnya tidak berlaku lagi.
+            $stmt = $koneksi->prepare("UPDATE tb_cetak_ktp SET kurir = ?, bukti_kurir = ?, kurir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
                 WHERE id = ? AND id_user = ? AND status IN ('diajukan', 'diproses') AND metode_pengambilan = 'cod'");
             $stmt->bind_param('ssii', $kurir, $fileBaru, $id, $ambilUserId);
             $stmt->execute();
@@ -116,11 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
             }
             try {
                 buatNotifikasiOperatorPermohonan($koneksi, 'tb_cetak_ktp', $id, 'Pesanan Kurir COD KTP-el',
-                    'Pemohon sudah memesan kurir '.siprima_cetak_ktp_kurir_label($kurir).'. Periksa screenshot lalu lanjutkan cetak.', 'info');
+                    'Pemohon sudah memesan kurir '.siprima_cetak_ktp_kurir_label($kurir).'. Periksa screenshot, lalu konfirmasi kehadiran kurir saat tiba di kantor.', 'info');
             } catch (Throwable $e) {
                 error_log('Notifikasi kurir KTP-el gagal: '.$e->getMessage());
             }
-            $_SESSION['ambil_ktp_flash'] = 'Pesanan kurir '.siprima_cetak_ktp_kurir_label($kurir).' tercatat. KTP-el Anda kini dapat dicetak oleh petugas.';
+            $_SESSION['ambil_ktp_flash'] = 'Pesanan kurir '.siprima_cetak_ktp_kurir_label($kurir).' tercatat. KTP-el dicetak setelah kurir lapor ke petugas front office di kantor.';
             header('Location: '.$halamanIni.'?id='.$id);
             exit;
         } catch (Throwable $e) {
@@ -309,7 +311,7 @@ if ($bolehGanti) {
       <?php else: ?>
         <div class="kd-head">
           <h1>Pengambilan KTP-el</h1>
-          <span class="kd-status <?= $row['status'] === 'selesai' ? 'selesai' : '' ?>"><?= $h(siprima_cetak_ktp_status_label($row['status'])) ?></span>
+          <span class="kd-status <?= $row['status'] === 'selesai' ? 'selesai' : '' ?>"><?= $h(siprima_cetak_ktp_status_label($row['status'], $row['tahap_pengambilan'])) ?></span>
         </div>
 
         <div class="kd-card">
@@ -343,11 +345,12 @@ if ($bolehGanti) {
               <dt>No HP penerima</dt><dd><?= $h($row['no_hp_penerima']) ?></dd>
               <?php if (! empty($row['kurir_dikonfirmasi_at'])): ?>
                 <dt>Kurir</dt><dd><?= $h(siprima_cetak_ktp_kurir_label($row['kurir'])) ?> (dikonfirmasi <?= $h(date('d-m-Y H:i', strtotime((string) $row['kurir_dikonfirmasi_at']))) ?> WITA)</dd>
+                <dt>Kurir di kantor</dt><dd><?= ! empty($row['hadir_dikonfirmasi_at']) ? 'Sudah dikonfirmasi petugas, KTP-el segera dicetak' : 'Menunggu kurir lapor ke petugas front office' ?></dd>
               <?php endif; ?>
             </dl>
             <?php if (in_array($row['status'], ['diajukan', 'diproses'], true)): ?>
               <h3 class="f-section-title"><?= empty($row['kurir_dikonfirmasi_at']) ? 'Konfirmasi Pesanan Kurir' : 'Ganti Konfirmasi Kurir' ?></h3>
-              <p class="ambil-catatan">KTP-el baru dicetak setelah Anda <strong>memesan kurir resmi</strong> (Gojek, Grab, Maxim, atau InDrive) untuk mengambil KTP-el di kantor Disdukcapil, lalu mengunggah screenshot pesanannya di sini. Kurir pribadi tidak dilayani. Ongkos dibayar langsung kepada kurir.</p>
+              <p class="ambil-catatan">KTP-el baru dicetak setelah Anda <strong>memesan kurir resmi</strong> (Gojek, Grab, Maxim, atau InDrive) untuk mengambil KTP-el di kantor Disdukcapil, mengunggah screenshot pesanannya di sini, dan kurir lapor ke petugas front office. Kurir pribadi tidak dilayani. Ongkos dibayar langsung kepada kurir.</p>
               <form method="POST" action="<?= $h($halamanIni.'?id='.(int) $row['id']) ?>" enctype="multipart/form-data" class="form-ramah-hp">
                 <?= csrf_input() ?>
                 <input type="hidden" name="aksi" value="kurir">
@@ -417,12 +420,19 @@ if ($bolehGanti) {
                 <li class="<?= $sudah ? 'selesai' : '' ?>"><?= $sudah ? '✔' : '○' ?> <?= $h(siprima_cetak_ktp_tahap_label($langkah)) ?></li>
               <?php endforeach; ?>
             </ol>
+            <?php if (siprima_cetak_ktp_tahap_final($tahap) && (string) $row['nama_pengambil'] !== ''): ?>
+              <dl class="kd-dl">
+                <dt><?= $h(siprima_cetak_ktp_label_pengambil($metode)) ?></dt><dd><?= $h($row['nama_pengambil']) ?></dd>
+              </dl>
+            <?php endif; ?>
             <?php if ($metode === 'cod'): ?>
               <dl class="kd-dl">
                 <dt>Alamat pengiriman</dt><dd class="kd-prewrap"><?= $h($row['alamat_pengiriman']) ?></dd>
                 <dt>No HP penerima</dt><dd><?= $h($row['no_hp_penerima']) ?></dd>
               </dl>
-              <p class="ambil-catatan"><strong>Jangan lupa:</strong> pesan kurir atau ojek online sendiri untuk pengambilan KTP-el di kantor.</p>
+              <?php if ($tahap === ''): ?>
+                <p class="ambil-catatan"><strong>Jangan lupa:</strong> pesan kurir atau ojek online sendiri untuk pengambilan KTP-el di kantor.</p>
+              <?php endif; ?>
             <?php endif; ?>
             <p class="helper">Pilihan terkunci karena operator sudah memproses pengambilan KTP-el<?= ! empty($row['pengambilan_updated_at']) ? ' (diperbarui '.$h(date('d-m-Y H:i', strtotime((string) $row['pengambilan_updated_at']))).' WITA)' : '' ?>.</p>
           <?php endif; ?>
