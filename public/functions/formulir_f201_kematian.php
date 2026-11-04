@@ -5,9 +5,32 @@ require_once __DIR__ . '/formulir_render.php';
 
 // Lembar data setara Formulir F-2.01 (Akta Kematian) yang digambar sendiri oleh sistem dengan GD.
 // Berkas saudara dari formulir_f201.php (Akta Kelahiran) — sama-sama memakai primitif generik di
-// formulir_render.php, tapi tidak saling bergantung. Tidak ada field bisnis baru di sini: struktur
-// data kematian sudah lengkap (nama/NIK meninggal, tanggal, tempat, data ayah/ibu, data saksi 1 & 2).
+// formulir_render.php, tapi tidak saling bergantung. Data kematian: nama/NIK meninggal, tanggal, jam,
+// anak ke-, tempat, data ayah/ibu, data saksi 1 & 2.
 // Berbeda dari kelahiran, Saksi II di sini SELALU wajib diisi — tidak pernah dicetak sebagai "-".
+
+// Jam kematian dan anak ke- wajib di semua pintu. Hasil bersih ditulis ke $jam ('HH:MM:00') dan $anakKe.
+function siprima_f201_kematian_validasi_tambahan(array $post, ?string &$jam, ?int &$anakKe): array
+{
+    $jam = null;
+    $anakKe = null;
+    $errors = [];
+    $mentahJam = is_string($post['jam_kematian'] ?? null) ? trim($post['jam_kematian']) : '';
+    $mentahAnak = is_string($post['anak_ke'] ?? null) ? trim($post['anak_ke']) : '';
+    if ($mentahJam === '') {
+        $errors[] = 'Jam kematian wajib diisi.';
+    } elseif (preg_match('/^([01][0-9]|2[0-3]):([0-5][0-9])(:[0-5][0-9])?$/D', $mentahJam, $m) !== 1) {
+        $errors[] = 'Jam kematian tidak valid. Gunakan format JJ:MM.';
+    } else {
+        $jam = $m[1] . ':' . $m[2] . ':00';
+    }
+    if (!ctype_digit($mentahAnak) || (int)$mentahAnak < 1 || (int)$mentahAnak > 20) {
+        $errors[] = 'Anak ke- wajib diisi angka 1 sampai 20.';
+    } else {
+        $anakKe = (int)$mentahAnak;
+    }
+    return $errors;
+}
 
 // Satu sumber kebenaran susunan data dokumen, dipakai halaman ajuan, edit, dan pratinjau.
 function siprima_f201_kematian_data(
@@ -24,6 +47,8 @@ function siprima_f201_kematian_data(
         'nik_meninggal' => trim((string)($post['nik_meninggal'] ?? '')),
         'tempat' => trim((string)($post['tempat'] ?? '')),
         'tanggal_kematian' => trim((string)($post['tanggal_kematian'] ?? '')),
+        'jam_kematian' => trim((string)($post['jam_kematian'] ?? '')),
+        'anak_ke' => trim((string)($post['anak_ke'] ?? '')),
         'nama_ayah' => trim((string)($post['nama_ayah'] ?? '')),
         'nik_ayah' => trim((string)($post['nik_ayah'] ?? '')),
         'nama_ibu' => trim((string)($post['nama_ibu'] ?? '')),
@@ -91,6 +116,8 @@ function siprima_f201_kematian_render(array $data, string $binaryPng): string
         // ---- Bagian data ----
         $tanggalKematian = (string)($data['tanggal_kematian'] ?? '');
         $hariTanggal = trim(siprima_formulir_hari($tanggalKematian) . ', ' . siprima_formulir_tanggal_panjang($tanggalKematian), ', ');
+        $jamKematian = (string)($data['jam_kematian'] ?? '');
+        $pukul = $jamKematian === '' ? '' : substr($jamKematian, 0, 5) . ' Wita';
 
         $sections = [
             'DATA YANG MENINGGAL' => [
@@ -98,6 +125,8 @@ function siprima_f201_kematian_render(array $data, string $binaryPng): string
                 ['NIK', (string)($data['nik_meninggal'] ?? '')],
                 ['Tempat Kematian', (string)($data['tempat'] ?? '')],
                 ['Hari dan Tanggal Kematian', $hariTanggal],
+                ['Pukul', $pukul],
+                ['Anak Ke-', (string)($data['anak_ke'] ?? '')],
             ],
             'DATA ORANG TUA' => [
                 ['Nama Ayah', (string)($data['nama_ayah'] ?? '')],

@@ -1302,6 +1302,16 @@ $statsQuery->close();
                 <label class="detail-label">Tanggal Kematian</label>
                 <div class="detail-value">${escapeHtml(data.tanggal_kematian_formatted || '-')}</div>
               </div>
+
+              <div class="detail-group">
+                <label class="detail-label">Jam Kematian</label>
+                <div class="detail-value">${escapeHtml(data.jam_kematian_formatted || '-')}</div>
+              </div>
+
+              <div class="detail-group">
+                <label class="detail-label">Anak Ke-</label>
+                <div class="detail-value">${escapeHtml(data.anak_ke || '-')}</div>
+              </div>
               
               <div class="detail-group">
                 <label class="detail-label">Tempat Kematian</label>
@@ -1758,6 +1768,7 @@ $statsQuery->close();
       'formulir_f106': 'Formulir F-1.06 SPTJM Perubahan Data',
       'ktp_suket_hilang': 'KTP-el / Surat Keterangan Hilang KTP-el',
       'surat_kuasa_f107': 'F-1.07 Surat Kuasa',
+      'selfie_ktp_petugas': 'Selfie Petugas Desa bersama Pemilik KTP-el',
       'foto_kk': 'Foto Kartu Keluarga',
       'selfie_pemohon_kk': 'Selfie Pemohon Memegang KK / Suket Hilang',
       'foto_selfie': 'Foto Selfie',

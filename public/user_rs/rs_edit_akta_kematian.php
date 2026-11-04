@@ -104,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($nama_meninggal)) $errors[] = "Nama yang meninggal wajib diisi";
     if (empty($nik_meninggal)) $errors[] = "NIK yang meninggal wajib diisi";
     if (empty($tanggal_kematian)) $errors[] = "Tanggal kematian wajib diisi";
+    $errors = array_merge($errors, siprima_f201_kematian_validasi_tambahan($_POST, $jam_kematian, $anak_ke));
     if (empty($tempat)) $errors[] = "Tempat kematian wajib diisi";
     if (empty($dusun)) $errors[] = "Dusun/alamat wajib diisi";
     if (empty($nama_saksi1)) $errors[] = "Nama saksi 1 wajib diisi";
@@ -455,6 +456,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 nama_meninggal = ?,
                 nik_meninggal = ?,
                 tanggal_kematian = ?,
+                jam_kematian = ?,
+                anak_ke = ?,
                 tempat = ?,
                 dusun = ?,
                 nama_ayah = ?,
@@ -480,10 +483,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
         
         $update_query->bind_param(
-            "sssssssssssssiissssssii", // 23 parameter, urut sama dengan daftar SET lalu WHERE
+            "ssssissssssssssiissssssii", // 25 parameter, urut sama dengan daftar SET lalu WHERE
             $nama_meninggal,
             $nik_meninggal,
             $tanggal_kematian,
+            $jam_kematian,
+            $anak_ke,
             $tempat,
             $dusun,
             $nama_ayah,
@@ -701,6 +706,14 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                         <div>
                             <label class="field-label">Tanggal Kematian <span class="required">*</span></label>
                             <input type="date" name="tanggal_kematian" value="<?= esc($data['tanggal_kematian']) ?>" required class="input">
+                        </div>
+                        <div>
+                            <label class="field-label">Jam Kematian <span class="required">*</span></label>
+                            <input type="time" name="jam_kematian" value="<?= esc($_POST['jam_kematian'] ?? substr((string)($data['jam_kematian'] ?? ''), 0, 5)) ?>" required class="input">
+                        </div>
+                        <div>
+                            <label class="field-label">Anak Ke- <span class="required">*</span></label>
+                            <input type="number" name="anak_ke" min="1" max="20" inputmode="numeric" value="<?= esc($_POST['anak_ke'] ?? ($data['anak_ke'] ?? '')) ?>" required class="input">
                         </div>
                         <div>
                             <label class="field-label">Tempat Kematian <span class="required">*</span></label>

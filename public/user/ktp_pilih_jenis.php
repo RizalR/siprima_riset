@@ -15,7 +15,7 @@ $kategori = [
     'milik_orang_lain' => [
         'ikon' => '🤝',
         'tujuan' => 'cetak_ktp.php?jenis=milik_orang_lain',
-        'teks' => 'Pengurusan diwakilkan, bisa untuk lebih dari satu orang. Bila pemilik masih satu KK dengan Anda: tanpa surat kuasa, cukup foto KTP-el/Surat Keterangan Hilang tiap pemilik, foto KK, dan foto Anda memegang KTP-el Anda. Bila tidak satu KK: tiap pemilik wajib foto KTP-el/Surat Keterangan Hilang, foto Surat Kuasa F-1.07 (ditandatangani di atas materai), dan foto Anda memegang surat kuasa tersebut.',
+        'teks' => 'Pengurusan diwakilkan, bisa sampai 5 orang dalam satu permohonan. Bila pemilik masih satu KK dengan Anda: tanpa surat kuasa, cukup foto KTP-el/Surat Keterangan Hilang tiap pemilik, foto KK, dan foto Anda memegang KTP-el Anda. Bila tidak satu KK: tiap pemilik wajib foto KTP-el/Surat Keterangan Hilang, foto Surat Kuasa F-1.07 (ditandatangani di atas materai), dan foto selfie Anda bersama pemilik KTP-el memegang surat kuasa tersebut.',
     ],
 ];
 
@@ -111,7 +111,7 @@ function esc_pilih($string) {
           <h3 class="text-lg font-semibold text-blue-800 mb-2">📋 Informasi Penting</h3>
           <ul class="text-blue-700 space-y-2">
             <li>• Foto dokumen harus jelas dan terbaca</li>
-            <li>• Status <strong>Selesai</strong> berarti KTP-el sudah dicetak; pilih cara pengambilan: <strong>ambil di kantor</strong> atau <strong>COD</strong> (pesan kurir/ojek online sendiri untuk mengambil di kantor, ongkos dibayar langsung kepada kurir)</li>
+            <li>• Cara pengambilan dipilih saat mengajukan: <strong>ambil di kantor</strong> atau <strong>COD</strong> (pesan kurir resmi sendiri, unggah screenshot pesanan dan foto KTP-el lama yang sudah digunting; ongkos dibayar langsung kepada kurir)</li>
             <li>• Hubungi <strong>Admin 081243425557</strong> jika ada kendala</li>
           </ul>
         </div>

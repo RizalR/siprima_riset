@@ -24,7 +24,7 @@ if ($permohonan_id <= 0) {
 // Batas akses horizontal: permohonan hanya bisa dibuka pemiliknya sendiri.
 $stmt = $koneksi->prepare("SELECT id, nama_pemohon, nik_pemohon, nama_kecamatan, nama_desa,
     jenis_permohonan, satu_kk, nama_pemilik, nik_pemilik, daftar_pemilik, keterangan, dokumen, status, alasan, nama_folder,
-    metode_pengambilan, alamat_pengiriman, no_hp_penerima, bukti_kurir
+    metode_pengambilan, alamat_pengiriman, no_hp_penerima, bukti_kurir, bukti_ktp_lama
     FROM tb_cetak_ktp WHERE id = ? AND id_user = ?");
 $stmt->bind_param('ii', $permohonan_id, $user_id);
 $stmt->execute();
@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             nama_pemilik = ?, nik_pemilik = ?, daftar_pemilik = ?, keterangan = ?, dokumen = ?,
             status = 'diajukan', alasan = NULL,
             metode_pengambilan = ?, alamat_pengiriman = ?, no_hp_penerima = ?,
-            kurir = NULL, bukti_kurir = NULL, kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL,
+            kurir = NULL, bukti_kurir = NULL, bukti_ktp_lama = NULL, kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL,
             resubmitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND id_user = ?");
         if (!$stmt) {
@@ -140,8 +140,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 logPermohonanStatusHistory($koneksi, 'tb_cetak_ktp', $permohonan_id, 'diajukan', null,
                     $user_id, (string)($_SESSION['role'] ?? 'user'), 'resubmit');
                 // Konfirmasi hadir/kurir berlaku untuk pengajuan sebelumnya; screenshot pesanan lama dibuang.
-                if (!empty($permohonan['bukti_kurir']) && is_file(__DIR__ . '/' . $permohonan['bukti_kurir'])) {
-                    @unlink(__DIR__ . '/' . $permohonan['bukti_kurir']);
+                foreach (['bukti_kurir', 'bukti_ktp_lama'] as $kolom_bukti) {
+                    if (!empty($permohonan[$kolom_bukti]) && is_file(__DIR__ . '/' . $permohonan[$kolom_bukti])) {
+                        @unlink(__DIR__ . '/' . $permohonan[$kolom_bukti]);
+                    }
                 }
                 // Hapus file lama yang tidak dipertahankan.
                 foreach ($dokumen_data as $index => $doc) {
@@ -185,13 +187,12 @@ if ($kunci_pemilik) {
     $daftar_awal[0] = $akun + $tambahan;
 }
 
-$link_f107 = $milik_sendiri ? '' : siprima_cetak_ktp_link_f107($koneksi);
 $nama_kecamatan_user = (string)($permohonan['nama_kecamatan'] ?? '');
 $nama_desa_user = (string)($permohonan['nama_desa'] ?? '');
 $url_dokumen = static fn(string $path): ?string => siprima_document_token_url(__DIR__, $path);
 $grup_dokumen = siprima_cetak_ktp_dokumen_per_pemilik($dokumen_data);
 // Mode 1 KK: kartu anggota hanya berisi KTP/Suket; selfie pemohon ada di Dokumen Bersama.
-// Milik orang lain (ADD): selfie pemohon KTP bersama petugas desa memegang surat kuasa.
+// Milik orang lain (ADD): tanpa surat kuasa; selfie petugas desa bersama pemilik yang memegang KTP-el/Suket.
 $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk, 'add');
 ?>
 <!DOCTYPE html>
@@ -277,10 +278,7 @@ $per_orang = siprima_cetak_ktp_dokumen_per_orang($jenis, $satu_kk, 'add');
             <h3 class="f-section-title">Pemilik KTP-el dan Dokumennya</h3>
             <p class="helper">Pada setiap pemilik, centang <strong>Pertahankan</strong> untuk memakai berkas lama, atau unggah berkas baru untuk menggantinya.</p>
             <?php if (!$milik_sendiri): ?>
-            <p class="helper">
-              Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan foto selfie pemohon KTP bersama petugas desa memegang surat kuasa.
-              <?php if ($link_f107 !== ''): ?>Formulir F-1.07 dapat diunduh <a href="<?= esc($link_f107) ?>" target="_blank" rel="noopener noreferrer">di sini</a>, lalu isi dan tanda tangani di atas materai.<?php endif; ?>
-            </p>
+            <p class="helper">Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, dan <strong>foto selfie Anda (petugas desa) bersama pemilik</strong> yang memegang KTP-el / Surat Keterangan Hilang tersebut. Tidak perlu surat kuasa. Maksimal <?= (int)CETAK_KTP_MAKS_PEMILIK ?> pemilik dalam satu permohonan.</p>
             <?php endif; ?>
             <div id="pemilikWadah" data-maks="<?= (int)CETAK_KTP_MAKS_PEMILIK ?>" data-kunci-pertama="<?= $kunci_pemilik ? '1' : '0' ?>">
               <?php foreach ($daftar_awal as $i => $p): ?>

@@ -47,6 +47,7 @@ if ($jenis == 'kelahiran') {
             u.no_hp as no_hp_pemohon,
             u.email as email_pemohon,
             DATE_FORMAT(a.tanggal_kematian, '%d-%m-%Y') as tanggal_kematian_formatted,
+            TIME_FORMAT(a.jam_kematian, '%H:%i') as jam_kematian_formatted,
             DATE_FORMAT(a.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan
         FROM tb_akta_kematian_rs a
         LEFT JOIN tb_users u ON a.id_user = u.id

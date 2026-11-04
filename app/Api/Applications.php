@@ -64,7 +64,7 @@ final class Applications
         foreach ($s['fields'] as $f) {
             $v=$r[$f==='waktu'?'Waktu':$f]??null;
             if ($f==='anggotaKeluarga') $v=json_decode((string)$v,true)?:[];
-            if (in_array($f,['id_kecamatan','id_desa','urutan_kelahiran'],true) && $v!==null) $v=(int)$v;
+            if (in_array($f,['id_kecamatan','id_desa','urutan_kelahiran','anak_ke'],true) && $v!==null) $v=(int)$v;
             $fields[$f]=$v;
         }
         $attachments=[];

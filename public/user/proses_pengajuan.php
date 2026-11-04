@@ -1097,6 +1097,14 @@ if (empty($allowed_kecamatan_names)) {
                                     <div class="detail-value"><?= formatDate(pickDetailValue($detail_data, ['tanggal_kematian', 'Tanggal_kematian'], '')) ?></div>
                                 </div>
                                 <div class="detail-row">
+                                    <div class="detail-label">Jam Kematian</div>
+                                    <div class="detail-value"><?= esc(substr((string)pickDetailValue($detail_data, ['jam_kematian']), 0, 5)) ?></div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label">Anak Ke-</div>
+                                    <div class="detail-value"><?= esc(pickDetailValue($detail_data, ['anak_ke'])) ?></div>
+                                </div>
+                                <div class="detail-row">
                                     <div class="detail-label">Tempat Kematian</div>
                                     <div class="detail-value"><?= esc(pickDetailValue($detail_data, ['Tempat', 'tempat'])) ?></div>
                                 </div>

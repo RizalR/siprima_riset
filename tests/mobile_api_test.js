@@ -117,7 +117,7 @@ function worker(command,input) {
   function fields(meta) {
     const f={};for(const [name,schema] of Object.entries(meta.field_schema)) {
       if(!schema.required)continue;
-      f[name]=schema.type==='integer'?1:schema.type==='array'?[member(schema)]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'?'10:00':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
+      f[name]=schema.type==='integer'?1:schema.type==='array'?[member(schema)]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'||name==='jam_kematian'?'10:00':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
     }return f;
   }
   async function uploadTypes(code,types,token) {
@@ -192,7 +192,14 @@ function worker(command,input) {
     for(const code of codes) {
       const meta=await ok('/services/'+code,{token:account.access_token});const p={service_code:code,fields:fields(meta),uploads:await uploads(code,account.access_token)};
       const made=await ok('/applications',{method:'POST',token:account.access_token,body:p,headers:{'Idempotency-Key':'all-services-'+account.user.id+'-'+code+'-00001'}},201);
-      await ok('/applications/'+made.application_ref,{token:account.access_token});
+      const detail=await ok('/applications/'+made.application_ref,{token:account.access_token});
+      if(code==='kematian') {
+        assert.equal(meta.field_schema.jam_kematian.required,true);assert.equal(meta.field_schema.anak_ke.required,true);assert.equal(meta.field_schema.anak_ke.maximum,20);
+        assert.equal(detail.fields.anak_ke,1);assert.match(detail.fields.jam_kematian,/^10:00/);
+        let n=0;for(const salah of [{jam_kematian:''},{jam_kematian:'25:00'},{anak_ke:0},{anak_ke:21},{anak_ke:''}]) {
+          await denied('/applications',{method:'POST',token:account.access_token,body:{...p,fields:{...p.fields,...salah}},headers:{'Idempotency-Key':'kematian-wajib-'+account.user.id+'-'+(++n)+'-00001'}},422);
+        }
+      }
       if(code==='peristiwa') {
         await denied('/applications/'+made.application_ref,{token:otherAdd.access_token},404);
         const regional=await ok('/applications/'+made.application_ref,{token:add.access_token});assert.equal(regional.capabilities.can_process_event,true);

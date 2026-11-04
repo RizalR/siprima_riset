@@ -152,11 +152,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $baris = $permohonan_id > 0 ? ktp_ambil_baris($koneksi, $permohonan_id) : null;
             if ($baris === null || !$boleh_akses($baris)) throw new DomainException('Anda tidak memiliki akses ke permohonan ini.');
             $cod = ($baris['metode_pengambilan'] ?? '') === 'cod';
+            if ($hadir && $cod && empty($baris['bukti_ktp_lama']) && siprima_cetak_ktp_wajib_bukti_ktp_lama($baris)) {
+                throw new DomainException('COD menunggu foto KTP-el lama yang sudah digunting dari pemohon.');
+            }
             $stmt = $koneksi->prepare($hadir
                 ? "UPDATE tb_cetak_ktp SET hadir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_oleh = ?, updated_at = updated_at
                     WHERE id = ? AND status IN ('diajukan', 'diproses') AND hadir_dikonfirmasi_at IS NULL
                     AND (metode_pengambilan = 'ambil_kantor' OR (metode_pengambilan = 'cod' AND kurir_dikonfirmasi_at IS NOT NULL))"
-                : "UPDATE tb_cetak_ktp SET kurir = NULL, bukti_kurir = NULL, kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
+                : "UPDATE tb_cetak_ktp SET kurir = NULL, bukti_kurir = NULL, bukti_ktp_lama = NULL, kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
                     WHERE id = ? AND status IN ('diajukan', 'diproses') AND metode_pengambilan = 'cod' AND kurir_dikonfirmasi_at IS NOT NULL");
             if ($hadir) $stmt->bind_param('ii', $operator_id, $permohonan_id);
             else $stmt->bind_param('i', $permohonan_id);
@@ -168,11 +171,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     ? 'Konfirmasi hadir hanya untuk permohonan yang belum selesai dan belum dikonfirmasi. COD menunggu screenshot pesanan kurir dari pemohon.'
                     : 'Tidak ada konfirmasi kurir yang dapat ditolak.');
             }
-            if (!$hadir && !empty($baris['bukti_kurir']) && is_file(__DIR__ . '/' . $baris['bukti_kurir'])) @unlink(__DIR__ . '/' . $baris['bukti_kurir']);
+            if (!$hadir) {
+                foreach (['bukti_kurir', 'bukti_ktp_lama'] as $kolom_bukti) {
+                    if (!empty($baris[$kolom_bukti]) && is_file(__DIR__ . '/' . $baris[$kolom_bukti])) @unlink(__DIR__ . '/' . $baris[$kolom_bukti]);
+                }
+            }
             logPermohonanStatusHistory($koneksi, KTP_TABEL, $permohonan_id, (string)$baris['status'],
-                $hadir ? ($cod ? 'Kurir' : 'Pemohon') . ' hadir di kantor, dikonfirmasi petugas front office' : 'Screenshot pesanan kurir ditolak petugas',
+                $hadir ? ($cod ? 'Kurir' : 'Pemohon') . ' hadir di kantor, dikonfirmasi petugas front office' : 'Bukti kurir ditolak petugas',
                 $operator_id, (string)($_SESSION['role'] ?? ''), $hadir ? 'hadir_konfirmasi' : 'kurir_tolak', ['actor_name' => (string)($_SESSION['nama'] ?? '')]);
-            $_SESSION['success_message'] = $hadir ? 'Kehadiran ' . ($cod ? 'kurir' : 'pemohon') . ' dikonfirmasi. KTP-el dapat dicetak.' : 'Konfirmasi kurir ditolak. Pemohon diminta mengunggah ulang pesanan kurir resmi.';
+            $_SESSION['success_message'] = $hadir ? 'Kehadiran ' . ($cod ? 'kurir' : 'pemohon') . ' dikonfirmasi. KTP-el dapat dicetak.' : 'Konfirmasi kurir ditolak. Pemohon diminta mengunggah ulang buktinya.';
             // Pemohon yang sudah hadir antri ke loket EKTP: nomor QSystem dibuat otomatis (permohonan kiosk yang sudah
             // bernomor dilewati). Kurir COD dilayani langsung front office, tanpa nomor. Gagal membuat nomor tidak
             // membatalkan konfirmasi hadir.
@@ -190,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $hadir ? ($cod ? 'Kehadiran Kurir Dikonfirmasi' : 'Kehadiran di Kantor Dikonfirmasi') : 'Konfirmasi Kurir Ditolak',
                     $hadir ? ($cod ? 'Petugas sudah mengonfirmasi kurir Anda hadir di kantor.' : 'Petugas sudah mengonfirmasi kehadiran Anda di kantor.') . ' KTP-el segera dicetak.'
                         . ($nomor_dibuat ? ' Nomor antrian loket EKTP Anda tampil di menu Status Permohonan.' : '')
-                        : 'Screenshot pesanan kurir tidak dapat diterima. Pesan kurir resmi (Gojek/Grab/Maxim/InDrive) lalu unggah ulang screenshotnya.',
+                        : 'Bukti kurir tidak dapat diterima. Pesan kurir resmi (Gojek/Grab/Maxim/InDrive) lalu unggah ulang screenshot pesanan beserta foto KTP-el lama yang sudah digunting bila diminta.',
                     $hadir ? 'success' : 'warning',
                     notifikasiTargetDetailPemohon($koneksi, (int)$baris['id_user'], $permohonan_id, 'ktp', KTP_TABEL), KTP_TABEL, $permohonan_id);
             } catch (Throwable $e) {
@@ -404,7 +411,7 @@ if (!isset($_GET['detail_id'])) {
     // Tanpa migrasi pengambilan, kolomnya diganti NULL agar daftar tetap tampil (hanya badge pengambilan yang hilang).
     $kolomAmbil = siprima_cetak_ktp_pengambilan_aktif($koneksi) ? 't.metode_pengambilan, t.tahap_pengambilan' : 'NULL AS metode_pengambilan, NULL AS tahap_pengambilan';
     $syaratAktif = siprima_cetak_ktp_syarat_aktif($koneksi);
-    $kolomAmbil .= $syaratAktif ? ', t.kurir, t.bukti_kurir, t.kurir_dikonfirmasi_at, t.hadir_dikonfirmasi_at' : '';
+    $kolomAmbil .= $syaratAktif ? ', t.kurir, t.bukti_kurir, t.bukti_ktp_lama, t.kurir_dikonfirmasi_at, t.hadir_dikonfirmasi_at' : '';
     // Antrean kerja: yang masih perlu ditangani operator dulu (Diajukan, Diproses, Selesai yang pengambilannya belum tuntas); yang siap dicetak lebih dulu;
     // lalu paling lama pertama (No 1 = yang pertama mengajukan). Di bawah: Ditolak, Selesai tanpa pilihan pengambilan, dan Selesai yang pengambilannya tuntas.
     $urutBawah = siprima_cetak_ktp_pengambilan_aktif($koneksi)
@@ -681,9 +688,12 @@ $dokumen_kartu = static function (array $file): void {
                                 <?php if (!empty($detail_data['bukti_kurir'])): ?>
                                 <div class="dokumen-grid" style="margin-top:8px"><?php $dokumen_kartu(['path' => $detail_data['bukti_kurir'], 'uploaded_name' => basename((string)$detail_data['bukti_kurir']), 'original_name' => 'Screenshot pesanan kurir', 'type' => 'bukti_kurir']); ?></div>
                                 <?php endif; ?>
+                                <?php if (!empty($detail_data['bukti_ktp_lama'])): ?>
+                                <div class="dokumen-grid" style="margin-top:8px"><?php $dokumen_kartu(['path' => $detail_data['bukti_ktp_lama'], 'uploaded_name' => basename((string)$detail_data['bukti_ktp_lama']), 'original_name' => 'KTP-el lama digunting', 'type' => 'bukti_ktp_lama']); ?></div>
+                                <?php endif; ?>
                                 <?php if (!empty($detail_data['hadir_dikonfirmasi_at'])): ?>
                                 <div class="detail-row"><div class="detail-label">Kurir Hadir</div><div class="detail-value"><?= esc(formatDate($detail_data['hadir_dikonfirmasi_at'])) ?></div></div>
-                                <?php else: ?>
+                                <?php elseif (!empty($detail_data['bukti_ktp_lama']) || !siprima_cetak_ktp_wajib_bukti_ktp_lama($detail_data)): ?>
                                 <form method="POST" style="margin-top:10px" onsubmit="return confirm('Kurir sudah hadir di kantor dan sesuai pesanan pada screenshot?');">
                                     <?= csrf_input(); ?>
                                     <input type="hidden" name="action" value="konfirmasi_hadir">
@@ -691,7 +701,7 @@ $dokumen_kartu = static function (array $file): void {
                                     <button type="submit" class="update-btn">Konfirmasi Hadir</button>
                                 </form>
                                 <?php endif; ?>
-                                <form method="POST" style="margin-top:10px" onsubmit="return confirm('Tolak screenshot pesanan kurir? Pemohon diminta mengunggah ulang.');">
+                                <form method="POST" style="margin-top:10px" onsubmit="return confirm('Tolak bukti kurir? Screenshot pesanan dan foto KTP-el lama dihapus, pemohon diminta mengunggah ulang.');">
                                     <?= csrf_input(); ?>
                                     <input type="hidden" name="action" value="tolak_kurir">
                                     <input type="hidden" name="permohonan_id" value="<?= (int)$detail_data['id'] ?>">

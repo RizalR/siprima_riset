@@ -21,7 +21,7 @@ $user_id = (int)$_SESSION['id_user'];
 $jenis = 'milik_orang_lain';
 $milik_sendiri = false;
 // Petugas desa selalu mengurus KTP-el warga: nama & NIK pemilik diketik petugas (bukan akun petugas),
-// tanpa pilihan satu KK, dan surat kuasa F-1.07 wajib.
+// tanpa pilihan satu KK dan tanpa surat kuasa.
 $kunci_pemilik = false;
 $izin_satu_kk = false;
 
@@ -143,8 +143,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$link_f107 = $milik_sendiri ? '' : siprima_cetak_ktp_link_f107($koneksi);
-
 // Kartu pemilik yang ditampilkan: dari isian terakhir (setelah gagal) atau satu kartu awal.
 $daftar_awal = [];
 if (is_array($_POST['pemilik_nama'] ?? null) && is_array($_POST['pemilik_nik'] ?? null)) {
@@ -260,15 +258,12 @@ function esc($string) {
               <label><input type="radio" name="satu_kk" value="1"<?= $satu_kk ? ' checked' : '' ?>> Saya dan anggota yang masih 1 KK</label>
             </div>
             <?php else: ?>
-            <p class="helper">Isi nama dan NIK pemilik KTP-el yang memberi kuasa, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong>.</p>
-            <p class="helper">
-              Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan foto selfie pemohon KTP bersama petugas desa memegang surat kuasa.
-              <?php if ($link_f107 !== ''): ?>Formulir F-1.07 dapat diunduh <a href="<?= esc($link_f107) ?>" target="_blank" rel="noopener noreferrer">di sini</a>, lalu isi dan tanda tangani di atas materai.<?php endif; ?>
-            </p>
+            <p class="helper">Isi nama dan NIK pemilik KTP-el, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong> (maksimal <?= (int)CETAK_KTP_MAKS_PEMILIK ?> orang dalam satu permohonan).</p>
+            <p class="helper">Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, dan <strong>foto selfie Anda (petugas desa) bersama pemilik</strong> yang memegang KTP-el / Surat Keterangan Hilang tersebut. Tidak perlu surat kuasa.</p>
             <?php endif; ?>
 
             <?php
-            // Milik orang lain: slot per pemilik = KTP/Suket, surat kuasa, selfie pemohon + petugas desa memegang surat kuasa.
+            // Milik orang lain: slot per pemilik = KTP/Suket + selfie petugas desa bersama pemilik yang memegangnya.
             $opsi_kartu = $izin_satu_kk ? [] : ['per_orang' => siprima_cetak_ktp_dokumen_per_orang($jenis, false, 'add')];
             ?>
             <div id="pemilikWadah" data-maks="<?= (int)CETAK_KTP_MAKS_PEMILIK ?>" data-kunci-pertama="<?= $kunci_pemilik ? '1' : '0' ?>">

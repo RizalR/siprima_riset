@@ -37,8 +37,8 @@ final class Catalog
             'kelahiran'=>['tb_akta_kelahiran','Akta Kelahiran','nama_bayi',array_merge(['nama_bayi','tempat_lahir','tanggal_lahir','waktu','jenis_kelamin','urutan_kelahiran'],$parent),
                 ['nama_bayi','tempat_lahir','tanggal_lahir','waktu','jenis_kelamin','urutan_kelahiran','nama_ayah','nik_ayah','nama_ibu','nik_ibu','nama_saksi1','nik_saksi1'],
                 $add?['formulir_kelahiran','surat_keterangan_lahir','buku_nikah']:['formulir','surat_keterangan','buku_nikah','foto_selfie'], ['kk','suket_kehilangan_kk','ktp_ortu','lainnya']],
-            'kematian'=>['tb_akta_kematian','Akta Kematian','nama_meninggal',array_merge(['dusun','nama_meninggal','nik_meninggal','tanggal_kematian','tempat'],$parent),
-                array_merge(['dusun','nama_meninggal','nik_meninggal','tanggal_kematian','tempat'], $add?$parent:['nama_ayah','nama_ibu','nama_saksi1','nik_saksi1','nama_saksi2','nik_saksi2']),
+            'kematian'=>['tb_akta_kematian','Akta Kematian','nama_meninggal',array_merge(['dusun','nama_meninggal','nik_meninggal','tanggal_kematian','jam_kematian','anak_ke','tempat'],$parent),
+                array_merge(['dusun','nama_meninggal','nik_meninggal','tanggal_kematian','jam_kematian','anak_ke','tempat'], $add?$parent:['nama_ayah','nama_ibu','nama_saksi1','nik_saksi1','nama_saksi2','nik_saksi2']),
                 $add?['formulir_kematian','surat_keterangan_kematian','kk_ktp_meninggal']:['formulir_f201','surat_kematian','identitas_meninggal','foto_selfie'],
                 $add?['surat_keterangan_hilang','akta_lahir','akta_kawin','ktp_ahli_waris','surat_kuasa','lainnya']:['ktp_ayah','ktp_ibu','ktp_saksi1','ktp_saksi2','lainnya']],
             'pindah'=>['tb_pindah_alamat','Pindah Alamat','nama_kepalaKeluarga',$move,$move,
@@ -199,10 +199,11 @@ final class Catalog
         $out=[];
         foreach ($service['fields'] as $f) {
             $schema=['type'=>'string','max_length'=>self::maxLength($f),'required'=>in_array($f,$service['required_fields'],true)];
-            if (in_array($f,['id_kecamatan','id_desa','urutan_kelahiran'],true)) $schema=['type'=>'integer','minimum'=>1,'required'=>$schema['required']];
+            if (in_array($f,['id_kecamatan','id_desa','urutan_kelahiran','anak_ke'],true)) $schema=['type'=>'integer','minimum'=>1,'required'=>$schema['required']];
+            if ($f==='anak_ke') $schema['maximum']=20;
             if (str_starts_with($f,'nik_') || $f==='no_kk') $schema['pattern']='^[0-9]{16}$';
             if (str_starts_with($f,'tanggal_')) $schema['format']='date';
-            if ($f==='waktu') $schema['pattern']='^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$';
+            if (in_array($f,['waktu','jam_kematian'],true)) $schema['pattern']='^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$';
             if ($f==='jenis_kelamin') $schema['enum']=['L','P'];
             if ($f==='jenis_peristiwa') $schema['enum']=['lahir','mati','rentan_adminduk'];
             // Pilihan yang tampil di kk.php; validate() tetap menerima daftar lengkap seperti validator web.
@@ -246,8 +247,10 @@ final class Catalog
                 }
                 continue;
             }
-            if (in_array($field,['id_kecamatan','id_desa','urutan_kelahiran'],true)) {
-                $out[$field]=!$required && in_array($input[$field]??null,[null,''],true)?null:integer($input[$field]??null,$field); continue;
+            if (in_array($field,['id_kecamatan','id_desa','urutan_kelahiran','anak_ke'],true)) {
+                $out[$field]=!$required && in_array($input[$field]??null,[null,''],true)?null:integer($input[$field]??null,$field);
+                if ($field==='anak_ke' && $out[$field]>20) fail(422,'VALIDATION_ERROR','Anak ke- tidak valid.',[$field=>'Gunakan angka 1 sampai 20.']);
+                continue;
             }
             $v=text($input,$field,self::maxLength($field),$required);
             if ($v!=='' && (str_starts_with($field,'nik_') || $field==='no_kk') && !preg_match('/^[0-9]{16}$/D',$v)) fail(422,'VALIDATION_ERROR','NIK/KK harus 16 digit.',[$field=>'Gunakan 16 digit angka.']);
@@ -255,7 +258,7 @@ final class Catalog
                 $d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v);
                 if (!$d || $d->format('Y-m-d')!==$v || (in_array($service['code'],['peristiwa','kematian'],true) && $v>date('Y-m-d'))) fail(422,'VALIDATION_ERROR','Tanggal tidak valid.',[$field=>'Gunakan tanggal yang valid.']);
             }
-            if ($v!=='' && $field==='waktu' && !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/D',$v)) fail(422,'VALIDATION_ERROR','Waktu tidak valid.',[$field=>'Gunakan HH:MM.']);
+            if ($v!=='' && in_array($field,['waktu','jam_kematian'],true) && !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/D',$v)) fail(422,'VALIDATION_ERROR','Waktu tidak valid.',[$field=>'Gunakan HH:MM.']);
             if (($field==='jenis_kelamin' && !in_array($v,['L','P'],true)) || ($field==='jenis_peristiwa' && !in_array($v,['lahir','mati','rentan_adminduk'],true))
                 || ($field==='jenis_permohonan' && $service['code']==='kk' && !in_array($v,\siprima_f101_jenis_permohonan_options(),true))) fail(422,'VALIDATION_ERROR','Pilihan tidak valid.',[$field=>'Pilih nilai dari katalog.']);
             $out[$field]=$v;

@@ -45,12 +45,19 @@ cek('label selfie pemohon 1 KK', str_contains(siprima_cetak_ktp_dokumen_label('s
 // Milik orang lain: tanpa berkas bersama; tiap pemilik = KTP/Suket + surat kuasa sendiri + selfie memegang surat kuasa.
 $kuasaLine = siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'line');
 $kuasaAdd = siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'add');
-cek('milik orang lain (umum): KTP/Suket, surat kuasa, foto pemohon memegang surat kuasa',
+cek('milik orang lain (umum): KTP/Suket, surat kuasa, selfie pemohon bersama pemilik memegang surat kuasa',
     array_keys($kuasaLine) === ['ktp_suket_hilang', 'surat_kuasa_f107', 'selfie_kuasa_pemohon']
-    && $kuasaLine['selfie_kuasa_pemohon'] === 'Foto Pemohon Memegang Surat Kuasa');
-cek('milik orang lain (petugas desa): selfie pemohon KTP dan petugas desa memegang surat kuasa',
-    array_keys($kuasaAdd) === ['ktp_suket_hilang', 'surat_kuasa_f107', 'selfie_kuasa_petugas']
-    && $kuasaAdd['selfie_kuasa_petugas'] === 'Foto Selfie Pemohon KTP dan Petugas Desa Memegang Surat Kuasa');
+    && $kuasaLine['selfie_kuasa_pemohon'] === 'Foto Selfie Pemohon bersama Pemilik KTP-el Memegang Surat Kuasa');
+foreach (['cetak_ktp.php', 'edit_cetak_ktp.php'] as $formUmumKuasa) {
+    cek("$formUmumKuasa: teks bantuan memakai syarat selfie bersama pemilik",
+        str_contains((string)file_get_contents(__DIR__ . '/../public/user/' . $formUmumKuasa), 'foto selfie Anda (pemohon) bersama pemilik KTP-el'));
+}
+cek('milik orang lain (petugas desa): KTP/Suket + selfie petugas bersama pemilik, tanpa surat kuasa',
+    array_keys($kuasaAdd) === ['ktp_suket_hilang', 'selfie_ktp_petugas']
+    && str_contains($kuasaAdd['selfie_ktp_petugas'], 'Petugas Desa bersama Pemilik') && str_contains($kuasaAdd['selfie_ktp_petugas'], 'Memegang KTP-el'));
+$kuasaAddBaru = siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', false, 'add', 'baru');
+cek('petugas desa + alasan Baru: berkas dan label selfie memakai KK',
+    array_keys($kuasaAddBaru) === ['kk_suket_baru', 'selfie_ktp_petugas'] && str_contains($kuasaAddBaru['selfie_ktp_petugas'], 'Memegang KK'));
 cek('surat kuasa per pemilik: label foto surat kuasa F-1.07 bermaterai', str_contains($kuasaLine['surat_kuasa_f107'], 'Foto Surat Kuasa') && str_contains($kuasaLine['surat_kuasa_f107'], 'materai'));
 cek('milik orang lain beda KK: tanpa Dokumen Bersama', siprima_cetak_ktp_dokumen_bersama('milik_orang_lain') === []);
 // Milik orang lain yang masih 1 KK dengan pemohon: tanpa surat kuasa; foto KK + foto pemohon memegang KTP-el di Dokumen Bersama.
@@ -61,8 +68,11 @@ cek('orang lain 1 KK: Dokumen Bersama = foto KK + foto pemohon memegang KTP-el/S
 cek('orang lain 1 KK: per pemilik hanya KTP/Suket (tanpa surat kuasa)', array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', true, 'line')) === ['ktp_suket_hilang']
     && array_keys(siprima_cetak_ktp_dokumen_per_orang('milik_orang_lain', true, 'line', 'baru')) === ['kk_suket_baru']);
 cek('label foto pemohon memegang KTP-el untuk operator', siprima_cetak_ktp_dokumen_label('selfie_pemohon_ktp') === $bersamaWakil['selfie_pemohon_ktp']);
-cek('label berkas baru & lama tersedia untuk operator', siprima_cetak_ktp_dokumen_label('selfie_kuasa_petugas') === $kuasaAdd['selfie_kuasa_petugas']
-    && str_contains(siprima_cetak_ktp_dokumen_label('foto_selfie'), 'Memegang KTP-el'));
+cek('label berkas baru & lama tersedia untuk operator', siprima_cetak_ktp_dokumen_label('selfie_ktp_petugas') === $kuasaAdd['selfie_ktp_petugas']
+    && siprima_cetak_ktp_dokumen_label('selfie_kuasa_petugas') === 'Foto Selfie Pemohon KTP dan Petugas Desa Memegang Surat Kuasa'
+    && str_contains(siprima_cetak_ktp_dokumen_label('surat_kuasa_f107'), 'Surat Kuasa')
+    && str_contains(siprima_cetak_ktp_dokumen_label('foto_selfie'), 'Memegang KTP-el')
+    && str_contains(siprima_cetak_ktp_dokumen_label('bukti_ktp_lama'), 'Digunting'));
 cek('label dokumen pendukung', siprima_cetak_ktp_dokumen_label('lainnya') === 'Dokumen Pendukung');
 
 $d = fn(string $tipe, ?int $owner = null) => ['type' => $tipe] + ($owner === null ? [] : ['owner' => $owner]);
@@ -87,8 +97,15 @@ cek('pemohon umum boleh memilih 1 KK untuk milik orang lain; petugas desa tidak'
     str_contains($formUmum, '$izin_satu_kk = true;') && str_contains($formAdd, '$izin_satu_kk = false;')
     && str_contains((string)file_get_contents(__DIR__ . '/../public/user/petugas_desa_edit_cetak_ktp.php'), "\$satu_kk = \$milik_sendiri && !empty(\$permohonan['satu_kk']);"));
 cek('milik orang lain 2 pemilik lengkap (umum)', siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0), $pemilik(1))) === []);
-cek('milik orang lain 2 pemilik lengkap (petugas desa)',
-    siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0, 'selfie_kuasa_petugas'), $pemilik(1, 'selfie_kuasa_petugas')), 'add') === []);
+$pemilikAdd = fn(int $o) => [$d('ktp_suket_hilang', $o), $d('selfie_ktp_petugas', $o)];
+cek('milik orang lain 2 pemilik lengkap tanpa surat kuasa (petugas desa)',
+    siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilikAdd(0), $pemilikAdd(1)), 'add') === []);
+$kurang = siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilikAdd(0), [$d('ktp_suket_hilang', 1)]), 'add');
+cek('petugas desa: selfie wajib per NIK', count($kurang) === 1 && str_contains($kurang[0], 'pemilik ke-2'));
+cek('petugas desa: berkas lama surat kuasa tidak menggantikan selfie baru',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 1, $pemilik(0, 'selfie_kuasa_petugas'), 'add')) === 1);
+cek('pemohon umum: selfie petugas tidak menggantikan surat kuasa',
+    count(siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 1, $pemilikAdd(0))) === 2);
 $kurang = siprima_cetak_ktp_dokumen_kurang('milik_orang_lain', false, 2, array_merge($pemilik(0), [$d('ktp_suket_hilang', 1), $d('selfie_kuasa_pemohon', 1)]));
 cek('surat kuasa wajib untuk tiap pemilik', count($kurang) === 1 && str_contains($kurang[0], 'Surat Kuasa') && str_contains($kurang[0], 'pemilik ke-2'));
 cek('surat kuasa pemilik 1 tidak menggantikan pemilik 2',
@@ -127,6 +144,17 @@ cek('nama kosong ditolak', count(siprima_cetak_ktp_pemilik_validasi($post([' '],
 cek('jumlah nama dan NIK tidak sama ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(['A', 'B'], ['7501000000000201']), $akun, false, false, $dp)) === 1);
 $banyak = array_map(fn($i) => '75010000000003' . str_pad((string)$i, 2, '0', STR_PAD_LEFT), range(1, CETAK_KTP_MAKS_PEMILIK + 1));
 cek('lebih dari batas maksimal ditolak', count(siprima_cetak_ktp_pemilik_validasi($post(array_fill(0, CETAK_KTP_MAKS_PEMILIK + 1, 'A'), $banyak), $akun, false, false, $dp)) === 1);
+$batas = fn(int $n) => siprima_cetak_ktp_pemilik_validasi($post(array_fill(0, $n, 'A'), array_slice($banyak, 0, $n)), $akun, false, false, $dp);
+cek('semua pintu: 5 NIK diterima, NIK ke-6 ditolak', CETAK_KTP_MAKS_PEMILIK === 5 && $batas(5) === []
+    && count($batas(6)) === 1 && str_contains($batas(6)[0], 'maksimal 5'));
+foreach (['user/cetak_ktp.php', 'user/edit_cetak_ktp.php', 'user/petugas_desa_cetak_ktp.php', 'user/petugas_desa_edit_cetak_ktp.php', 'kiosk/cetak_ktp.php'] as $formBatas) {
+    cek("$formBatas: batas pemilik memakai satu konstanta",
+        str_contains((string)file_get_contents(__DIR__ . '/../public/' . $formBatas), 'data-maks="<?= (int)CETAK_KTP_MAKS_PEMILIK ?>"'));
+}
+foreach (['form' => 'petugas_desa_cetak_ktp.php', 'edit' => 'petugas_desa_edit_cetak_ktp.php'] as $namaForm => $fileForm) {
+    $sumber = (string)file_get_contents(__DIR__ . '/../public/user/' . $fileForm);
+    cek("petugas desa $namaForm: tanpa tautan F-1.07", !str_contains($sumber, 'link_f107') && !str_contains($sumber, 'F-1.07'));
+}
 cek('POST bukan array ditolak', count(siprima_cetak_ktp_pemilik_validasi(['pemilik_nama' => 'A', 'pemilik_nik' => '1'], $akun, false, false, $dp)) === 1);
 cek('akun tanpa NIK valid: pesan profil', str_contains(siprima_cetak_ktp_pemilik_validasi($post(['x'], ['x']), ['nama' => 'S', 'nik' => ''], true, true, $dp)[0], 'profil'));
 cek('keterangan > 255 ditolak', count(siprima_cetak_ktp_validasi_keterangan(str_repeat('a', 256))) === 1 && siprima_cetak_ktp_validasi_keterangan('ok') === []);
@@ -322,6 +350,45 @@ cek('operator: Konfirmasi Hadir COD butuh screenshot; tolak kurir membatalkan ko
     && str_contains($aksiSyarat, 'kurir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL'));
 cek('pemohon: ganti pesanan kurir membatalkan konfirmasi kurir hadir',
     str_contains($halaman, 'kurir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL'));
+
+echo "COD: foto KTP-el lama yang sudah digunting\n";
+$alasanCod = fn(string ...$alasan) => ['daftar_pemilik' => json_encode(array_map(fn($a) => ['nama' => 'A', 'nik' => '1', 'alasan' => $a, 'ganti_foto' => 0], $alasan))];
+cek('wajib bila alasan Rusak, Perubahan elemen data, atau Lainnya',
+    siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('rusak')) && siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('perubahan_elemen'))
+    && siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('lainnya')));
+cek('tidak diminta bila semua Hilang/Baru atau data lama tanpa alasan',
+    !siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('hilang')) && !siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('baru'))
+    && !siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('hilang', 'baru')) && !siprima_cetak_ktp_wajib_bukti_ktp_lama(['nama_pemilik' => 'Budi', 'nik_pemilik' => '1']));
+cek('satu pemilik Rusak di antara pemilik Hilang tetap wajib', siprima_cetak_ktp_wajib_bukti_ktp_lama($alasanCod('hilang', 'rusak')));
+$codRusak = array_merge($codSiap, $alasanCod('rusak'), ['hadir_dikonfirmasi_at' => null, 'bukti_ktp_lama' => null]);
+cek('syarat COD: alasan Rusak ditahan sampai foto ada',
+    str_contains((string)siprima_cetak_ktp_syarat_cetak_kurang($codRusak), 'digunting') && str_contains(siprima_cetak_ktp_syarat_teks($codRusak), 'digunting')
+    && str_contains((string)siprima_cetak_ktp_syarat_cetak_kurang(array_merge($codRusak, ['bukti_ktp_lama' => 'uploads/ktp_el/x/l.jpg'])), 'kehadiran kurir'));
+cek('syarat COD: alasan Hilang langsung menunggu kurir, tanpa foto',
+    str_contains((string)siprima_cetak_ktp_syarat_cetak_kurang(array_merge($codSiap, $alasanCod('hilang'), ['hadir_dikonfirmasi_at' => null])), 'kehadiran kurir'));
+cek('syarat COD: kurir yang sudah hadir sebelum aturan ini tidak ikut ditahan',
+    siprima_cetak_ktp_syarat_cetak_kurang(array_merge($codRusak, ['hadir_dikonfirmasi_at' => '2026-11-01 09:00:00'])) === null);
+cek('syarat Ambil di Kantor tidak meminta foto',
+    siprima_cetak_ktp_syarat_cetak_kurang(array_merge($alasanCod('rusak'), ['metode_pengambilan' => 'ambil_kantor', 'hadir_dikonfirmasi_at' => '2026-11-01 09:00:00'])) === null);
+cek('pemohon: foto divalidasi di server, tersimpan bersama kurir, file baru dihapus bila gagal',
+    str_contains($halaman, 'siprima_validate_uploaded_image($ktpLama[') && str_contains($halaman, 'bukti_kurir = ?, bukti_ktp_lama = ?, kurir_dikonfirmasi_at = NOW()')
+    && str_contains($halaman, "bind_param('sssii', \$kurir, \$fileBaru, \$ktpLamaSimpan, \$id, \$ambilUserId)")
+    && str_contains($halaman, "@unlink(__DIR__.'/'.\$ktpLamaBaru)"));
+cek('operator: Konfirmasi Hadir ditolak bila foto wajib belum ada; tolak kurir menghapus kedua bukti',
+    str_contains($aksiSyarat, "empty(\$baris['bukti_ktp_lama']) && siprima_cetak_ktp_wajib_bukti_ktp_lama(\$baris)")
+    && str_contains($aksiSyarat, 'bukti_kurir = NULL, bukti_ktp_lama = NULL') && str_contains($aksiSyarat, "['bukti_kurir', 'bukti_ktp_lama']"));
+cek('operator: foto tampil di detail, kolom ikut dimuat daftar',
+    str_contains($operator, "'type' => 'bukti_ktp_lama'") && str_contains($operator, 't.bukti_kurir, t.bukti_ktp_lama,'));
+foreach (['edit_cetak_ktp.php', 'petugas_desa_edit_cetak_ktp.php'] as $editKtp) {
+    $sumberEdit = (string)file_get_contents(__DIR__ . '/../public/user/' . $editKtp);
+    cek("$editKtp: ajukan ulang mengosongkan dan menghapus foto",
+        str_contains($sumberEdit, 'bukti_kurir = NULL, bukti_ktp_lama = NULL') && str_contains($sumberEdit, "['bukti_kurir', 'bukti_ktp_lama']")
+        && str_contains($sumberEdit, 'bukti_kurir, bukti_ktp_lama'));
+}
+$migrasiKtpLama = (string)@file_get_contents(__DIR__ . '/../sql/20261102_cetak_ktp_bukti_ktp_lama.sql');
+cek('migrasi foto KTP-el lama idempoten, tanpa DROP/UPDATE data',
+    substr_count($migrasiKtpLama, 'information_schema.COLUMNS') === 1 && str_contains($migrasiKtpLama, 'ADD COLUMN bukti_ktp_lama VARCHAR(255) NULL')
+    && stripos($migrasiKtpLama, 'DROP') === false && stripos($migrasiKtpLama, 'UPDATE ') === false);
 
 echo "Bukti pengambilan (nama pengambil / foto terima)\n";
 cek('nama wajib saat Sudah Diambil dan Diterima, tidak saat Dikirim',

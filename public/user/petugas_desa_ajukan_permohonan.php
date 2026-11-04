@@ -76,7 +76,7 @@ if (isset($_SESSION['success_message'])) {
           <?= layanan_aktif_kartu_buka($aktif['cetak_ktp'], 'petugas_desa_cetak_ktp.php') ?>
             <div class="icon">🪪</div>
             <h3>Cetak KTP-el</h3>
-            <p>Ajukan cetak ulang KTP-el warga yang hilang atau rusak (surat kuasa F-1.07 bermaterai). Bisa untuk lebih dari satu orang.</p>
+            <p>Ajukan cetak ulang KTP-el warga yang hilang atau rusak, tanpa surat kuasa. Bisa untuk 5 orang dalam satu permohonan.</p>
             <button class="btn-select">Ajukan Sekarang</button>
           <?= layanan_aktif_kartu_tutup($aktif['cetak_ktp']) ?>
 

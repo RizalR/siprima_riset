@@ -45,8 +45,10 @@ $stmt = $koneksi->prepare("SELECT
     Nama_meninggal, 
     Nik_meninggal,
     tanggal_kematian,
+    jam_kematian,
+    anak_ke,
     Tempat,
-    Nama_Ayah, 
+    Nama_Ayah,
     Nik_ayah, 
     Nama_Ibu,
     Nik_ibu,
@@ -199,6 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($nik_meninggal)) $errors[] = "NIK yang meninggal harus diisi";
     if (empty($tempat_kematian)) $errors[] = "Tempat kematian harus diisi";
     if (empty($tanggal_kematian)) $errors[] = "Tanggal kematian harus diisi";
+    $errors = array_merge($errors, siprima_f201_kematian_validasi_tambahan($_POST, $jam_kematian, $anak_ke));
     if (empty($nama_ayah)) $errors[] = "Nama ayah harus diisi";
     if (empty($nik_ayah)) $errors[] = "NIK ayah harus diisi";
     if (empty($nama_ibu)) $errors[] = "Nama ibu harus diisi";
@@ -588,6 +591,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Nama_meninggal = ?,
             Nik_meninggal = ?,
             tanggal_kematian = ?,
+            jam_kematian = ?,
+            anak_ke = ?,
             Tempat = ?,
             Nama_Ayah = ?,
             Nik_ayah = ?,
@@ -613,11 +618,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $dokumen_json = json_encode($dokumen_baru);
 
-        // 23 parameter, urut sama dengan daftar SET di atas lalu WHERE id, id_user.
-        $stmt->bind_param('ssssssssssssiisssssssii',
+        // 25 parameter, urut sama dengan daftar SET di atas lalu WHERE id, id_user.
+        $stmt->bind_param('ssssisssssssssiisssssssii',
             $nama_meninggal,
             $nik_meninggal,
             $tanggal_kematian,
+            $jam_kematian,
+            $anak_ke,
             $tempat_kematian,
             $nama_ayah,
             $nik_ayah,
@@ -792,6 +799,18 @@ foreach ($dokumen_data as $doc) {
                                 <label>Tanggal Kematian <span class="required">*</span></label>
                                 <input type="date" name="tanggal_kematian" class="form-control" 
                                        value="<?= esc($permohonan['tanggal_kematian'] ?? '') ?>" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Jam Kematian <span class="required">*</span></label>
+                                <input type="time" name="jam_kematian" class="form-control"
+                                       value="<?= esc($_POST['jam_kematian'] ?? substr((string)($permohonan['jam_kematian'] ?? ''), 0, 5)) ?>" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Anak Ke- <span class="required">*</span></label>
+                                <input type="number" name="anak_ke" class="form-control" min="1" max="20" inputmode="numeric"
+                                       value="<?= esc($_POST['anak_ke'] ?? ($permohonan['anak_ke'] ?? '')) ?>" required>
                             </div>
                         </div>
                     </div>

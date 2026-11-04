@@ -67,6 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Basic validation
     if (!$nama_meninggal) $errors[] = 'Nama yang meninggal wajib diisi.';
     if (!$tanggal_kematian) $errors[] = 'Tanggal kematian wajib diisi.';
+    $errors = array_merge($errors, siprima_f201_kematian_validasi_tambahan($_POST, $jam_kematian, $anak_ke));
     if (!$tempat) $errors[] = 'Tempat kematian wajib diisi.';
     
     // Validasi tanggal kematian tidak boleh lebih dari hari ini
@@ -351,19 +352,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             (id_user, id_kecamatan, id_desa, id_rs,
              nama_pemohon, nik_pemohon, no_hp, email, 
              nama_kecamatan, nama_desa, dusun,
-             nama_meninggal, nik_meninggal, tanggal_kematian, tempat,
+             nama_meninggal, nik_meninggal, tanggal_kematian, jam_kematian, anak_ke, tempat,
              nama_ayah, nik_ayah, nama_ibu, nik_ibu,
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
              dokumen, status, alasan, keterangan, nama_folder, formulir_dibuat_at,
              created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
         
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
         } else {
             $stmt->bind_param(
-                "iiiisssssssssssssssssssssssss", // 29 parameter, urut sama dengan daftar kolom
+                "iiiisssssssssssisssssssssssssss", // 31 parameter, urut sama dengan daftar kolom
                 $user_id,           // i (integer)
                 $id_kecamatan,      // i (integer)
                 $id_desa,           // i (integer)
@@ -378,6 +379,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $nama_meninggal,    // s (string)
                 $nik_meninggal,     // s (string)
                 $tanggal_kematian,  // s (string)
+                $jam_kematian,      // s (string)
+                $anak_ke,           // i (integer)
                 $tempat,            // s (string)
                 $nama_ayah,         // s (string)
                 $nik_ayah,          // s (string)
@@ -652,7 +655,17 @@ function esc($string) {
               <div>
                 <label class="field-label">Tanggal Kematian <span style="color:red">*</span></label>
                 <input type="date" name="tanggal_kematian" id="tanggal_kematian" value="<?= esc($_POST['tanggal_kematian'] ?? '') ?>" required class="input" max="<?= date('Y-m-d') ?>">
-                
+
+              </div>
+
+              <div>
+                <label class="field-label">Jam Kematian <span style="color:red">*</span></label>
+                <input type="time" name="jam_kematian" value="<?= esc($_POST['jam_kematian'] ?? '') ?>" required class="input">
+              </div>
+
+              <div>
+                <label class="field-label">Anak Ke- <span style="color:red">*</span></label>
+                <input type="number" name="anak_ke" min="1" max="20" inputmode="numeric" value="<?= esc($_POST['anak_ke'] ?? '') ?>" required class="input" placeholder="Contoh: 1">
               </div>
 
               <div>

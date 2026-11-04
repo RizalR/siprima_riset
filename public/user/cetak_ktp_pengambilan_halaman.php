@@ -34,7 +34,7 @@ $ambilBaris = static function (bool $kunci = false) use ($koneksi, $id, $ambilUs
     $kolomNama = siprima_cetak_ktp_bukti_pengambilan_aktif($koneksi) ? 'nama_pengambil' : 'NULL AS nama_pengambil';
     $stmt = $koneksi->prepare('SELECT id, id_user, status, alasan, nama_kecamatan, nama_desa, jenis_permohonan, satu_kk,
             nama_pemilik, nik_pemilik, daftar_pemilik, metode_pengambilan, alamat_pengiriman, no_hp_penerima,
-            tahap_pengambilan, pengambilan_updated_at, kurir, bukti_kurir, kurir_dikonfirmasi_at, hadir_dikonfirmasi_at, nama_folder, '.$kolomNama.'
+            tahap_pengambilan, pengambilan_updated_at, kurir, bukti_kurir, bukti_ktp_lama, kurir_dikonfirmasi_at, hadir_dikonfirmasi_at, nama_folder, '.$kolomNama.'
         FROM tb_cetak_ktp WHERE id = ? AND id_user = ? LIMIT 1'.($kunci ? ' FOR UPDATE' : ''));
     $stmt->bind_param('ii', $id, $ambilUserId);
     $stmt->execute();
@@ -47,7 +47,7 @@ $ambilBaris = static function (bool $kunci = false) use ($koneksi, $id, $ambilUs
 $errors = [];
 $old = [];
 $pesanKurirCod = 'Silakan pesan kurir atau ojek online sendiri untuk pengambilan KTP-el di kantor. Ongkos dibayar langsung kepada kurir.';
-// COD: konfirmasi pesanan kurir resmi + screenshot sebelum Selesai. Syarat ini yang membuka pencetakan KTP-el.
+// COD: konfirmasi pesanan kurir resmi + screenshot + foto KTP-el lama digunting sebelum Selesai. Syarat ini yang membuka pencetakan KTP-el.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir') {
     if (! csrf_validate()) {
         http_response_code(403);
@@ -65,8 +65,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
     } elseif (($pesan = siprima_validate_uploaded_image($bukti['tmp_name'], (string) $bukti['name'], (int) $bukti['size'], 1024 * 1024, $buktiMime, $buktiExt)) !== '') {
         $errors[] = $pesan;
     }
+    // Foto KTP-el lama: satu foto untuk satu permohonan; saat ganti konfirmasi kurir, foto tersimpan tetap dipakai.
+    $ktpLama = $_FILES['bukti_ktp_lama'] ?? null;
+    $ktpLamaMime = '';
+    $ktpLamaExt = '';
+    $adaKtpLama = is_array($ktpLama) && (int) ($ktpLama['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    if (! $adaKtpLama) {
+        $awal = $ambilBaris();
+        if ($awal !== null && empty($awal['bukti_ktp_lama']) && siprima_cetak_ktp_wajib_bukti_ktp_lama($awal)) {
+            $errors[] = 'Unggah foto KTP-el lama yang sudah digunting.';
+        }
+    } elseif (is_array($ktpLama['name'] ?? null)) {
+        $errors[] = 'Foto KTP-el lama: pilih satu file.';
+    } elseif ((int) $ktpLama['error'] !== UPLOAD_ERR_OK) {
+        $errors[] = 'Foto KTP-el lama: '.siprima_upload_error_message((int) $ktpLama['error']);
+    } elseif (($pesan = siprima_validate_uploaded_image($ktpLama['tmp_name'], (string) $ktpLama['name'], (int) $ktpLama['size'], 1024 * 1024, $ktpLamaMime, $ktpLamaExt)) !== '') {
+        $errors[] = $pesan;
+    }
     $transaksi = false;
     $fileBaru = '';
+    $ktpLamaBaru = '';
     if (! $errors) {
         try {
             if (! ensurePermohonanStatusHistoryTable($koneksi) || ! $koneksi->begin_transaction()) {
@@ -93,11 +111,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
                 $fileBaru = '';
                 throw new RuntimeException('Gagal menyimpan screenshot.');
             }
+            if ($adaKtpLama && siprima_cetak_ktp_wajib_bukti_ktp_lama($kini)) {
+                $ktpLamaBaru = $folderRel.'bukti_ktp_lama_'.time().'_'.bin2hex(random_bytes(6)).'.'.$ktpLamaExt;
+                if (! move_uploaded_file($ktpLama['tmp_name'], __DIR__.'/'.$ktpLamaBaru)) {
+                    $ktpLamaBaru = '';
+                    throw new RuntimeException('Gagal menyimpan foto KTP-el lama.');
+                }
+            }
+            $ktpLamaSimpan = $ktpLamaBaru !== '' ? $ktpLamaBaru : ($kini['bukti_ktp_lama'] ?? null);
             // updated_at dipertahankan: tanggal aktivitas permohonan (riwayat operator, laporan) tidak ikut bergeser.
             // Pesanan kurir baru bisa berarti kurir lain: konfirmasi kurir hadir sebelumnya tidak berlaku lagi.
-            $stmt = $koneksi->prepare("UPDATE tb_cetak_ktp SET kurir = ?, bukti_kurir = ?, kurir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
+            $stmt = $koneksi->prepare("UPDATE tb_cetak_ktp SET kurir = ?, bukti_kurir = ?, bukti_ktp_lama = ?, kurir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_at = NULL, hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
                 WHERE id = ? AND id_user = ? AND status IN ('diajukan', 'diproses') AND metode_pengambilan = 'cod'");
-            $stmt->bind_param('ssii', $kurir, $fileBaru, $id, $ambilUserId);
+            $stmt->bind_param('sssii', $kurir, $fileBaru, $ktpLamaSimpan, $id, $ambilUserId);
             $stmt->execute();
             $diubah = $stmt->affected_rows;
             $stmt->close();
@@ -116,9 +142,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
             if (! empty($kini['bukti_kurir']) && is_file(__DIR__.'/'.$kini['bukti_kurir'])) {
                 @unlink(__DIR__.'/'.$kini['bukti_kurir']);
             }
+            if ($ktpLamaBaru !== '' && ! empty($kini['bukti_ktp_lama']) && is_file(__DIR__.'/'.$kini['bukti_ktp_lama'])) {
+                @unlink(__DIR__.'/'.$kini['bukti_ktp_lama']);
+            }
             try {
                 buatNotifikasiOperatorPermohonan($koneksi, 'tb_cetak_ktp', $id, 'Pesanan Kurir COD KTP-el',
-                    'Pemohon sudah memesan kurir '.siprima_cetak_ktp_kurir_label($kurir).'. Periksa screenshot, lalu konfirmasi kehadiran kurir saat tiba di kantor.', 'info');
+                    'Pemohon sudah memesan kurir '.siprima_cetak_ktp_kurir_label($kurir).'. Periksa buktinya, lalu konfirmasi kehadiran kurir saat tiba di kantor.', 'info');
             } catch (Throwable $e) {
                 error_log('Notifikasi kurir KTP-el gagal: '.$e->getMessage());
             }
@@ -131,6 +160,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'kurir')
             }
             if ($fileBaru !== '') {
                 @unlink(__DIR__.'/'.$fileBaru);
+            }
+            if ($ktpLamaBaru !== '') {
+                @unlink(__DIR__.'/'.$ktpLamaBaru);
             }
             if (! $e instanceof DomainException) {
                 error_log('Konfirmasi kurir KTP-el: '.$e->getMessage());
@@ -234,6 +266,8 @@ if ($row === null) {
 $bolehGanti = $row !== null && siprima_cetak_ktp_boleh_ganti_pilihan($row);
 $metode = (string) ($row['metode_pengambilan'] ?? '');
 $tahap = (string) ($row['tahap_pengambilan'] ?? '');
+$wajibKtpLama = $row !== null && siprima_cetak_ktp_wajib_bukti_ktp_lama($row);
+$kurangKtpLama = $wajibKtpLama && empty($row['bukti_ktp_lama']);
 
 // Isian awal COD: isian terakhir yang gagal divalidasi, lalu pilihan tersimpan, lalu data akun.
 $old = array_filter($old, 'is_string');
@@ -345,12 +379,12 @@ if ($bolehGanti) {
               <dt>No HP penerima</dt><dd><?= $h($row['no_hp_penerima']) ?></dd>
               <?php if (! empty($row['kurir_dikonfirmasi_at'])): ?>
                 <dt>Kurir</dt><dd><?= $h(siprima_cetak_ktp_kurir_label($row['kurir'])) ?> (dikonfirmasi <?= $h(date('d-m-Y H:i', strtotime((string) $row['kurir_dikonfirmasi_at']))) ?> WITA)</dd>
-                <dt>Kurir di kantor</dt><dd><?= ! empty($row['hadir_dikonfirmasi_at']) ? 'Sudah dikonfirmasi petugas, KTP-el segera dicetak' : 'Menunggu kurir lapor ke petugas front office' ?></dd>
+                <dt>Kurir di kantor</dt><dd><?= ! empty($row['hadir_dikonfirmasi_at']) ? 'Sudah dikonfirmasi petugas, KTP-el segera dicetak' : ($kurangKtpLama ? 'Unggah dulu foto KTP-el lama yang sudah digunting' : 'Menunggu kurir lapor ke petugas front office') ?></dd>
               <?php endif; ?>
             </dl>
             <?php if (in_array($row['status'], ['diajukan', 'diproses'], true)): ?>
               <h3 class="f-section-title"><?= empty($row['kurir_dikonfirmasi_at']) ? 'Konfirmasi Pesanan Kurir' : 'Ganti Konfirmasi Kurir' ?></h3>
-              <p class="ambil-catatan">KTP-el baru dicetak setelah Anda <strong>memesan kurir resmi</strong> (Gojek, Grab, Maxim, atau InDrive) untuk mengambil KTP-el di kantor Disdukcapil, mengunggah screenshot pesanannya di sini, dan kurir lapor ke petugas front office. Kurir pribadi tidak dilayani. Ongkos dibayar langsung kepada kurir.</p>
+              <p class="ambil-catatan">KTP-el baru dicetak setelah Anda <strong>memesan kurir resmi</strong> (Gojek, Grab, Maxim, atau InDrive) untuk mengambil KTP-el di kantor Disdukcapil, mengunggah screenshot pesanannya di sini<?= $wajibKtpLama ? ' bersama foto KTP-el lama yang sudah digunting' : '' ?>, dan kurir lapor ke petugas front office. Kurir pribadi tidak dilayani. Ongkos dibayar langsung kepada kurir.</p>
               <form method="POST" action="<?= $h($halamanIni.'?id='.(int) $row['id']) ?>" enctype="multipart/form-data" class="form-ramah-hp">
                 <?= csrf_input() ?>
                 <input type="hidden" name="aksi" value="kurir">
@@ -367,6 +401,13 @@ if ($bolehGanti) {
                   <input type="file" id="buktiKurir" name="bukti_kurir" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="input" required>
                   <p class="helper">JPG/PNG, dikompres otomatis. Pastikan nama kurir dan tujuan pengambilan terlihat.</p>
                 </div>
+                <?php if ($wajibKtpLama): ?>
+                <div>
+                  <label class="field-label" for="buktiKtpLama">Foto KTP-el lama yang sudah digunting<?= $kurangKtpLama ? ' <span style="color:red">*</span>' : '' ?></label>
+                  <input type="file" id="buktiKtpLama" name="bukti_ktp_lama" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="input"<?= $kurangKtpLama ? ' required' : '' ?>>
+                  <p class="helper">JPG/PNG, dikompres otomatis. Gunting dulu KTP-el lama. Bila lebih dari satu pemilik, foto semua KTP-el lama dalam satu gambar.<?= $kurangKtpLama ? '' : ' Foto sudah tersimpan; pilih file hanya bila ingin menggantinya.' ?></p>
+                </div>
+                <?php endif; ?>
                 <label style="display:flex;gap:8px;align-items:flex-start;min-height:44px"><input type="checkbox" name="konfirmasi_kurir" value="1" required> <span>Saya sudah memesan kurir resmi untuk mengambil KTP-el di kantor Disdukcapil.</span></label>
                 <button type="submit" class="btn-primary">Kirim Konfirmasi Kurir</button>
               </form>

@@ -321,15 +321,15 @@ function esc($string) {
               <label><input type="radio" name="satu_kk" value="0"<?= $satu_kk ? '' : ' checked' ?>> Tidak satu KK (pakai Surat Kuasa F-1.07)</label>
               <label><input type="radio" name="satu_kk" value="1"<?= $satu_kk ? ' checked' : '' ?>> Masih 1 KK dengan saya (tanpa surat kuasa)</label>
             </div>
-            <p class="helper">Isi nama dan NIK pemilik KTP-el, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong>.</p>
+            <p class="helper">Isi nama dan NIK pemilik KTP-el, lengkap dengan dokumennya. Jika lebih dari satu orang, tekan <strong>Tambah Anggota</strong> (maksimal <?= (int)CETAK_KTP_MAKS_PEMILIK ?> orang dalam satu permohonan).</p>
             <p class="helper" id="infoSuratKuasa"<?= $satu_kk ? ' hidden' : '' ?>>
-              Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan foto Anda (pemohon) memegang surat kuasa tersebut.
+              Setiap pemilik wajib: foto KTP-el / Surat Keterangan Hilang, <strong>foto Surat Kuasa F-1.07</strong> miliknya sendiri, dan <strong>foto selfie Anda (pemohon) bersama pemilik KTP-el</strong> memegang surat kuasa tersebut.
               <?php if ($link_f107 !== ''): ?>Formulir F-1.07 dapat diunduh <a href="<?= esc($link_f107) ?>" target="_blank" rel="noopener noreferrer">di sini</a>, lalu isi dan tanda tangani di atas materai.<?php endif; ?>
             </p>
             <?php endif; ?>
 
             <?php
-            // Milik orang lain: slot per pemilik = KTP/Suket, surat kuasa, foto pemohon memegang surat kuasa.
+            // Milik orang lain: slot per pemilik = KTP/Suket, surat kuasa, selfie pemohon bersama pemilik memegang surat kuasa.
             // Mode 1 KK menonaktifkan slot surat kuasa lewat JS (data-sembunyi-satu-kk); server tetap yang menentukan.
             $opsi_kartu = $milik_sendiri ? [] : ['per_orang' => siprima_cetak_ktp_dokumen_per_orang($jenis, false, 'line')];
             $sembunyi_1kk = $milik_sendiri ? 'foto_selfie' : 'surat_kuasa_f107 selfie_kuasa_pemohon';

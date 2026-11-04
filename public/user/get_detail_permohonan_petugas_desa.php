@@ -179,6 +179,7 @@ elseif ($jenis == 'kematian') {
             u.no_hp as no_hp_pemohon,
             u.email as email_pemohon,
             DATE_FORMAT(a.tanggal_kematian, '%d-%m-%Y') as tanggal_kematian_formatted,
+            TIME_FORMAT(a.jam_kematian, '%H:%i') as jam_kematian_formatted,
             DATE_FORMAT(a.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan,
             DATE_FORMAT(a.updated_at, '%d-%m-%Y %H:%i') as tanggal_update
         FROM tb_akta_kematian a

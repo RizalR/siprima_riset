@@ -15,10 +15,10 @@
   <summary>&#128214; Panduan: cara mengajukan Cetak KTP-el (lihat gambar)</summary>
   <div class="panduan-ktp__isi">
     <p>Ketuk gambar untuk memperbesar.</p>
-    <a href="../assets/<?= $panduanBerkas ?>_pc.png?v=20261025-4" target="_blank" rel="noopener">
+    <a href="../assets/<?= $panduanBerkas ?>_pc.png?v=20261102-3" target="_blank" rel="noopener">
       <picture>
-        <source media="(min-width: 900px)" srcset="../assets/<?= $panduanBerkas ?>_pc.png?v=20261025-4">
-        <img src="../assets/<?= $panduanBerkas ?>.png?v=20261025-4" alt="Panduan lima langkah mengajukan Cetak KTP-el di SIPRIMA" loading="lazy">
+        <source media="(min-width: 900px)" srcset="../assets/<?= $panduanBerkas ?>_pc.png?v=20261102-3">
+        <img src="../assets/<?= $panduanBerkas ?>.png?v=20261102-3" alt="Panduan lima langkah mengajukan Cetak KTP-el di SIPRIMA" loading="lazy">
       </picture>
     </a>
   </div>

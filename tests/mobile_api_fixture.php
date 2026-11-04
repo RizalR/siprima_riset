@@ -25,6 +25,7 @@ if ($command==='setup') {
         $db->query($ddl);
     }
     $db->query('ALTER TABLE tb_users ADD must_change_password TINYINT NOT NULL DEFAULT 0, ADD temporary_password_expires_at DATETIME NULL');
+    $db->query('ALTER TABLE tb_akta_kematian ADD jam_kematian TIME NULL, ADD anak_ke TINYINT UNSIGNED NULL');
     $db->query("CREATE TABLE tb_password_reset (user_id INT PRIMARY KEY,requested_by INT NOT NULL,request_id CHAR(32) UNIQUE,token_hash CHAR(64) UNIQUE,password_snapshot VARCHAR(255),expires_at DATETIME,email_status VARCHAR(16),telegram_status VARCHAR(16),consumed_at DATETIME NULL,created_at DATETIME) ENGINE=InnoDB");
     foreach(['20260907_service_tracking.sql','2026-07-16_create_permohonan_komentar.sql','2026-07-16_create_permohonan_dokumen_hasil.sql',
         '2026-07-20_create_email_delivery_confirmation.sql','2026-07-21_add_tindak_lanjut_dokumen_email.sql','2026-08-21_create_permohonan_feedback.sql',

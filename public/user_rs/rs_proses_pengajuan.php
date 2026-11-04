@@ -691,6 +691,14 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
                                     <div class="detail-value"><?= formatDate($detail_data['tanggal_kematian'] ?? '') ?></div>
                                 </div>
                                 <div class="detail-row">
+                                    <div class="detail-label">Jam Kematian</div>
+                                    <div class="detail-value"><?= esc(substr((string)($detail_data['jam_kematian'] ?? '-'), 0, 5)) ?></div>
+                                </div>
+                                <div class="detail-row">
+                                    <div class="detail-label">Anak Ke-</div>
+                                    <div class="detail-value"><?= esc($detail_data['anak_ke'] ?? '-') ?></div>
+                                </div>
+                                <div class="detail-row">
                                     <div class="detail-label">Tempat Kematian</div>
                                     <div class="detail-value"><?= esc($detail_data['tempat'] ?? '-') ?></div>
                                 </div>

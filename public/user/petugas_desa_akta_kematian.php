@@ -139,7 +139,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // basic validation
     if (empty($nama_meninggal)) $errors[] = 'Nama yang meninggal wajib diisi.';
     if (empty($tanggal_kematian)) $errors[] = 'Tanggal kematian wajib diisi.';
-    
+    $errors = array_merge($errors, siprima_f201_kematian_validasi_tambahan($_POST, $jam_kematian, $anak_ke));
+
     // Validasi data orang tua (REQUIRED)
     if (empty($nama_ayah)) $errors[] = 'Nama ayah wajib diisi.';
     if (empty($nik_ayah)) $errors[] = 'NIK ayah wajib diisi.';
@@ -349,19 +350,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $koneksi->prepare("INSERT INTO tb_akta_kematian 
             (id_user, id_kecamatan, id_desa, nama_pemohon, nik_pemohon, no_hp, email, 
              nama_kecamatan, nama_desa, dusun, Nama_meninggal, Nik_meninggal, 
-             tanggal_kematian, Tempat, Nama_Ayah, Nik_ayah, Nama_Ibu, Nik_ibu,
+             tanggal_kematian, jam_kematian, anak_ke, Tempat, Nama_Ayah, Nik_ayah, Nama_Ibu, Nik_ibu,
              nama_saksi1, nik_saksi1, nama_saksi2, nik_saksi2,
              dokumen, keterangan, status, nama_folder, formulir_dibuat_at,
              jenis_kelamin, umur, rt, rw, sebab_kematian, tanggal_dimakamkan, lokasi_makam, nomor_makam,
              nama_ahli_waris, no_hp_ahli_waris, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
         
         if (!$stmt) {
             $errors[] = 'Prepare statement error: ' . $koneksi->error;
         } else {
-            // 37 parameter, urut sama dengan daftar kolom di atas (10 terakhir: data pemakaman, NULL bila tindak lanjut laporan).
-            $stmt->bind_param("iiisssssssssssssssssssssssssissssssss",
+            // 39 parameter, urut sama dengan daftar kolom di atas (10 terakhir: data pemakaman, NULL bila tindak lanjut laporan).
+            $stmt->bind_param("iiisssssssssssisssssssssssssssissssssss",
                 $user_id,           // i
                 $id_kecamatan,      // i
                 $id_desa,           // i
@@ -375,6 +376,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $nama_meninggal,    // s
                 $nik_meninggal,     // s
                 $tanggal_kematian,  // s
+                $jam_kematian,      // s
+                $anak_ke,           // i
                 $tempat,            // s
                 $nama_ayah,         // s
                 $nik_ayah,          // s
@@ -690,6 +693,14 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
               <div>
                 <label class="field-label">Tanggal Kematian <span style="color:red">*</span></label>
                 <input type="date" name="tanggal_kematian" id="tanggal_kematian" value="<?= esc($_POST['tanggal_kematian'] ?? '') ?>" required class="input" max="<?php echo date('Y-m-d'); ?>">
+              </div>
+              <div>
+                <label class="field-label">Jam Kematian <span style="color:red">*</span></label>
+                <input type="time" name="jam_kematian" value="<?= esc($_POST['jam_kematian'] ?? '') ?>" required class="input">
+              </div>
+              <div>
+                <label class="field-label">Anak Ke- <span style="color:red">*</span></label>
+                <input type="number" name="anak_ke" min="1" max="20" inputmode="numeric" value="<?= esc($_POST['anak_ke'] ?? '') ?>" required class="input" placeholder="Contoh: 1">
               </div>
             </div>
 

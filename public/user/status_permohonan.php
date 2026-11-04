@@ -1610,6 +1610,16 @@ foreach ($stats as $typeStats) {
                 <label class="detail-label">Tanggal Kematian</label>
                 <div class="detail-value">${escapeHtml(data.tanggal_kematian_formatted || '-')}</div>
               </div>
+
+              <div class="detail-group">
+                <label class="detail-label">Jam Kematian</label>
+                <div class="detail-value">${escapeHtml(data.jam_kematian_formatted || '-')}</div>
+              </div>
+
+              <div class="detail-group">
+                <label class="detail-label">Anak Ke-</label>
+                <div class="detail-value">${escapeHtml(data.anak_ke || '-')}</div>
+              </div>
               
               <div class="detail-group">
                 <label class="detail-label">Tempat Kematian</label>

@@ -89,6 +89,7 @@ if (($_SESSION['role'] ?? '') === 'petugas_desa') {
 
 if ($nama_meninggal === '') $errors[] = 'Nama yang meninggal wajib diisi.';
 if ($tanggal_kematian === '') $errors[] = 'Tanggal kematian wajib diisi.';
+$errors = array_merge($errors, siprima_f201_kematian_validasi_tambahan($_POST, $jam_kematian, $anak_ke));
 if ($nama_ayah === '') $errors[] = 'Nama ayah wajib diisi.';
 if (strlen($nik_ayah) !== 16) $errors[] = 'NIK ayah harus 16 digit.';
 if ($nama_ibu === '') $errors[] = 'Nama ibu wajib diisi.';
