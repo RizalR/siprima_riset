@@ -17,9 +17,9 @@ if ($basePath === '.' || $basePath === '/') {
 
 $siteBaseUrl = $scheme . '://' . $host . $basePath;
 $canonicalUrl = $siteBaseUrl . '/';
-$ogImageUrl = $siteBaseUrl . '/assets/prima.webp';
-$seoTitle = 'SI PRIMA - Layanan Administrasi Kependudukan Kabupaten Gorontalo';
-$seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabupaten Gorontalo untuk pengajuan KK, akta kelahiran, akta kematian, pindah alamat, dan pindah masuk secara cepat dan terintegrasi.';
+$ogImageUrl = $siteBaseUrl . '/assets/prima1.png';
+$seoTitle = 'ST PRIMA - Layanan Administrasi Kependudukan Kabupaten Gorontalo';
+$seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabupaten Gorontalo untuk pengajuan KK, akta kelahiran, akta kematian, pindah alamat, dan pindah masuk secara cepat dan terintegrasi.';
 ?>
 
 <!DOCTYPE html>
@@ -36,7 +36,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
     <meta property="og:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
     <meta property="og:description" content="<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>">
     <meta property="og:url" content="<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>">
-    <meta property="og:site_name" content="SI PRIMA">
+    <meta property="og:site_name" content="ST PRIMA">
     <meta property="og:image" content="<?= htmlspecialchars($ogImageUrl, ENT_QUOTES, 'UTF-8') ?>">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="<?= htmlspecialchars($seoTitle, ENT_QUOTES, 'UTF-8') ?>">
@@ -46,7 +46,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
         {
             "@context": "https://schema.org",
             "@type": "WebSite",
-            "name": "SI PRIMA",
+            "name": "ST PRIMA",
             "url": "<?= htmlspecialchars($canonicalUrl, ENT_QUOTES, 'UTF-8') ?>",
             "description": "<?= htmlspecialchars($seoDescription, ENT_QUOTES, 'UTF-8') ?>",
             "inLanguage": "id-ID"
@@ -76,8 +76,8 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
     <div class="header-container">
         <div class="logo">
             <div class="logo-text">
-                <span class="logo-icon">SI PRIMA</span>
-                <span class="logo-subtitle">Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</span>
+                <span class="logo-icon">ST PRIMA</span>
+                <span class="logo-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
             </div>
         </div>
     </div>
@@ -86,14 +86,14 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
 <section class="hero-landing">
     <div class="hero-content">
         <div class="hero-badge">
-            <img src="assets/prima.webp" alt="Logo SI PRIMA" class="hero-logo">
+            <img src="assets/prima1.png" alt="Logo SI PRIMA" class="hero-logo">
         </div>
-        <h1 class="seo-heading">SI PRIMA Kabupaten Gorontalo - Layanan Administrasi Kependudukan Online</h1>
+        <h1 class="seo-heading">ST PRIMA Kabupaten Gorontalo - Layanan Administrasi Kependudukan Online</h1>
         <p class="hero-description">Layanan administrasi kependudukan yang cepat, mudah, dan terintegrasi untuk kemudahan masyarakat Kabupaten Gorontalo</p>
         
         <!-- Gambar inovasi dipindahkan ke sini -->
         <div class="innovations-container">
-            <h2>Inovasi SI PRIMA</h2>
+            <h2>Inovasi ST PRIMA</h2>
             <div class="innovations-grid">
                 <a href="login_add.php">
                     <div class="innovation-item">
@@ -217,7 +217,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
 </section>
 <section class="visual-flow">
     <div class="container">
-        <h2>Alur Pemakaian Aplikasi SI PRIMA</h2>
+        <h2>Alur Pemakaian Aplikasi ST PRIMA</h2>
         <p class="section-subtitle">Visualisasi langkah-langkah mudah menggunakan layanan kami</p>
         
         <!-- Diagram Alur Utama -->
@@ -557,8 +557,8 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
     <div class="container">
         <div class="footer-content">
             <div class="footer-brand">
-                <h3>SI PRIMA</h3>
-                <p>Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</p>
+                <h3>ST PRIMA</h3>
+                <p>Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</p>
             </div>
             <div class="footer-links">
                 <h4>Layanan</h4>
@@ -581,7 +581,7 @@ $seoDescription = 'SI PRIMA adalah layanan administrasi kependudukan online Kabu
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2023 SI PRIMA - Dinas Kependudukan & Pencatatan Sipil Kabupaten Gorontalo. All rights reserved.</p>
+            <p>&copy; 2026 ST PRIMA - Dinas Kependudukan & Pencatatan Sipil Kabupaten Gorontalo. All rights reserved.</p>
         </div>
     </div>
 </footer>

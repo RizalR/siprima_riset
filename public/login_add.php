@@ -40,7 +40,7 @@ $show_service_notice = !$service_hours['is_open'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - SI PRIMA</title>
+    <title>Login - ST PRIMA</title>
     <link rel="stylesheet" href="assets/css/login_pasutri_ahlak.css">
     <link rel="icon" type="image/webp" href="assets/prima.webp">
     
@@ -49,8 +49,8 @@ $show_service_notice = !$service_hours['is_open'];
 
 <nav class="top-nav">
     <div class="nav-brand">
-        <span class="brand-icon">SI PRIMA</span>
-        <span class="brand-subtitle">Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</span>
+        <span class="brand-icon">ST PRIMA</span>
+        <span class="brand-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
     </div>
     <a href="index.php" class="btn-home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

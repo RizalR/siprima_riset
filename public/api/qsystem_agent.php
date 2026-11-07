@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Endpoint mesin untuk agen QSystem di LAN kantor (qsystem_agent/agent.php). SIPRIMA tidak dapat menjangkau server
+// Endpoint mesin untuk agen antrian di PC server kantor (qsystem_agent/agent.php). SIPRIMA tidak dapat menjangkau server
 // antrian, sehingga agen mengambil tugas di sini lalu melaporkan nomornya. Tanpa sesi/cookie; token di header
 // X-Agent-Token dibandingkan dengan QSYSTEM_AGENT_TOKEN. Endpoint mati bila token belum diatur.
 ini_set('display_errors', '0');

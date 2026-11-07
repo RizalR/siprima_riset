@@ -124,7 +124,7 @@ foreach (['status_permohonan.php', 'petugas_desa_status_permohonan.php'] as $hal
         && str_contains($isi, 'kiosk_pesan_nomor_antrian($ktp_nomor_map, $row'));
 }
 
-echo "Hari antrian (reset QSystem pukul " . KIOSK_QSYSTEM_JAM_MULAI . " WITA)\n";
+echo "Hari antrian (reset server antrian pukul " . KIOSK_QSYSTEM_JAM_MULAI . " WITA)\n";
 $wita = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Asia/Makassar')))->getTimestamp();
 cek('07:59 -> masih hari antrian kemarin (08:00 kemarin)', kiosk_awal_hari_antrian($wita('2026-10-28 07:59:59')) === $wita('2026-10-27 08:00:00'));
 cek('08:00 tepat -> hari antrian baru', kiosk_awal_hari_antrian($wita('2026-10-28 08:00:00')) === $wita('2026-10-28 08:00:00'));
@@ -132,8 +132,19 @@ cek('23:00 -> hari antrian hari itu', kiosk_awal_hari_antrian($wita('2026-10-28 
 cek('awal bulan 07:00 -> 08:00 akhir bulan sebelumnya', kiosk_awal_hari_antrian($wita('2026-11-01 07:00:00')) === $wita('2026-10-31 08:00:00'));
 cek('nomor hanya dari hari antrian berjalan (TIMESTAMP, aman zona waktu)', str_contains($fn, 'UNIX_TIMESTAMP(created_at) >= ?')
     && str_contains($fn, '$awal = kiosk_awal_hari_antrian();'));
-cek('tugas macet diukur dari updated_at (TIMESTAMP), bukan dikunci_at', str_contains($fn, "status = 'diproses' AND updated_at < NOW()")
-    && !str_contains($fn, 'dikunci_at < NOW()'));
+// Satu batas untuk tiga keputusan: layar kiosk gagal (umur > batas), tugas diproses kedaluwarsa (umur > batas), dan
+// laporan berhasil diterima (umur <= batas). Ekspresi umur sama persis agar tidak ada celah di antara ketiganya.
+$umur = 'TIMESTAMPDIFF(SECOND, created_at, NOW())';
+cek('tugas diproses kedaluwarsa pada batas layar kiosk, bukan 60 detik',
+    str_contains($fn, "status = 'diproses' AND $umur > \" . KIOSK_NOMOR_TUNGGU_DETIK") && !str_contains($fn, 'INTERVAL 60 SECOND'));
+cek('laporan berhasil hanya sampai batas layar kiosk', str_contains($fn, "' AND $umur <= ' . KIOSK_NOMOR_TUNGGU_DETIK"));
+cek('layar kiosk gagal setelah batas yang sama', str_contains((string)file_get_contents(__DIR__ . '/../public/kiosk/nomor_status.php'),
+    "(int)\$tugas['umur_detik'] > KIOSK_NOMOR_TUNGGU_DETIK") && str_contains($fn, "$umur AS umur_detik"));
+cek('agen menerima sisa_detik dari jam server', str_contains($fn, "$umur AS umur FROM tb_qsystem_tugas")
+    && str_contains($fn, "'sisa_detik' => KIOSK_NOMOR_TUNGGU_DETIK - (int)\$t['umur']"));
+cek('batas tugas menunggu lebih pendek dari batas layar', KIOSK_TUGAS_AGEN_DETIK < KIOSK_NOMOR_TUNGGU_DETIK);
+cek('laporan ulang nomor yang sudah tercatat tetap berhasil (agen tidak membatalkan tiket warga)',
+    str_contains($fn, "WHERE id = ? AND status = 'berhasil' AND nomor_tiket = ?"));
 $proses = (string)file_get_contents(__DIR__ . '/../public/user/proses_cetak_ktp.php');
 cek('detail operator: tombol Buat Nomor Antrian Hari Ini bila belum ada nomor hari ini', str_contains($proses, 'Buat Nomor Antrian Hari Ini')
     && str_contains($proses, '<?php if ($kiosk_nomor !== null || $boleh_nomor): ?>'));

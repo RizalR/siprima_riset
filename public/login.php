@@ -51,7 +51,7 @@ if (empty($error_message) && $query_error === 'service_closed_holiday') {
 // Dapatkan tipe login dari URL (opsional)
 $login_type = $_GET['type'] ?? 'general';
 $login_types = [
-    'general' => 'Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat',
+    'general' => 'Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat',
     'kua' => 'Sistem Pelayanan Kependudukan KUA',
     'puskesmas' => 'Sistem Pelayanan Kesehatan Masyarakat',
     'rs' => 'Sistem Pelayanan Rumah Sakit',
@@ -75,7 +75,7 @@ $show_service_notice = !$service_hours['is_open']
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - SI PRIMA</title>
+    <title>Login - ST PRIMA</title>
     <style>
         * {
             margin: 0;
@@ -528,7 +528,7 @@ $show_service_notice = !$service_hours['is_open']
 
 <nav class="top-nav">
     <div class="nav-brand">
-        <span class="brand-icon">SI PRIMA</span>
+        <span class="brand-icon">ST PRIMA</span>
         <span class="brand-subtitle"><?= htmlspecialchars($system_name) ?></span>
     </div>
     <a href="index.php" class="btn-home">
@@ -543,7 +543,7 @@ $show_service_notice = !$service_hours['is_open']
 <div class="login-container">
     <div class="login-box">
         <div class="login-logo">
-            <img src="assets/prima.webp" alt="SI PRIMA Logo" class="login-logo-img" onerror="this.style.display='none'">
+            <img src="assets/prima1.png" alt="SI PRIMA Logo" class="login-logo-img" onerror="this.style.display='none'">
         </div>
 
         <h2>Login</h2>

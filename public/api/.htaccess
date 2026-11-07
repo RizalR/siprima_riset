@@ -1,4 +1,5 @@
 RewriteEngine On
 # Endpoint agen antrian tanpa ekstensi .php (permintaan pengelola Cloudflare/Kominfo). Rewrite internal, bukan
 # redirect, agar body POST dan header X-Agent-Token tetap utuh. Folder api/v1 punya aturan sendiri.
-RewriteRule ^qsystem_agent/?$ qsystem_agent.php [L]
+# Target absolut dari REQUEST_URI: LiteSpeed/OpenLiteSpeed tidak menambahkan folder ini ke target relatif seperti Apache.
+RewriteRule (^|/)qsystem_agent$ %{REQUEST_URI}.php [L]
