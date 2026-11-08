@@ -131,7 +131,7 @@ function service_hours_notice_for(array $event, DateTimeImmutable $now, ?array $
     $settings = $settings ?? service_hours_settings();
     $summary = $event['kind'] === 'closure'
         ? 'Pengajuan ' . ($active ? 'ditutup sementara' : 'akan ditutup sementara') . ' pada ' . $start . '–' . $end . ' WITA.'
-        : 'Informasi terbaru mengenai layanan SI PRIMA.';
+        : 'Informasi terbaru mengenai layanan ST PRIMA.';
     $version = hash('sha256', json_encode([$event, $settings['enabled'], $settings['days'], $settings['open'], $settings['close']]));
     return ['version'=>$version, 'summary'=>$summary, 'resume'=>$routineMessage ?? '',
         'id'=>$event['id'], 'type'=>$event['kind'], 'title'=>$event['title'], 'description'=>$event['message'], 'message'=>$message,

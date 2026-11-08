@@ -9,7 +9,7 @@ header('Cache-Control: no-store, max-age=0');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <?php if (!empty($segarkan_detik)): ?><meta http-equiv="refresh" content="<?= (int)$segarkan_detik ?>;url=index.php"><?php endif; ?>
-  <title><?= htmlspecialchars($judul_halaman, ENT_QUOTES, 'UTF-8') ?> - Kiosk SIPRIMA</title>
+  <title><?= htmlspecialchars($judul_halaman, ENT_QUOTES, 'UTF-8') ?> - Kiosk ST PRIMA</title>
   <link rel="stylesheet" href="../user/css/kk.css">
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261017-2">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -17,7 +17,7 @@ header('Cache-Control: no-store, max-age=0');
 </head>
 <body class="tema-form tema-line kiosk">
   <header class="kiosk-bar">
-    <a href="index.php" class="kiosk-bar__judul">SIPRIMA &middot; Kiosk Layanan Disdukcapil</a>
+    <a href="index.php" class="kiosk-bar__judul">ST PRIMA &middot; Kiosk Layanan Disdukcapil</a>
     <div class="kiosk-bar__kanan">
       <span class="kiosk-bar__jam" id="kioskJam"></span>
       <button type="button" id="kioskLogout" class="kiosk-bar__logout"><i class="fas fa-right-from-bracket"></i> Logout</button>

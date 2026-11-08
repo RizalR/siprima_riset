@@ -20,7 +20,7 @@ $asset_base = rtrim(dirname($home_url), '/\\') . '/assets/';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title><?= $status_code ?> - <?= htmlspecialchars($error_title, ENT_QUOTES, 'UTF-8') ?> | SI PRIMA</title>
+    <title><?= $status_code ?> - <?= htmlspecialchars($error_title, ENT_QUOTES, 'UTF-8') ?> | ST PRIMA</title>
     <link rel="icon" href="<?= htmlspecialchars($asset_base . 'favicon-logo-dukcapil.png', ENT_QUOTES, 'UTF-8') ?>">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -72,7 +72,7 @@ $asset_base = rtrim(dirname($home_url), '/\\') . '/assets/';
 </head>
 <body>
     <main class="error-card">
-        <img src="<?= htmlspecialchars($asset_base . 'prima.webp', ENT_QUOTES, 'UTF-8') ?>" alt="SI PRIMA" class="error-logo" onerror="this.style.display='none'">
+        <img src="<?= htmlspecialchars($asset_base . 'prima1.png', ENT_QUOTES, 'UTF-8') ?>" alt="ST PRIMA" class="error-logo" onerror="this.style.display='none'">
         <div class="error-code"><?= $status_code ?></div>
         <h1 class="error-title"><?= htmlspecialchars($error_title, ENT_QUOTES, 'UTF-8') ?></h1>
         <p class="error-text"><?= htmlspecialchars($error_text, ENT_QUOTES, 'UTF-8') ?></p>

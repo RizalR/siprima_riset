@@ -90,7 +90,7 @@ if (! $isAdd && $isForm) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Konsultasi Data<?= $isAdd ? ' (Petugas Desa)' : '' ?> - SI PRIMA</title>
+  <title>Konsultasi Data<?= $isAdd ? ' (Petugas Desa)' : '' ?> - ST PRIMA</title>
 <?php if ($isAdd): ?>
   <link rel="stylesheet" href="css/petugas_desa_kk.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">

@@ -7,10 +7,15 @@ $user_id = $_SESSION['id_user'];
 $csrf_token_value = csrf_token();
 
 // Ambil info user
-$stmt = $koneksi->prepare("SELECT id, nama, nik, email, no_hp, role, alamat FROM tb_users WHERE id = ?");
+$stmt = $koneksi->prepare("SELECT id, nama, nik, email, no_hp, role, alamat, id_kua, id_rs, id_puskes FROM tb_users WHERE id = ?");
 $stmt->bind_param('i', $user_id);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
+
+// Hapus akun mandiri hanya untuk pemohon umum. Akun instansi (KUA/RS/Puskesmas) dihapus melalui admin.
+$canDeleteAccount = $user
+    && ($user['role'] ?? '') === 'user'
+    && empty($user['id_kua']) && empty($user['id_rs']) && empty($user['id_puskes']);
 
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -81,6 +86,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Password gagal diubah. Silakan coba lagi.';
             }
         }
+
+    } elseif ($action === 'delete_account') {
+        $current = (string)($_POST['delete_password'] ?? '');
+        $confirmText = trim((string)($_POST['delete_confirm'] ?? ''));
+
+        if (!$canDeleteAccount) {
+            $errors[] = 'Akun ini tidak dapat dihapus sendiri. Silakan hubungi admin Disdukcapil.';
+        } elseif (strtoupper($confirmText) !== 'HAPUS') {
+            $errors[] = 'Ketik kata HAPUS (bukan password) untuk mengonfirmasi penghapusan akun.';
+        } else {
+            $koneksi->begin_transaction();
+            try {
+                $q = $koneksi->prepare("SELECT password FROM tb_users WHERE id = ? AND is_active = 1 FOR UPDATE");
+                $q->bind_param('i', $user_id);
+                $q->execute();
+                $hash = (string)($q->get_result()->fetch_assoc()['password'] ?? '');
+                $q->close();
+
+                // Permohonan yang belum selesai/ditolak masih membutuhkan kontak pemohon.
+                $q = $koneksi->prepare("
+                    SELECT COUNT(*) AS total FROM (
+                        SELECT status FROM tb_akta_kelahiran WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_akta_kematian WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_kartukeluarga WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_pindah_alamat WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_pindah_online WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_laporan_peristiwa WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_cetak_ktp WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_konsultasi_data WHERE id_user = ?
+                    ) AS semua WHERE status NOT IN ('selesai', 'ditolak')
+                ");
+                $q->bind_param('iiiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
+                $q->execute();
+                $activeCount = (int)($q->get_result()->fetch_assoc()['total'] ?? 0);
+                $q->close();
+
+                if ($hash === '' || !password_verify($current, $hash)) {
+                    $errors[] = 'Password saat ini salah.';
+                } elseif ($activeCount > 0) {
+                    $errors[] = 'Akun belum dapat dihapus karena masih ada ' . $activeCount . ' permohonan yang sedang diproses. Tunggu hingga selesai atau ditolak.';
+                } else {
+                    // Anonimkan data login; nama dan arsip permohonan tetap disimpan sesuai ketentuan kearsipan.
+                    $randomHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+                    $u = $koneksi->prepare("UPDATE tb_users SET nik = NULL, email = NULL, no_hp = NULL, alamat = NULL, password = ?, is_active = 0, deleted_at = NOW() WHERE id = ?");
+                    $u->bind_param('si', $randomHash, $user_id);
+                    $u->execute();
+                    $u->close();
+
+                    $d = $koneksi->prepare("DELETE FROM tb_mobile_sessions WHERE user_id = ?");
+                    $d->bind_param('i', $user_id);
+                    $d->execute();
+                    $d->close();
+                }
+
+                if (empty($errors)) {
+                    $koneksi->commit();
+                    siprima_auth_logout();
+                    header('Location: ../login.php?akun_dihapus=1');
+                    exit;
+                }
+                $koneksi->rollback();
+            } catch (Throwable $e) {
+                $koneksi->rollback();
+                error_log('Gagal menghapus akun pengguna ID ' . $user_id . ': ' . $e->getMessage());
+                $errors[] = 'Akun gagal dihapus. Silakan coba lagi.';
+            }
+        }
     }
 }
 
@@ -99,7 +171,7 @@ if (isset($_SESSION['success_message'])) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profil Saya - Pelayanan Layanan Identitas Online (LINE)</title>
   <meta name="csrf-token" content="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
-  <link rel="stylesheet" href="css/profil.css">
+  <link rel="stylesheet" href="css/profil.css?v=20261108-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
@@ -216,6 +288,32 @@ if (isset($_SESSION['success_message'])) {
 
             <button type="submit" class="btn-primary">Ganti Password</button>
           </form>
+
+          <hr class="my-6">
+
+          <div class="danger-zone">
+            <h3 class="password-section-title">Hapus Akun</h3>
+            <?php if ($canDeleteAccount): ?>
+              <p class="helper">NIK, email, nomor HP, alamat, dan password akan dihapus sehingga akun tidak dapat digunakan lagi. Nama dan data permohonan yang sudah diajukan tetap disimpan sebagai arsip pelayanan Disdukcapil. Akun hanya dapat dihapus jika tidak ada permohonan yang sedang diproses. Lihat <a href="../kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a>.</p>
+              <form method="POST" class="space-y-6" id="deleteAccountForm">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action" value="delete_account">
+                <div class="form-grid-2">
+                  <div>
+                    <label class="field-label" for="delete_password">Password Saat Ini</label>
+                    <input type="password" name="delete_password" id="delete_password" autocomplete="current-password" class="input" required>
+                  </div>
+                  <div>
+                    <label class="field-label" for="delete_confirm">Ketik kata HAPUS (bukan password)</label>
+                    <input type="text" name="delete_confirm" id="delete_confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HAPUS" class="input" required>
+                  </div>
+                </div>
+                <button type="submit" class="btn-danger">Hapus Akun Saya</button>
+              </form>
+            <?php else: ?>
+              <p class="helper">Akun ini tidak dapat dihapus sendiri. Untuk penghapusan akun, silakan hubungi admin Disdukcapil di dkpskabgor@gmail.com.</p>
+            <?php endif; ?>
+          </div>
         </div>
       </section>
     </main>
@@ -297,6 +395,19 @@ if (isset($_SESSION['success_message'])) {
       currentPw.type = inputType;
       newPw.type = inputType;
       confirmPw.type = inputType;
+    });
+
+    const deleteConfirm = document.getElementById('delete_confirm');
+    deleteConfirm?.addEventListener('input', function() {
+      // Huruf besar/kecil dan spasi di ujung diabaikan, sama seperti validasi server.
+      const ok = this.value.trim().toUpperCase() === 'HAPUS';
+      this.setCustomValidity(ok || this.value === '' ? '' : 'Ketik kata HAPUS di kolom ini, bukan password.');
+    });
+
+    document.getElementById('deleteAccountForm')?.addEventListener('submit', function(event) {
+      if (!confirm('Hapus akun secara permanen? Tindakan ini tidak dapat dibatalkan.')) {
+        event.preventDefault();
+      }
     });
 
     // Defensive fallback: ensure csrf_token is always posted with profile forms.

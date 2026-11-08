@@ -84,8 +84,8 @@ $revision = (int)($row['revision'] ?? 0);
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Manajemen Formulir Digital - Admin SI PRIMA</title>
-<link rel="icon" href="../assets/prima.webp">
+<title>Manajemen Formulir Digital - Admin ST PRIMA</title>
+<link rel="icon" href="../assets/prima1.png">
 <link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="css/pengaturan_layanan.css?v=20260907-1">
 </head>

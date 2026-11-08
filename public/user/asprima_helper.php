@@ -157,9 +157,9 @@ function asprima_answer(array $account, string $topic, ?array $request=null, arr
             'ahlak'=>'../user_ahlak/ahlak_profil.php',
             default=>'../user/profil.php',
         };
-        return ['answer'=>$answers['profile'],'source'=>'Panduan penggunaan SIPRIMA','links'=>[['label'=>'Buka Profil','url'=>$profile]],'topic'=>'profile'];
+        return ['answer'=>$answers['profile'],'source'=>'Panduan penggunaan ST PRIMA','links'=>[['label'=>'Buka Profil','url'=>$profile]],'topic'=>'profile'];
     }
-    if (isset($answers[$topic])) return ['answer'=>$answers[$topic], 'source'=>'Panduan penggunaan SIPRIMA', 'links'=>in_array($topic,['apply','requirements','upload','closed'],true)?[$apply]:[$detail], 'topic'=>$topic];
+    if (isset($answers[$topic])) return ['answer'=>$answers[$topic], 'source'=>'Panduan penggunaan ST PRIMA', 'links'=>in_array($topic,['apply','requirements','upload','closed'],true)?[$apply]:[$detail], 'topic'=>$topic];
     if (!$request) return ['answer'=>'Pilih dulu permohonan yang ingin Anda cek, ya.', 'needs_request'=>true, 'links'=>[$detail], 'topic'=>$topic];
     $status=strtolower((string)$request['status']);
     $last=$history ? end($history) : null;

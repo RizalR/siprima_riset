@@ -177,8 +177,8 @@ final class Auth
         $mail->isSMTP(); $mail->Host=(string)getenv('SMTP_HOST'); $mail->SMTPAuth=true;
         $mail->Username=(string)getenv('SMTP_USERNAME'); $mail->Password=(string)getenv('SMTP_PASSWORD');
         $mail->Port=(int)(getenv('SMTP_PORT') ?: 587); $mail->SMTPSecure=(string)(getenv('SMTP_ENCRYPTION') ?: 'tls');
-        $mail->Timeout=15; $mail->CharSet='UTF-8'; $mail->setFrom($mail->Username,'SIPRIMA'); $mail->addAddress($email);
-        $mail->Subject='Reset password SIPRIMA'; $mail->Body="Gunakan tautan sekali pakai ini dalam 15 menit untuk mengganti password SIPRIMA:\n".$url;
+        $mail->Timeout=15; $mail->CharSet='UTF-8'; $mail->setFrom($mail->Username,'ST PRIMA'); $mail->addAddress($email);
+        $mail->Subject='Reset password ST PRIMA'; $mail->Body="Gunakan tautan sekali pakai ini dalam 15 menit untuk mengganti password ST PRIMA:\n".$url;
         return $mail->send();
     }
 

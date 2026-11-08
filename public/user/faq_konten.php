@@ -64,18 +64,18 @@ $faqMenuLapor = $faqDesa
 $faqBagian = [
     [
         'id' => 'pengajuan',
-        'judul' => 'Cara pengajuan di SIPRIMA',
+        'judul' => 'Cara pengajuan di ST PRIMA',
         'butir' => [
             ['cara-mengajukan', 'Bagaimana cara mengajukan permohonan?',
                 '<p>' . $faqEsc($faqTeks('apply')) . '</p>'
                 . ($faqDesa ? '<p>Sebagai petugas desa, Anda mengajukan untuk warga desa Anda sendiri. Kecamatan dan desa pada formulir otomatis terkunci sesuai wilayah tugas.</p>' : ''), ''],
-            ['layanan', 'Layanan apa saja yang bisa diajukan lewat SIPRIMA?',
+            ['layanan', 'Layanan apa saja yang bisa diajukan lewat ST PRIMA?',
                 '<ul><li>Kartu Keluarga: KK baru, tambah anggota, pisah KK, KK hilang, cetak biodata, dan perubahan data</li>'
                 . '<li>Akta Kelahiran: bayi baru lahir, sudah punya NIK tetapi belum punya akta, akta hilang, dan pembaruan akta lama ke akta ber-TTE</li>'
                 . '<li>Akta Kematian</li><li>Pindah Alamat di dalam Kabupaten Gorontalo</li><li>Pindah Masuk dari luar Kabupaten Gorontalo</li>'
                 . '<li>Cetak KTP-el: KTP-el milik sendiri atau milik orang lain (dengan Surat Kuasa F-1.07 bermaterai)</li>'
                 . '<li>Lapor peristiwa lewat ' . $faqMenuLapor . '</li></ul>'
-                . '<p>Perekaman KTP-el memerlukan foto dan sidik jari secara langsung, sehingga belum bisa diajukan lewat SIPRIMA. Menu Cetak KTP-el hanya untuk yang sudah pernah merekam.</p>', ''],
+                . '<p>Perekaman KTP-el memerlukan foto dan sidik jari secara langsung, sehingga belum bisa diajukan lewat ST PRIMA. Menu Cetak KTP-el hanya untuk yang sudah pernah merekam.</p>', ''],
             ['berkas', 'Berkas apa saja yang perlu disiapkan?',
                 '<p>Siapkan foto berkas berikut sesuai layanan yang dipilih:</p>' . $faqHtmlBerkas
                 . '<p>Berkas lain bisa ditambahkan di bagian dokumen opsional bila diperlukan.</p>', ''],
@@ -138,7 +138,7 @@ $faqBagian = [
             ['ktp-luar', 'Bisakah mencetak KTP-el di luar Kabupaten Gorontalo?',
                 '<p>Bisa, bila sudah pernah melakukan perekaman dan KTP-el hilang atau rusak di luar domisili, dengan syarat tidak ada perubahan data.</p>',
                 'Pasal 15 Permendagri Nomor 8 Tahun 2016'],
-            ['ktp-cetak', 'Apa syarat Cetak KTP-el lewat SIPRIMA dan kapan KTP-el bisa diambil?',
+            ['ktp-cetak', 'Apa syarat Cetak KTP-el lewat ST PRIMA dan kapan KTP-el bisa diambil?',
                 '<p>KTP-el milik sendiri: foto KTP-el atau Surat Keterangan Hilang KTP-el dari Polsek, dan foto selfie memegang KTP-el/surat keterangan hilang tersebut.</p>'
                 . '<p>KTP-el milik sendiri bersama anggota yang masih 1 KK: foto KTP-el atau Surat Keterangan Hilang KTP-el tiap anggota, satu foto KK, dan satu foto selfie pemohon memegang KK atau surat keterangan hilang. Tidak perlu surat kuasa.</p>'
                 . '<p>KTP-el milik orang lain: untuk setiap pemilik, foto KTP-el/surat keterangan hilang, foto Formulir F-1.07 Surat Kuasa yang ditandatangani di atas materai, dan foto selfie pemohon bersama pemilik KTP-el memegang surat kuasa tersebut.</p>'
@@ -190,7 +190,7 @@ $faqBagian = [
 ?>
 <div class="faq">
   <div class="faq-kepala">
-    <p class="faq-lead">Jawaban singkat seputar cara mengajukan di SIPRIMA dan aturan administrasi kependudukan. Ketuk pertanyaan untuk membuka jawabannya.</p>
+    <p class="faq-lead">Jawaban singkat seputar cara mengajukan di ST PRIMA dan aturan administrasi kependudukan. Ketuk pertanyaan untuk membuka jawabannya.</p>
     <label class="faq-cari" for="faqCari">
       <span class="faq-cari__label">Cari pertanyaan</span>
       <input type="search" id="faqCari" placeholder="Contoh: SKPWNI, NIK, akta lama" autocomplete="off">

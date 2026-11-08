@@ -1,4 +1,4 @@
-# Implementasi dan Deployment Keamanan SIPRIMA
+# Implementasi dan Deployment Keamanan ST PRIMA
 
 Tanggal: 13 September 2026. Implementasi dilakukan pada salinan project lokal.
 

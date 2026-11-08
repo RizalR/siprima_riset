@@ -167,7 +167,7 @@ foreach ($tablesToCheck as $tbl) {
                 >
                     <img
                         src="/assets/alur-pengajuan-siprima.png"
-                        alt="Diagram alur pengajuan dan penerimaan dokumen SIPRIMA"
+                        alt="Diagram alur pengajuan dan penerimaan dokumen ST PRIMA"
                         width="800"
                         height="450"
                         loading="lazy"
@@ -262,7 +262,7 @@ foreach ($tablesToCheck as $tbl) {
             <img
                 id="guidePreviewImage"
                 src="/assets/alur-pengajuan-siprima.png"
-                alt="Diagram lengkap alur pengajuan dan penerimaan dokumen SIPRIMA"
+                alt="Diagram lengkap alur pengajuan dan penerimaan dokumen ST PRIMA"
                 width="800"
                 height="450"
             >

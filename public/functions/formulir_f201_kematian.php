@@ -198,7 +198,7 @@ function siprima_f201_kematian_render(array $data, string $binaryPng): string
         $footerY = $pageH - $margin;
         imagefilledrectangle($im, $margin, $footerY - 42, $pageW - $margin, $footerY - 41, $line);
         siprima_formulir_text($im, 9, $margin, $footerY - 20, $muted, $regular,
-            'Dibuat otomatis oleh SIPRIMA pada ' . date('d-m-Y H:i', strtotime($dibuatAt) ?: time()) . ' Wita.');
+            'Dibuat otomatis oleh ST PRIMA pada ' . date('d-m-Y H:i', strtotime($dibuatAt) ?: time()) . ' Wita.');
         siprima_formulir_text($im, 9, $margin, $footerY, $muted, $regular,
             'Tanda tangan pemohon diverifikasi oleh petugas Dinas Kependudukan dan Pencatatan Sipil.');
 

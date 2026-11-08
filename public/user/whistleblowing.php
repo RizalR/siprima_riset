@@ -38,8 +38,8 @@ if ($stmt) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Whistleblowing - SI PRIMA</title>
-  <link rel="icon" type="image/png" href="../assets/prima.png">
+  <title>Whistleblowing - ST PRIMA</title>
+  <link rel="icon" type="image/png" href="../assets/prima1.png">
   <link rel="stylesheet" href="css/dashboard_user.css?v=20260902-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">

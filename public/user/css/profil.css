@@ -275,6 +275,28 @@
       background: #2980b9;
     }
 
+    .danger-zone {
+      padding: 16px;
+      border: 1px solid #f5c2c7;
+      border-radius: 8px;
+      background: #fff5f5;
+    }
+
+    .btn-danger {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .btn-danger:hover {
+      background: #b02a37;
+    }
+
     /* Toast Notification - SAMA dengan ajukan_permohonan.php */
     .toast {
       position: fixed;
@@ -475,7 +497,8 @@
         margin: 10px;
       }
 
-      .btn-primary {
+      .btn-primary,
+      .btn-danger {
         width: 100%;
       }
     }

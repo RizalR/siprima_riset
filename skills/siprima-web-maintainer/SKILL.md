@@ -1,11 +1,17 @@
 ---
 name: siprima-web-maintainer
-description: Inspect, plan, implement, verify, and report maintenance or development work for the SIPRIMA web application. Use for bug fixes, security improvements, business-flow changes, performance work, and UI changes in the SIPRIMA repository.
+description: Inspect, plan, implement, verify, and report maintenance or development work for the ST PRIMA web application. Use for bug fixes, security improvements, business-flow changes, performance work, and UI changes in the ST PRIMA repository.
 ---
 
-# SIPRIMA Web Maintainer
+# ST PRIMA Web Maintainer
 
-Maintain SIPRIMA with changes that are focused, safe, concise, and verified. Preserve the user's intent, existing business rules, authorization boundaries, and unrelated work already present in the repository.
+Maintain ST PRIMA with changes that are focused, safe, concise, and verified. Preserve the user's intent, existing business rules, authorization boundaries, and unrelated work already present in the repository.
+
+## Naming
+
+- The application is **ST PRIMA (Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat)**, formerly SI PRIMA/SIPRIMA. Every user-facing string (page titles, headers, emails, PDFs, AI assistant replies, documentation) must say **ST PRIMA**; never write "SI PRIMA" or "SIPRIMA" in new text.
+- The official logo and favicon is `public/assets/prima1.png`.
+- Keep legacy backend identifiers as they are; do not rename `siprima_*` functions, `SIPRIMA_*` constants, the `Siprima\Api` namespace, database/table names, folders and files (`siprima/`, this skill's name), URLs, or the `siprima_consent` cookie.
 
 ## Establish Context
 
@@ -59,7 +65,7 @@ For PHP and database work, use server-side validation, parameterized queries, ap
 
 ## Prioritize Mobile Usability
 
-Most SIPRIMA users access the application on phones. Apply these rules to new pages and the parts of existing pages being updated; do not expand a task into an application-wide redesign.
+Most ST PRIMA users access the application on phones. Apply these rules to new pages and the parts of existing pages being updated; do not expand a task into an application-wide redesign.
 
 - Design for small phone screens first, then adapt the layout for tablets and desktops.
 - Use one column for form fields on small screens. Add columns only when there is enough space for readable labels and usable inputs.
@@ -102,7 +108,7 @@ Re-read the original request and inspect the final state again from these perspe
 
 - acceptance criteria and user-visible behavior;
 - authentication, authorization, CSRF, injection, session handling, input validation, and output escaping where relevant;
-- SIPRIMA roles, status transitions, service-hour rules, and other affected business rules;
+- ST PRIMA roles, status transitions, service-hour rules, and other affected business rules;
 - regressions in callers, related modules, responsive layouts, and supported workflows;
 - clarity and proportionality of the implementation;
 - accidental edits, debug statements, temporary files, secrets, and unrelated formatting churn.

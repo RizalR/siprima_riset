@@ -119,13 +119,13 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         
         // Recipients
         $from_email = SMTP_USERNAME;
-        $from_name = defined('SENDER_NAME') ? SENDER_NAME : 'SI PRIMA';
+        $from_name = defined('SENDER_NAME') ? SENDER_NAME : 'ST PRIMA';
         $mail->setFrom($from_email, $from_name);
         $mail->addAddress($to);
         
         // Add reply-to
         if (defined('ADMIN_EMAIL') && !empty(ADMIN_EMAIL)) {
-            $admin_name = 'Admin SI PRIMA';
+            $admin_name = 'Admin ST PRIMA';
             $mail->addReplyTo(ADMIN_EMAIL, $admin_name);
         }
         
@@ -221,7 +221,7 @@ function buatTemplateEmailResetPassword($data, $resetUrl) {
     $reset_url = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
     $tanggal = date('d F Y H:i');
     $login_url = LOGIN_URL;
-    $app_name = defined('APP_NAME') ? APP_NAME : 'SI PRIMA';
+    $app_name = defined('APP_NAME') ? APP_NAME : 'ST PRIMA';
     $reset_by = isset($_SESSION['nama']) ? htmlspecialchars($_SESSION['nama']) : 'Administrator';
     
     // Terjemahan role
@@ -378,7 +378,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $email_sent = false;
             if ($email_configured && !empty($user['email'])) {
                 $email_body = buatTemplateEmailResetPassword($user, $request['url']);
-                $email_subject = "Permintaan Reset Password - SI PRIMA";
+                $email_subject = "Permintaan Reset Password - ST PRIMA";
                 $email_sent = kirimEmail($user['email'], $email_subject, $email_body);
 
                 if (!$email_sent) {
@@ -622,7 +622,7 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reset Password - SI PRIMA</title>
+    <title>Reset Password - ST PRIMA</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/reset_password.css?v=<?= filemtime(__DIR__ . '/css/reset_password.css') ?>">
     <style>

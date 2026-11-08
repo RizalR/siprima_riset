@@ -54,6 +54,7 @@ $_userSidebarItems = [
     </ul>
   </nav>
 </aside>
+<script src="../assets/js/cookie_consent.js?v=20261108-1" defer></script>
 <?php
 unset($_userSidebarPage, $_userSidebarPageMap, $_userSidebarActive, $_userSidebarItems, $_userSidebarKey, $_userSidebarItem);
 ?>

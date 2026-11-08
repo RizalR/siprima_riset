@@ -168,13 +168,13 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         
         // Recipients
         $from_email = SMTP_USERNAME;
-        $from_name = defined('SENDER_NAME') ? constant('SENDER_NAME') : 'SI PRIMA';
+        $from_name = defined('SENDER_NAME') ? constant('SENDER_NAME') : 'ST PRIMA';
         $mail->setFrom($from_email, $from_name);
         $mail->addAddress($to);
         
         // Add reply-to
         if (defined('ADMIN_EMAIL') && !empty(constant('ADMIN_EMAIL'))) {
-            $admin_name = defined('ADMIN_NAME') ? constant('ADMIN_NAME') : 'Admin SI PRIMA';
+            $admin_name = defined('ADMIN_NAME') ? constant('ADMIN_NAME') : 'Admin ST PRIMA';
             $mail->addReplyTo(constant('ADMIN_EMAIL'), $admin_name);
         }
         
@@ -410,7 +410,7 @@ function buatTemplateEmailDiterima($data, $password) {
     $kecamatan = htmlspecialchars($data['nama_kecamatan']);
     $tanggal = date('d F Y H:i');
     $login_url = defined('LOGIN_URL') ? constant('LOGIN_URL') : 'https://siprima.gorontalokab.go.id/login_add.php';
-    $app_name = defined('APP_NAME') ? constant('APP_NAME') : 'SI PRIMA';
+    $app_name = defined('APP_NAME') ? constant('APP_NAME') : 'ST PRIMA';
     
     return <<<HTML
 <!DOCTYPE html>
@@ -507,7 +507,7 @@ function buatTemplateEmailDiterima($data, $password) {
     <div class="container">
         <div class="header">
             <h1>🎉 Verifikasi Pendaftaran Diterima</h1>
-            <p>$app_name - Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</p>
+            <p>$app_name - Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</p>
         </div>
         
         <div class="content">
@@ -563,7 +563,7 @@ function buatTemplateEmailDitolak($data, $alasan) {
     $nama = htmlspecialchars($data['nama']);
     $alasan = nl2br(htmlspecialchars($alasan));
     $tanggal = date('d F Y H:i');
-    $app_name = defined('APP_NAME') ? constant('APP_NAME') : 'SI PRIMA';
+    $app_name = defined('APP_NAME') ? constant('APP_NAME') : 'ST PRIMA';
     
     return <<<HTML
 <!DOCTYPE html>
@@ -622,7 +622,7 @@ function buatTemplateEmailDitolak($data, $alasan) {
     <div class="container">
         <div class="header">
             <h1>⚠️ Verifikasi Pendaftaran Ditolak</h1>
-            <p>$app_name - Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</p>
+            <p>$app_name - Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</p>
         </div>
         
         <div class="content">
@@ -894,15 +894,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         // Insert user ke tb_users
                         $user_stmt = $koneksi->prepare("INSERT INTO tb_users 
-                            (nama, nik, email, password, role, alamat, no_hp, id_kecamatan, id_desa, is_active, created_at, updated_at) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())");
+                            (nama, nik, email, password, role, alamat, no_hp, id_kecamatan, id_desa, is_active, terms_accepted_at, terms_version, created_at, updated_at) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, NOW(), NOW())");
                         
                         if (!$user_stmt) {
                             throw new Exception("Prepare insert user failed: " . $koneksi->error);
                         }
                         
-                        // Bind parameter
-                        $user_stmt->bind_param("sssssssii",
+                        // Bind parameter (persetujuan S&K disalin dari pendaftaran)
+                        $terms_accepted_at = $pendaftaran['terms_accepted_at'] ?? null;
+                        $terms_version = $pendaftaran['terms_version'] ?? null;
+                        $user_stmt->bind_param("sssssssiiss",
                             $pendaftaran['nama'],
                             $pendaftaran['nik'],
                             $pendaftaran['email'],
@@ -911,7 +913,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pendaftaran['alamat'],
                             $pendaftaran['no_hp'],
                             $id_kecamatan,
-                            $id_desa
+                            $id_desa,
+                            $terms_accepted_at,
+                            $terms_version
                         );
                         
                         $user_stmt->execute();
@@ -924,7 +928,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $email_sent = false;
                         if ($email_configured && !empty($pendaftaran['email'])) {
                             $email_body = buatTemplateEmailDiterima($pendaftaran, $password);
-                            $email_subject = "Verifikasi Pendaftaran Diterima - SI PRIMA";
+                            $email_subject = "Verifikasi Pendaftaran Diterima - ST PRIMA";
                             $email_sent = kirimEmail($pendaftaran['email'], $email_subject, $email_body);
                             
                             if (!$email_sent) {
@@ -1023,7 +1027,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     $email_sent = false;
                                     if ($email_configured && !empty($pendaftaran['email'])) {
                                         $email_body = buatTemplateEmailDitolak($pendaftaran, $alasan_penolakan);
-                                        $email_subject = "Verifikasi Pendaftaran Ditolak - SI PRIMA";
+                                        $email_subject = "Verifikasi Pendaftaran Ditolak - ST PRIMA";
                                         $email_sent = kirimEmail($pendaftaran['email'], $email_subject, $email_body);
                                     }
                                     
@@ -1229,7 +1233,7 @@ function getDokumenUrl($path) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Pendaftaran Petugas Desa - SI PRIMA</title>
+    <title>Verifikasi Pendaftaran Petugas Desa - ST PRIMA</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/verifikasi_pendaftaran.css">
     <style>

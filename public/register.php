@@ -41,6 +41,7 @@ $formData = [
 // 1. PENGGUNAAN KONEKSI TERPUSAT
 // Pastikan path ini sesuai dengan struktur folder yang Anda buat (misal di folder app/config/)
 include '../app/config/koneksi.php'; 
+require_once __DIR__ . '/../app/security/legal_consent.php';
 
 // Proses form jika method POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -70,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     if (empty($formData['alamat'])) $errors[] = 'Alamat harus diisi';
     if (empty($formData['no_hp'])) $errors[] = 'Nomor HP harus diisi';
+    if (!siprima_terms_accepted($_POST)) $errors[] = 'Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi';
     
     // Jika tidak ada error, proses ke database
     if (empty($errors)) {
@@ -102,18 +104,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Hash password
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
             $role = 'user';
+            $termsVersion = SIPRIMA_TERMS_VERSION;
             
             // Insert data
-            $insert_stmt = $koneksi->prepare("INSERT INTO tb_users (nama, nik, email, password, role, alamat, no_hp, created_at) 
-                                            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
-            $insert_stmt->bind_param("sssssss", 
+            $insert_stmt = $koneksi->prepare("INSERT INTO tb_users (nama, nik, email, password, role, alamat, no_hp, terms_accepted_at, terms_version, created_at) 
+                                            VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW())");
+            $insert_stmt->bind_param("ssssssss", 
                 $formData['nama'], 
                 $formData['nik'], 
                 $formData['email'], 
                 $hashed_password, 
                 $role, 
                 $formData['alamat'], 
-                $formData['no_hp']
+                $formData['no_hp'],
+                $termsVersion
             );
             
             if ($insert_stmt->execute()) {
@@ -142,7 +146,7 @@ if (isset($koneksi)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - SI PRIMA</title>
+    <title>Register - ST PRIMA</title>
     <link rel="stylesheet" href="assets/css/register.css">
     <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
     <style>
@@ -213,14 +217,29 @@ if (isset($koneksi)) {
             color: #6c757d;
             margin-top: 5px;
         }
+
+        .terms-consent {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            margin: 12px 0 5px;
+            font-weight: normal;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .terms-consent input {
+            width: auto;
+            margin-top: 3px;
+        }
     </style>
 </head>
 <body>
 
 <nav class="top-nav">
     <div class="nav-brand">
-        <span class="brand-icon">SI PRIMA</span>
-        <span class="brand-subtitle">Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</span>
+        <span class="brand-icon">ST PRIMA</span>
+        <span class="brand-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
     </div>
     <a href="index.php" class="btn-home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -286,6 +305,12 @@ if (isset($koneksi)) {
 
             <label>No HP</label>
             <input type="text" name="no_hp" value="<?= htmlspecialchars($formData['no_hp']) ?>" required>
+
+            <label class="terms-consent">
+                <input type="checkbox" id="agree_privacy" name="agree_privacy" required>
+                <span>Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.</span>
+            </label>
+            <div id="privacyError" class="error-message">Anda harus menyetujui Syarat &amp; Ketentuan dan Kebijakan Privasi</div>
 
             <button type="submit" class="btn-register" id="registerButton">Daftar</button>
         </form>
@@ -393,6 +418,12 @@ function validateForm() {
     const confirmPassword = document.getElementById('confirm_password').value;
     if (password !== confirmPassword) {
         document.getElementById('confirmError').style.display = 'block';
+        isValid = false;
+    }
+
+    // Validasi persetujuan S&K dan Kebijakan Privasi
+    if (!document.getElementById('agree_privacy').checked) {
+        document.getElementById('privacyError').style.display = 'block';
         isValid = false;
     }
     
@@ -627,5 +658,6 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script src="assets/js/password_rules.js?v=20260922-1" defer></script>
+<script src="assets/js/cookie_consent.js?v=20261108-1" defer></script>
 </body>
 </html>

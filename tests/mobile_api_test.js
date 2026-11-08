@@ -302,9 +302,10 @@ function worker(command,input) {
   console.log('PASS comments, dual ratings, receipt delay/status preservation, email PDF, notification ownership and durable outbox');
   fixture('clear-rate');
   const expired=await upload('kk','foto_selfie',citizen.access_token);fixture('expire-upload',{id:expired.json.data.upload_ref});fixture('orphan');assert.ok(fixture('cleanup')>=2);
-  await ok('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret'}},201);
-  await denied('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret'}},409);
-  const form=new FormData();for(const [k,v] of Object.entries({nama:'Synthetic Officer',nik:'0000000000000301',email:'officer@example.invalid',alamat:'Synthetic',no_hp:'081234567890',id_kecamatan:'1',id_desa:'1',jabatan:'lainnya',keterangan_jabatan:'Petugas',agree_terms:'on'}))form.set(k,v);
+  await ok('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret',agree_privacy:'on'}},201);
+  await denied('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000302',email:'noconsent@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret'}},422);
+  await denied('/auth/register',{method:'POST',body:{nama:'Synthetic Registered',nik:'0000000000000300',email:'registered@example.invalid',alamat:'Synthetic',no_hp:'081234567890',password:'Registered9!Secret',confirm_password:'Registered9!Secret',agree_privacy:'on'}},409);
+  const form=new FormData();for(const [k,v] of Object.entries({nama:'Synthetic Officer',nik:'0000000000000301',email:'officer@example.invalid',alamat:'Synthetic',no_hp:'081234567890',id_kecamatan:'1',id_desa:'1',jabatan:'lainnya',keterangan_jabatan:'Petugas',agree_terms:'on',agree_privacy:'on'}))form.set(k,v);
   form.set('surat_tugas',new Blob(['%PDF-1.4\n% fixture only\n%%EOF'],{type:'application/pdf'}),'assignment.pdf');
   assert.equal((await ok('/auth/register-village-officer',{method:'POST',body:form},201)).status,'pending');
   const token=fixture('reset-token',{id:2});await ok('/auth/password/reset',{method:'POST',body:{token,new_password:'Reset9!Secret',confirm_password:'Reset9!Secret'}});await denied('/me',{token:other.access_token},401);

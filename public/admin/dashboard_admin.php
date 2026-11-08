@@ -295,7 +295,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
     <script>window.CSRF_TOKEN = '<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>';</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin - Sistem Pengaduan</title>
-    <link rel="icon" type="image/png" href="../../assets/prima.png">
+    <link rel="icon" type="image/png" href="../assets/prima1.png">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="dashboard_admin.css">

@@ -54,7 +54,7 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
     </script>
     <link rel="stylesheet" href="assets/css/index.css?v=20260906-1">
     <link rel="stylesheet" href="assets/css/service-notice.css?v=20260906-2">
-    <link rel="icon" type="image/png" href="assets/prima.png">
+    <link rel="icon" type="image/png" href="assets/prima1.png">
     <style>
         .seo-heading {
             position: absolute;
@@ -86,7 +86,7 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
 <section class="hero-landing">
     <div class="hero-content">
         <div class="hero-badge">
-            <img src="assets/prima1.png" alt="Logo SI PRIMA" class="hero-logo">
+            <img src="assets/prima1.png" alt="Logo ST PRIMA" class="hero-logo">
         </div>
         <h1 class="seo-heading">ST PRIMA Kabupaten Gorontalo - Layanan Administrasi Kependudukan Online</h1>
         <p class="hero-description">Layanan administrasi kependudukan yang cepat, mudah, dan terintegrasi untuk kemudahan masyarakat Kabupaten Gorontalo</p>
@@ -576,6 +576,9 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
                     <li><a href="https://dukcapil.gorontalokab.go.id/about/">Tentang Kami</a></li>
                     <li><a href="https://dukcapil.gorontalokab.go.id/contact/">Kontak</a></li>
                     <li><a href="https://dukcapil.gorontalokab.go.id/faq/">FAQ</a></li>
+                    <li><a href="kebijakan_privasi.php">Kebijakan Privasi</a></li>
+                    <li><a href="syarat_ketentuan.php">Syarat &amp; Ketentuan</a></li>
+                    <li><a href="#" data-cookie-settings>Pengaturan Cookie</a></li>
                     <li><a href="https://api.whatsapp.com/send?phone=6281243425557&text=Sampaikan%20aduan%20anda,%20NAMA:%20%20,%20NIK:%20%20,%20PERMASALAHAN:">Bantuan</a></li>
                 </ul>
             </div>
@@ -601,6 +604,7 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
 <script type="application/json" id="service-home-notice-state"><?= json_encode($home_service_state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <script src="assets/js/service-notice.js?v=20260906-1"></script>
 <?php endif; ?>
+<script src="assets/js/cookie_consent.js?v=20261108-1" defer></script>
 
 </body>
 </html>

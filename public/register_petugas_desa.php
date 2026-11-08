@@ -34,6 +34,7 @@ function uploadErrorMessage(int $errorCode): string {
 
 // Bagian pengambilan kecamatan di atas file
 include '../app/config/koneksi.php';
+require_once __DIR__ . '/../app/security/legal_consent.php';
 
 // Pastikan koneksi tidak null
 if (isset($koneksi) && $koneksi instanceof mysqli) {
@@ -155,6 +156,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['agree_terms']) || $_POST['agree_terms'] !== 'on') {
         $errors[] = 'Anda harus menyetujui persyaratan pendaftaran';
     }
+    if (!siprima_terms_accepted($_POST)) {
+        $errors[] = 'Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi';
+    }
     
     // Jika tidak ada error, proses ke database
     if (empty($errors)) {
@@ -246,12 +250,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         // **PERBAIKAN: SIMPAN DATA TANPA SURAT_TUGAS DULU**
                         $stmt = $koneksi->prepare("INSERT INTO tb_pendaftaran_petugas 
-                            (nama, nik, email, no_hp, alamat, kecamatan_id, nama_kecamatan, desa_id, nama_desa, jabatan, status, created_at) 
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())");
+                            (nama, nik, email, no_hp, alamat, kecamatan_id, nama_kecamatan, desa_id, nama_desa, jabatan, status, terms_accepted_at, terms_version, created_at) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW(), ?, NOW())");
                         
                         if ($stmt) {
                             // **PERBAIKAN: bind_param dengan 10 parameter, bukan 12**
-                            $stmt->bind_param("sssssisiss", 
+                            $termsVersion = SIPRIMA_TERMS_VERSION;
+                            $stmt->bind_param("sssssisisss", 
                                 $formData['nama'],
                                 $formData['nik'],
                                 $formData['email'],
@@ -261,7 +266,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $nama_kecamatan,
                                 $formData['id_desa'],
                                 $nama_desa,
-                                $jabatan_lengkap
+                                $jabatan_lengkap,
+                                $termsVersion
                             );
                             
                             if ($stmt->execute()) {
@@ -385,7 +391,7 @@ if (isset($koneksi)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Sebagai Petugas Desa - SI PRIMA</title>
+    <title>Daftar Sebagai Petugas Desa - ST PRIMA</title>
     <link rel="stylesheet" href="assets/css/register.css">
     <style>
         .register-container {
@@ -648,8 +654,8 @@ if (isset($koneksi)) {
 
 <nav class="top-nav">
     <div class="nav-brand">
-        <span class="brand-icon">SI PRIMA</span>
-        <span class="brand-subtitle">Sistem Informasi Pelayanan Terintegrasi Identitas Masyarakat</span>
+        <span class="brand-icon">ST PRIMA</span>
+        <span class="brand-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
     </div>
     <a href="index.php" class="btn-home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -824,6 +830,12 @@ if (isset($koneksi)) {
                         <input type="checkbox" name="agree_terms" id="agree_terms" required>
                         <span class="terms-text">
                             Saya menyetujui bahwa data yang saya berikan adalah benar dan siap menerima konsekuensi hukum jika data yang diberikan ternyata tidak benar.
+                        </span>
+                    </label>
+                    <label style="margin-top: 10px;">
+                        <input type="checkbox" name="agree_privacy" id="agree_privacy" required>
+                        <span class="terms-text">
+                            Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.
                         </span>
                     </label>
                 </div>
@@ -1125,6 +1137,10 @@ function validateForm() {
         errors.push('Anda harus menyetujui persyaratan pendaftaran');
         isValid = false;
     }
+    if (!document.getElementById('agree_privacy').checked) {
+        errors.push('Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi');
+        isValid = false;
+    }
     
     if (!isValid) {
         alert('Mohon perbaiki kesalahan berikut:\n\n• ' + errors.join('\n• '));
@@ -1168,5 +1184,6 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script src="assets/js/stable-upload.js?v=20261025-1"></script>
+<script src="assets/js/cookie_consent.js?v=20261108-1" defer></script>
 </body>
 </html>

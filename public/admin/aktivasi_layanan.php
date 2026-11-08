@@ -101,8 +101,8 @@ foreach ($catalog as $kode => $meta) {
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aktivasi Layanan - Admin SI PRIMA</title>
-<link rel="icon" href="../assets/prima.webp">
+<title>Aktivasi Layanan - Admin ST PRIMA</title>
+<link rel="icon" href="../assets/prima1.png">
 <link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="css/pengaturan_layanan.css?v=20260907-1">
 <link rel="stylesheet" href="css/aktivasi_layanan.css?v=20261024-1">

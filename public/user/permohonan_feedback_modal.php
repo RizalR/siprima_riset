@@ -11,7 +11,7 @@
       <select id="feedbackType" required><option value="tanggapan">Tanggapan aplikasi &amp; pelayanan</option><option value="aduan">Aduan layanan</option></select>
     </label>
     <div id="feedbackRatingField">
-      <fieldset class="feedback-field"><legend>Kemudahan aplikasi SIPRIMA</legend>
+      <fieldset class="feedback-field"><legend>Kemudahan aplikasi ST PRIMA</legend>
         <div class="feedback-stars"><?php for($i=1;$i<=5;$i++):?><label><input type="radio" name="feedback_rating" value="<?=$i?>" <?=$i===5?'checked':''?> aria-label="Aplikasi <?=$i?> bintang"> <?=$i?> ★</label><?php endfor;?></div>
       </fieldset>
       <fieldset class="feedback-field"><legend>Pelayanan petugas</legend>

@@ -1,4 +1,4 @@
-# API Android SIPRIMA
+# API Android ST PRIMA
 
 Versi kontrak: 1.0.0. Implementasi lokal diselesaikan 14 September 2026 berdasarkan [brief Android](../../android/build_app_android_SIPRIMA.md).
 

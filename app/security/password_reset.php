@@ -23,7 +23,7 @@ function siprima_reset_base_url(): string
             || preg_match('/^[a-z0-9_][a-z0-9_.-]*\.test$/D', $host) === 1);
     if (!$parts || (($parts['scheme'] ?? '') !== 'https' && !$localHttp) || empty($parts['host'])
         || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
-        throw new RuntimeException('APP_PUBLIC_URL harus berisi URL HTTPS publik SIPRIMA yang tepercaya.');
+        throw new RuntimeException('APP_PUBLIC_URL harus berisi URL HTTPS publik ST PRIMA yang tepercaya.');
     }
     return $base;
 }

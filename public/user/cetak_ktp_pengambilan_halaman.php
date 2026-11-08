@@ -290,7 +290,7 @@ if ($bolehGanti) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pengambilan KTP-el<?= $isAdd ? ' (Petugas Desa)' : '' ?> - SI PRIMA</title>
+  <title>Pengambilan KTP-el<?= $isAdd ? ' (Petugas Desa)' : '' ?> - ST PRIMA</title>
 <?php if ($isAdd): ?>
   <link rel="stylesheet" href="css/petugas_desa_kk.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
@@ -435,7 +435,7 @@ if ($bolehGanti) {
               <?php endif; ?>
               <div id="ambilCod">
                 <h3 class="f-section-title">Data Pengiriman COD</h3>
-                <p class="ambil-catatan"><strong>Silakan pesan kurir atau ojek online sendiri</strong> untuk pengambilan KTP-el di kantor. Ongkos dibayar langsung kepada kurir, tidak dibayar lewat SIPRIMA.</p>
+                <p class="ambil-catatan"><strong>Silakan pesan kurir atau ojek online sendiri</strong> untuk pengambilan KTP-el di kantor. Ongkos dibayar langsung kepada kurir, tidak dibayar lewat ST PRIMA.</p>
                 <div>
                   <label class="field-label" for="ambilAlamat">Alamat pengiriman lengkap <span style="color:red">*</span></label>
                   <textarea id="ambilAlamat" name="alamat_pengiriman" class="input" rows="3" maxlength="255" autocomplete="street-address"><?= $h($isian['alamat']) ?></textarea>

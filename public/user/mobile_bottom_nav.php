@@ -91,7 +91,7 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
     <div class="mobile-bottom-nav-more-sheet__header">
         <div>
             <strong id="mobileBottomNavMoreTitle">Menu Lainnya</strong>
-            <span>Akun masyarakat SI PRIMA</span>
+            <span>Akun masyarakat ST PRIMA</span>
         </div>
         <button type="button" id="mobileBottomNavMoreClose" aria-label="Tutup menu">&times;</button>
     </div>

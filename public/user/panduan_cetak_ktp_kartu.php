@@ -18,7 +18,7 @@
     <a href="../assets/<?= $panduanBerkas ?>_pc.png?v=20261102-3" target="_blank" rel="noopener">
       <picture>
         <source media="(min-width: 900px)" srcset="../assets/<?= $panduanBerkas ?>_pc.png?v=20261102-3">
-        <img src="../assets/<?= $panduanBerkas ?>.png?v=20261102-3" alt="Panduan lima langkah mengajukan Cetak KTP-el di SIPRIMA" loading="lazy">
+        <img src="../assets/<?= $panduanBerkas ?>.png?v=20261102-3" alt="Panduan lima langkah mengajukan Cetak KTP-el di ST PRIMA" loading="lazy">
       </picture>
     </a>
   </div>

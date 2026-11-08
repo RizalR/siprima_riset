@@ -64,7 +64,7 @@ function esc($s) { return htmlspecialchars((string)($s ?? ''), ENT_QUOTES, 'UTF-
             </details>
             <details>
                 <summary>Apakah wilayah tugas dapat diubah?</summary>
-                <p>Wilayah tugas ditetapkan saat pendaftaran dan dilampiri SK dari Ketua PKK. Jika ada perubahan penugasan, silakan hubungi administrator SI PRIMA.</p>
+                <p>Wilayah tugas ditetapkan saat pendaftaran dan dilampiri SK dari Ketua PKK. Jika ada perubahan penugasan, silakan hubungi administrator ST PRIMA.</p>
             </details>
             <details>
                 <summary>Bagaimana mengganti password atau data kontak?</summary>

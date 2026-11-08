@@ -3,6 +3,7 @@
 require_once 'error_handler.php';
 if (session_status() === PHP_SESSION_NONE) session_start();
 include '../app/config/koneksi.php';
+require_once __DIR__ . '/../app/security/legal_consent.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['csrf_refresh'] ?? '') === '1') {
     header('Content-Type: application/json; charset=UTF-8');
@@ -35,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($password !== $password_confirm) $errors[] = 'Konfirmasi password tidak sama';
     elseif (($pwError = siprima_password_error($password)) !== null) $errors[] = $pwError;
     if (!isset($_POST['agree_terms']) || $_POST['agree_terms'] !== 'on') $errors[] = 'Anda harus menyetujui persyaratan pendaftaran';
+    if (!siprima_terms_accepted($_POST)) $errors[] = 'Anda harus menyetujui Syarat & Ketentuan dan Kebijakan Privasi';
 
     // Wilayah tugas: desa harus benar-benar berada di kecamatan yang dipilih
     if ($formData['id_kecamatan'] <= 0 || $formData['id_desa'] <= 0) {
@@ -89,8 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $hash = password_hash($password, PASSWORD_DEFAULT);
                 $role = 'petugas_dasawisma';
-                $stmt = $koneksi->prepare("INSERT INTO tb_users (id_kecamatan, id_desa, nama, nik, email, password, role, alamat, no_hp, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW())");
-                $stmt->bind_param('iisssssss', $formData['id_kecamatan'], $formData['id_desa'], $formData['nama'], $formData['nik'], $formData['email'], $hash, $role, $formData['alamat'], $formData['no_hp']);
+                $termsVersion = SIPRIMA_TERMS_VERSION;
+                $stmt = $koneksi->prepare("INSERT INTO tb_users (id_kecamatan, id_desa, nama, nik, email, password, role, alamat, no_hp, is_active, terms_accepted_at, terms_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), ?, NOW())");
+                $stmt->bind_param('iissssssss', $formData['id_kecamatan'], $formData['id_desa'], $formData['nama'], $formData['nik'], $formData['email'], $hash, $role, $formData['alamat'], $formData['no_hp'], $termsVersion);
                 $stmt->execute();
                 $idUser = $koneksi->insert_id;
                 $stmt->close();
@@ -192,6 +195,7 @@ function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
         <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required>
 
         <label class="terms"><input type="checkbox" name="agree_terms" required> Saya menyatakan data dan SK yang dilampirkan benar, serta bersedia bertugas sebagai Petugas Dasawisma di wilayah yang dipilih.</label>
+        <label class="terms"><input type="checkbox" name="agree_privacy" required> <span>Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.</span></label>
 
         <button type="submit">Daftar</button>
     </form>
@@ -215,5 +219,6 @@ function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
     if (kec.value) loadDesa();
 })();
 </script>
+<script src="assets/js/cookie_consent.js?v=20261108-1" defer></script>
 </body>
 </html>

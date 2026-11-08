@@ -1,4 +1,4 @@
-# Pengaturan layanan SIPRIMA
+# Pengaturan layanan ST PRIMA
 
 Pedoman: skills/siprima-web-maintainer/SKILL.md.
 

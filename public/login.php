@@ -543,7 +543,7 @@ $show_service_notice = !$service_hours['is_open']
 <div class="login-container">
     <div class="login-box">
         <div class="login-logo">
-            <img src="assets/prima1.png" alt="SI PRIMA Logo" class="login-logo-img" onerror="this.style.display='none'">
+            <img src="assets/prima1.png" alt="ST PRIMA Logo" class="login-logo-img" onerror="this.style.display='none'">
         </div>
 
         <h2>Login</h2>
@@ -575,6 +575,10 @@ $show_service_notice = !$service_hours['is_open']
 
         <?php if ($login_type === 'dasawisma' && ($_GET['registered'] ?? '') === '1'): ?>
             <div class="system-type"><span>Pendaftaran berhasil. Silakan login sebagai Petugas Dasawisma.</span></div>
+        <?php endif; ?>
+
+        <?php if (($_GET['akun_dihapus'] ?? '') === '1'): ?>
+            <div class="system-type"><span>Akun Anda telah dihapus. Terima kasih telah menggunakan ST PRIMA.</span></div>
         <?php endif; ?>
 
         <!-- NOTIFIKASI ERROR -->
@@ -850,5 +854,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<script src="assets/js/cookie_consent.js?v=20261108-1" defer></script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+.legal-content article{max-width:860px;margin:0 auto;padding:28px;background:#fff;border-radius:12px;box-shadow:0 4px 15px rgba(15,23,42,.07);line-height:1.7}
+.legal-content h2{margin:26px 0 8px;font-size:19px;color:#1e3a8a}
+.legal-content h2:first-child{margin-top:0}
+.legal-content p,.legal-content li{color:#334155}
+.legal-content ul{padding-left:22px}
+.legal-content a{color:#2563eb}
+.legal-button{padding:10px 16px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+@media(max-width:640px){.legal-content article{padding:18px}}

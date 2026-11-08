@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 </head>
 <body>
 <main class="reset-page">
-    <a class="brand" href="login.php" aria-label="ST PRIMA — halaman login"><img class="brand-logo" src="assets/prima2.png" alt="" width="56" height="56"><span>ST PRIMA<small>KABUPATEN GORONTALO</small></span></a>
+    <a class="brand" href="login.php" aria-label="ST PRIMA — halaman login"><img class="brand-logo" src="assets/prima1.png" alt="" width="56" height="56"><span>ST PRIMA<small>KABUPATEN GORONTALO</small></span></a>
     <section class="reset-card" aria-labelledby="reset-title">
         <header class="card-header"><span class="eyebrow">KEAMANAN AKUN</span><span class="secure-badge">Password sementara</span></header>
         <div class="card-content">

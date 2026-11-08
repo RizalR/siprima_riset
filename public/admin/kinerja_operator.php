@@ -49,7 +49,7 @@ $stats = $selected ?? ($data['total'] ?? kinerjaEmpty());
 <html lang="id">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Kinerja Operator - SIPRIMA</title>
+    <title>Kinerja Operator - ST PRIMA</title>
     <link rel="stylesheet" href="css/kinerja_operator.css">
 </head>
 <body>

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace Siprima\Api;
 
+require_once __DIR__ . '/../security/legal_consent.php';
+
 final class Accounts
 {
     public function __construct(private \mysqli $db) {}
@@ -19,8 +21,10 @@ final class Accounts
     public function register(array $input, array $files, bool $village): array
     {
         $allowed=['nama','nik','email','alamat','no_hp'];
-        only($input,array_merge($allowed,$village?['id_kecamatan','id_desa','jabatan','keterangan_jabatan','agree_terms']:['password','confirm_password']));
+        only($input,array_merge($allowed,['agree_privacy'],$village?['id_kecamatan','id_desa','jabatan','keterangan_jabatan','agree_terms']:['password','confirm_password']));
         $f=$this->fields($input,$village); $path=null;
+        if (!\siprima_terms_accepted($input)) fail(422,'VALIDATION_ERROR','Persetujuan Syarat & Ketentuan dan Kebijakan Privasi diperlukan.',['agree_privacy'=>'Persetujuan wajib.']);
+        $f+=['terms_accepted_at'=>date('Y-m-d H:i:s'),'terms_version'=>\SIPRIMA_TERMS_VERSION];
         if ($village) {
             only($files,['surat_tugas']);
             if (!in_array($input['agree_terms']??null,['on','true',true],true)) fail(422,'VALIDATION_ERROR','Persetujuan pendaftaran diperlukan.',['agree_terms'=>'Persetujuan wajib.']);

@@ -584,8 +584,8 @@ foreach ($stats as $typeStats) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<?= esc($csrf_token_value) ?>">
-  <title>Status Permohonan - SIPRIMA</title>
-  <link rel="icon" type="image/png" href="../assets/prima.png">
+  <title>Status Permohonan - ST PRIMA</title>
+  <link rel="icon" type="image/png" href="../assets/prima1.png">
   <!-- Tailwind static CSS (no runtime CDN warning) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
   <link rel="stylesheet" href="css/status_permohonan.css?v=20261025-1">
@@ -605,7 +605,7 @@ foreach ($stats as $typeStats) {
         require_once __DIR__ . '/user_header_brand.php';
         render_user_header_brand(
           'Status Permohonan',
-          'Sistem Informasi Pelayanan Kependudukan'
+          'Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat'
         );
         ?>
         <div class="user-info">
