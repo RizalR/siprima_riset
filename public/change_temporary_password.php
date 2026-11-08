@@ -31,7 +31,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Ganti Password Sementara — SIPRIMA</title>
+    <title>Ganti Password Sementara — ST PRIMA</title>
     <link rel="stylesheet" href="assets/css/password_reset.css">
     <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
     <script src="assets/js/security_password.js" defer></script>
@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 </head>
 <body>
 <main class="reset-page">
-    <a class="brand" href="login.php" aria-label="SIPRIMA — halaman login"><span class="brand-mark" aria-hidden="true">S</span><span>SIPRIMA<small>KABUPATEN GORONTALO</small></span></a>
+    <a class="brand" href="login.php" aria-label="ST PRIMA — halaman login"><img class="brand-logo" src="assets/prima2.png" alt="" width="56" height="56"><span>ST PRIMA<small>KABUPATEN GORONTALO</small></span></a>
     <section class="reset-card" aria-labelledby="reset-title">
         <header class="card-header"><span class="eyebrow">KEAMANAN AKUN</span><span class="secure-badge">Password sementara</span></header>
         <div class="card-content">

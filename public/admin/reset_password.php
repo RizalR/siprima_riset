@@ -3,8 +3,6 @@ require_once '../error_handler.php';
 // reset_password.php
 // Halaman khusus admin untuk mereset password user
 
-error_log('=== RESET_PASSWORD.PHP STARTING ===');
-
 // Mulai session HANYA jika belum dimulai
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -20,7 +18,6 @@ header('Referrer-Policy: no-referrer');
 $config_email_path = __DIR__ . '/../../app/config/config_email.php';
 if (file_exists($config_email_path)) {
     require_once $config_email_path;
-    error_log('config_email.php loaded successfully');
 } else {
     error_log("ERROR: config_email.php not found at: $config_email_path");
     die("Configuration file not found!");
@@ -49,9 +46,7 @@ function isEmailConfigured() {
         return false;
     }
     
-    $configured = !empty(SMTP_HOST) && !empty(SMTP_USERNAME) && !empty(SMTP_PASSWORD);
-    error_log("Email config check: " . ($configured ? 'YES' : 'NO'));
-    return $configured;
+    return !empty(SMTP_HOST) && !empty(SMTP_USERNAME) && !empty(SMTP_PASSWORD);
 }
 
 /**
@@ -63,9 +58,7 @@ function isTelegramConfigured() {
         return false;
     }
     
-    $configured = !empty(TELEGRAM_BOT_TOKEN) && !empty(TELEGRAM_CHAT_ID);
-    error_log("Telegram config check: " . ($configured ? 'YES' : 'NO'));
-    return $configured;
+    return !empty(TELEGRAM_BOT_TOKEN) && !empty(TELEGRAM_CHAT_ID);
 }
 
 // ==============================================
@@ -75,9 +68,6 @@ function isTelegramConfigured() {
 $email_configured = isEmailConfigured();
 $telegram_configured = isTelegramConfigured();
 
-error_log("Final check - Email configured: " . ($email_configured ? 'YES' : 'NO'));
-error_log("Final check - Telegram configured: " . ($telegram_configured ? 'YES' : 'NO'));
-
 // ==============================================
 // FUNGSI EMAIL DAN TELEGRAM
 // ==============================================
@@ -86,8 +76,6 @@ error_log("Final check - Telegram configured: " . ($telegram_configured ? 'YES' 
  * Fungsi untuk mengirim email menggunakan PHPMailer
  */
 function kirimEmail($to, $subject, $body, $altBody = '') {
-    error_log('Reset email attempt; request_id=' . siprima_request_id());
-    
     if (!isEmailConfigured()) {
         error_log("ERROR: Email configuration not complete!");
         return false;
@@ -121,7 +109,7 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         
         // Character encoding
         $mail->CharSet = 'UTF-8';
-        $mail->Timeout = 30;
+        $mail->Timeout = 15;
         
         // Debug settings
         $mail->SMTPDebug = 0;
@@ -156,7 +144,6 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         
         // Send email
         if ($mail->send()) {
-            error_log('Reset email sent');
             return true;
         } else {
             error_log("ERROR: Email failed to send. Mailer Error: " . $mail->ErrorInfo);
@@ -164,7 +151,9 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
         }
         
     } catch (Exception $e) {
-        error_log('Reset email failed; request_id=' . siprima_request_id());
+        // Alasan SMTP dicatat untuk diagnosis; alamat email disensor, password tidak pernah ada di pesan ini.
+        $reason = preg_replace('/[^\s<>()]+@[^\s<>()]+/', '<email>', mb_substr($e->getMessage(), 0, 300, 'UTF-8'));
+        error_log('Reset email failed; reason=' . $reason . ' request_id=' . siprima_request_id());
         return false;
     }
 }
@@ -173,78 +162,53 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
  * Fungsi untuk mengirim notifikasi Telegram
  */
 function kirimNotifikasiTelegram($message) {
-    error_log("=== KIRIM TELEGRAM: Attempting to send Telegram notification ===");
-    
-    if (!isTelegramConfigured()) {
-        error_log("ERROR: Telegram configuration not complete!");
+    if (!isTelegramConfigured() || trim((string)$message) === '') {
+        error_log('ERROR: Telegram configuration or message not complete');
         return false;
     }
-    
-    $telegram_bot_token = TELEGRAM_BOT_TOKEN;
-    $telegram_chat_id = TELEGRAM_CHAT_ID;
-    
-    if (empty($telegram_bot_token) || empty($telegram_chat_id)) {
-        error_log("ERROR: Telegram configuration not complete");
+    if (!function_exists('curl_init')) {
+        error_log('ERROR: Telegram delivery needs the PHP cURL extension');
         return false;
     }
-    
-    if (empty(trim($message))) {
-        error_log("ERROR: Telegram message is empty!");
-        return false;
-    }
-    
-    // URL API Telegram
-    $api_url = "https://api.telegram.org/bot" . $telegram_bot_token . "/sendMessage";
-    
-    // Bersihkan message
-    $clean_message = trim($message);
-    
-    // Siapkan data
-    $post_data = [
-        'chat_id' => $telegram_chat_id,
-        'text' => $clean_message,
+
+    $payload = http_build_query([
+        'chat_id' => TELEGRAM_CHAT_ID,
+        'text' => trim((string)$message),
         'parse_mode' => 'HTML',
         'disable_web_page_preview' => true
-    ];
-    
-    try {
-        // Gunakan file_get_contents sebagai alternatif curl
-        $context = stream_context_create([
-            'http' => [
-                'method' => 'POST',
-                'header' => 'Content-Type: application/x-www-form-urlencoded',
-                'content' => http_build_query($post_data),
-                'timeout' => 10
-            ],
-            'ssl' => [
-                'verify_peer' => true,
-                'verify_peer_name' => true
-            ]
+    ]);
+
+    // Maksimal 2 percobaan: retry hanya untuk gangguan jaringan, 429, atau 5xx. Log tidak memuat URL/token.
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        $ch = curl_init('https://api.telegram.org/bot' . TELEGRAM_BOT_TOKEN . '/sendMessage');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
-        
-        $response = @file_get_contents($api_url, false, $context);
-        
-        if ($response === false) {
-            $error = error_get_last();
-            error_log('Telegram delivery failed; request_id=' . siprima_request_id());
-            return false;
-        }
-        
-        $response_data = json_decode($response, true);
-        
-        if (isset($response_data['ok']) && $response_data['ok'] === true) {
-            error_log("SUCCESS: Telegram notification sent successfully");
+        $body = curl_exec($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $errno = curl_errno($ch);
+        unset($ch);
+
+        $data = is_string($body) ? json_decode($body, true) : null;
+        if (is_array($data) && ($data['ok'] ?? false) === true) {
             return true;
-        } else {
-            $error = $response_data['description'] ?? 'Unknown error';
-            error_log("Telegram API Error: " . $error);
+        }
+        $retryable = $errno !== 0 || $http === 429 || $http >= 500;
+        error_log(sprintf('Telegram delivery failed attempt=%d http=%d curl_errno=%d curl=%s desc=%s request_id=%s',
+            $attempt, $http, $errno, $errno ? curl_strerror($errno) : '-',
+            mb_substr((string)($data['description'] ?? '-'), 0, 200, 'UTF-8'), siprima_request_id()));
+        if (!$retryable || $attempt === 2) {
             return false;
         }
-        
-    } catch (Exception $e) {
-        error_log("Telegram exception: " . $e->getMessage());
-        return false;
+        sleep(max(1, min(2, (int)($data['parameters']['retry_after'] ?? 1))));
     }
+    return false;
 }
 
 /**
@@ -364,8 +328,15 @@ function generateReadablePassword($length = 12) {
 
 $message = '';
 $message_type = '';
-$reset_results = [];
 $fallback_request = '';
+
+// Hasil reset_single dibawa lewat flash (Post/Redirect/Get) agar refresh tidak mengirim ulang permintaan.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_SESSION['reset_flash']) && is_array($_SESSION['reset_flash'])) {
+    $message = (string)($_SESSION['reset_flash']['message'] ?? '');
+    $message_type = (string)($_SESSION['reset_flash']['type'] ?? '');
+    $fallback_request = (string)($_SESSION['reset_flash']['fallback_request'] ?? '');
+    unset($_SESSION['reset_flash']);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset_fallback') {
     try {
@@ -393,44 +364,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $request = siprima_reset_issue($koneksi, (int)$user_id, (int)$_SESSION['id_user']);
             $recent[] = time(); $_SESSION['reset_requests'] = array_values($recent);
             $user = $request['user'];
-            
-            // 4. Kirim email notifikasi
+            // Lepas kunci session selama menunggu Telegram/SMTP agar tab admin lain tidak ikut tertahan.
+            session_write_close();
+
+            // 4. Kirim notifikasi Telegram lebih dulu (cepat), lalu email (SMTP lebih lambat)
+            $telegram_sent = false;
+            if ($telegram_configured) {
+                $telegram_message = buatNotifikasiTelegramReset($user, $request['url']);
+                $telegram_sent = kirimNotifikasiTelegram($telegram_message);
+            }
+
+            // 5. Kirim email notifikasi
             $email_sent = false;
             if ($email_configured && !empty($user['email'])) {
                 $email_body = buatTemplateEmailResetPassword($user, $request['url']);
                 $email_subject = "Permintaan Reset Password - SI PRIMA";
                 $email_sent = kirimEmail($user['email'], $email_subject, $email_body);
-                
+
                 if (!$email_sent) {
                     error_log('Reset email delivery failed');
                 }
             }
-            
-            // 5. Kirim notifikasi Telegram
-            $telegram_sent = false;
-            if ($telegram_configured) {
-                $telegram_message = buatNotifikasiTelegramReset($user, $request['url']);
-                $telegram_sent = kirimNotifikasiTelegram($telegram_message);
-                
-                if (!$telegram_sent) {
-                    error_log("Telegram notification failed for user: " . $user['nama']);
-                }
-            }
-            
+
             siprima_reset_delivery($koneksi, $request['request_id'], (int)$_SESSION['id_user'], $email_sent, $telegram_sent);
             if (!$email_sent && !$telegram_sent) $fallback_request = $request['request_id'];
             error_log('SECURITY reset_requested actor_id=' . (int)$_SESSION['id_user'] . ' user_id=' . (int)$user_id);
-            // Record delivery metadata only, never the bearer token or password.
-            $reset_results[] = [
-                'user_id' => $user_id,
-                'nama' => $user['nama'],
-                'email' => $user['email'],
-                'role' => $user['role'],
-                'email_sent' => $email_sent,
-                'telegram_sent' => $telegram_sent,
-                'success' => true
-            ];
-            
+
             // 7. Buat pesan sukses
             $message = 'Permintaan reset dibuat untuk <strong>' . esc($user['nama']) . '</strong><br>Password lama berubah setelah tautan digunakan atau fallback dijalankan.<br>';
             
@@ -455,6 +414,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $message_type = 'error';
         }
     }
+
+    if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+    $_SESSION['reset_flash'] = ['message' => $message, 'type' => $message_type, 'fallback_request' => $fallback_request];
+    $query_string = (string)($_SERVER['QUERY_STRING'] ?? '');
+    header('Location: reset_password.php' . ($query_string !== '' ? '?' . $query_string : ''), true, 303);
+    exit;
 }
 
 // ==============================================
