@@ -7,6 +7,9 @@ verify(serviceTrackingTransitionAllowed('diajukan', 'diproses'), 'Start processi
 verify(!serviceTrackingTransitionAllowed('diajukan', 'selesai'), 'Cannot skip processing');
 verify(serviceTrackingTransitionAllowed('diproses', 'ditolak'), 'Rejection from processing');
 verify(!serviceTrackingTransitionAllowed('selesai', 'diproses'), 'Terminal state protected');
+verify(serviceTrackingTransitionAllowed('selesai', 'ditolak') && serviceTrackingTransitionAllowed('ditolak', 'selesai'), 'Selesai/Ditolak can be corrected');
+verify(!serviceTrackingTransitionAllowed('selesai', 'diajukan') && !serviceTrackingTransitionAllowed('ditolak', 'diproses') && !serviceTrackingTransitionAllowed('ditolak', 'diajukan'), 'Correction does not reopen');
+verify(serviceTrackingTransitions('tb_kartukeluarga')['selesai'] === ['selesai', 'ditolak'] && serviceTrackingTransitions('tb_kartukeluarga')['ditolak'] === ['selesai', 'ditolak'], 'Form offers the correction');
 verify(!serviceTrackingTransitionAllowed('unknown', 'unknown'), 'Unknown states rejected');
 verify(!serviceTrackingTransitionAllowed('diajukan', 'ditolak'), 'Other services: no rejection before processing');
 verify(serviceTrackingTransitionAllowed('diajukan', 'ditolak', 'tb_cetak_ktp'), 'Cetak KTP-el: rejection straight from submitted');
@@ -124,6 +127,11 @@ try {
     $done=array_merge($process,['status'=>'selesai','expected_status'=>'selesai','history_version'=>version()]);
     $v=version(); $r=request($done,'ok'); verify($r['body']['files_uploaded'] && version()===$v, 'Upload retry does not duplicate status history');
     $r=request(array_merge($done,['status'=>'diproses'])); verify($r['code']===422, 'Completed state cannot be reopened');
+    $fix=array_merge($done,['status'=>'ditolak','history_version'=>version()]);
+    $r=request($fix); verify($r['code']===422 && currentStatus()==='selesai', 'Correction to Ditolak requires reason');
+    $r=request(array_merge($fix,['alasan'=>'Salah pilih, berkas tidak lengkap.'])); $fixHistory=serviceTrackingHistory($db,'tb_kartukeluarga',1,true);
+    verify($r['body']['success'] && currentStatus()==='ditolak' && end($fixHistory)['status_from']==='selesai', 'Selesai corrected to Ditolak with history');
+    $r=request(array_merge($fix,['status'=>'selesai','expected_status'=>'ditolak','history_version'=>version()])); verify($r['body']['success'] && currentStatus()==='selesai', 'Ditolak corrected back to Selesai');
     $parallel=array_merge($base,['id'=>3]);
     $a=startRequest($parallel); $b=startRequest($parallel);
     $results=[finishRequest($a),finishRequest($b)]; $codes=array_column($results,'code'); sort($codes);

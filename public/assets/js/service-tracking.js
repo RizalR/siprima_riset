@@ -2,7 +2,7 @@
     'use strict';
     // Peta transisi dari server (service_tracking_form.php) bila ada; default sama dengan serviceTrackingTransitionAllowed.
     let transitions = null;
-    const allowed = status => ((transitions || {diajukan: ['diajukan', 'diproses'], diproses: ['diproses', 'selesai', 'ditolak'], selesai: ['selesai'], ditolak: ['ditolak']})[status] || []);
+    const allowed = status => ((transitions || {diajukan: ['diajukan', 'diproses'], diproses: ['diproses', 'selesai', 'ditolak'], selesai: ['selesai', 'ditolak'], ditolak: ['selesai', 'ditolak']})[status] || []);
     const PESAN_MUAT_ULANG = 'siprima-status-pesan';
     function toggle(select) {
         const form = select.closest('form');

@@ -155,10 +155,12 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
 
 // Cetak KTP-el boleh ditolak langsung dari Diajukan: permohonan ditahan di Diajukan sampai pemohon hadir /
 // kurir dikonfirmasi, sehingga berkas yang salah harus bisa ditolak tanpa memulai proses.
+// Selesai dan Ditolak boleh saling dikoreksi bila operator salah pilih, tetapi tidak dibuka kembali ke Diproses/Diajukan.
 function serviceTrackingTransitionAllowed(string $from, string $to, string $table = ''): bool
 {
     return (in_array($from, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) && $from === $to) || ($from === 'diajukan' && $to === 'diproses')
         || ($from === 'diproses' && in_array($to, ['selesai', 'ditolak'], true))
+        || (in_array($from, ['selesai', 'ditolak'], true) && in_array($to, ['selesai', 'ditolak'], true))
         || ($table === 'tb_cetak_ktp' && $from === 'diajukan' && $to === 'ditolak');
 }
 

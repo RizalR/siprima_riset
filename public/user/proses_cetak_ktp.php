@@ -220,6 +220,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 && ($kurang = siprima_cetak_ktp_syarat_cetak_kurang($row)) !== null) {
                 throw new DomainException($kurang);
             }
+            // Koreksi Selesai -> Ditolak hanya sebelum KTP-el masuk tahap pengambilan.
+            if (($_POST['status'] ?? '') === 'ditolak' && ($row['status'] ?? '') === 'selesai' && (string)($row['tahap_pengambilan'] ?? '') !== '') {
+                throw new DomainException('KTP-el sudah masuk tahap pengambilan, status tidak dapat dikoreksi menjadi Ditolak.');
+            }
             return true;
         });
     }
@@ -840,6 +844,10 @@ $dokumen_kartu = static function (array $file): void {
                         $trackingTransitions = serviceTrackingTransitions(KTP_TABEL);
                         if (siprima_cetak_ktp_syarat_cetak_kurang($detail_data) !== null) {
                             $trackingTransitions['diajukan'] = array_values(array_diff($trackingTransitions['diajukan'], ['diproses']));
+                        }
+                        // Sudah masuk tahap pengambilan: Selesai tidak bisa dikoreksi menjadi Ditolak.
+                        if ((string)($detail_data['tahap_pengambilan'] ?? '') !== '') {
+                            $trackingTransitions['selesai'] = ['selesai'];
                         }
                         ob_start();
                         include __DIR__ . '/service_tracking_form.php';
