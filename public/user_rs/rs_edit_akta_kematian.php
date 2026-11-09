@@ -590,7 +590,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="css/rs_edit_akta_kematian.css">
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     <style>
         
     </style>

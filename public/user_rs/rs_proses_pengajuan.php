@@ -521,7 +521,7 @@ error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= isset($_GET['detail_id']) ? 'Detail Pengajuan' : 'Proses Pengajuan Terbaru' ?> - Operator RS</title>
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     <link rel="stylesheet" href="css/rs_proses_pengajuan.css">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
         

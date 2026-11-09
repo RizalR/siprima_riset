@@ -280,7 +280,7 @@ $rs_count = count($rs_list);
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/rs_dashboard_operator.css">
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     
 </head>
 <body>

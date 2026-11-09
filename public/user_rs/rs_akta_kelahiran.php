@@ -473,7 +473,7 @@ function esc($string) {
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/rs_akta_kelahiran.css">
-  <link rel="icon" href="../assets/st sehati.png" type="image/png">
+  <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
   
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
 </head>

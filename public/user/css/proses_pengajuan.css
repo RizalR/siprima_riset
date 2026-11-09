@@ -1315,3 +1315,15 @@
 }
 
 .detail-value .pemilik-info { margin-top: 4px; font-size: 14px; }
+/* Nomor antrian dokumen di daftar operator (sama dengan badge di status permohonan pemohon). */
+.antrian-badge {
+    display: inline-flex;
+    margin-top: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #c2410c;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+}

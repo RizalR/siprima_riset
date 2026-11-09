@@ -67,7 +67,8 @@ function antrianPermohonanKecamatanOperator(mysqli $db, int $operatorId): array
         }
         $stmt->close();
     }
-    return $names;
+    // Kecamatan bersama hanya masuk antrian operator pemiliknya, agar tidak dihitung di dua antrian.
+    return array_values(array_filter($names, static fn(string $nama): bool => antrianPermohonanOperatorId($db, $nama) === $operatorId));
 }
 
 // Daftar "jenis:id" yang sedang antri (urut dari depan) untuk satu operator dan satu antrian; $names = null: semua kecamatan.
@@ -155,6 +156,26 @@ function antrianPermohonanLabel(array $info): string
 {
     $nama = $info['antrian'] === 'ktp' ? 'Antrian KTP' : 'Antrian Dokumen';
     return $nama . ' ke-' . (int)$info['posisi'] . ' dari ' . (int)$info['total'];
+}
+
+// Kunci jenis antrian dokumen untuk satu tabel (mis. tb_akta_kelahiran => kelahiran); null bila bukan antrian dokumen.
+function antrianPermohonanJenisTabel(string $table): ?string
+{
+    foreach (antrianPermohonanSources()['dokumen'] as $jenis => [$tabel]) {
+        if ($tabel === $table) return $jenis;
+    }
+    return null;
+}
+
+// Operator wajib memulai proses dari antrian ke-1. Mengembalikan pesan penolakan, atau '' bila boleh dimulai
+// (termasuk permohonan di luar antrian dokumen: tanpa operator, dari RS/Puskesmas, atau bukan status diajukan).
+function antrianPermohonanPenghalang(mysqli $db, string $table, array $row): string
+{
+    $jenis = antrianPermohonanJenisTabel($table);
+    if ($jenis === null || strtolower((string)($row['status'] ?? '')) !== 'diajukan') return '';
+    $info = antrianPermohonanMap($db, [['jenis' => $jenis] + $row])[$jenis . ':' . (int)($row['id'] ?? 0)] ?? null;
+    if ($info === null || (int)$info['posisi'] <= 1) return '';
+    return 'Permohonan ini ' . antrianPermohonanLabel($info) . '. Mulai proses dari antrian ke-1 terlebih dahulu.';
 }
 
 // Badge antrian untuk kartu status; string kosong bila permohonan tidak sedang antri.

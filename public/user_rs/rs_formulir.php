@@ -74,7 +74,7 @@ function formatFileSize($bytes) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Formulir Kependudukan - <?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></title>
     <link rel="stylesheet" href="css/rs_formulir.css">
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>

@@ -143,7 +143,7 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
                 <a href="login_rs.php">
                     <div class="innovation-item">
                         <div class="innovation-icon">
-                            <img src="assets/st sehati.png" alt="ST SEHATI - Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi" class="innovation-image">
+                            <img src="assets/st sehati.png?v=20261109" alt="ST SEHATI - Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi" class="innovation-image">
                         </div>
                         <h3>ST SEHATI</h3>
                         <p>Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi</p>
@@ -278,7 +278,7 @@ $seoDescription = 'ST PRIMA adalah layanan administrasi kependudukan online Kabu
                     <a href="login_rs.php">
                     <div class="innovation-flow-item" data-innovation="ST SEHATI">
                         <div class="innovation-flow-icon">
-                            <img src="assets/st sehati.png" alt="ST SEHATI" class="flow-innovation-image">
+                            <img src="assets/st sehati.png?v=20261109" alt="ST SEHATI" class="flow-innovation-image">
                         </div>
                         <h4>ST SEHATI</h4>
                         <p>Petugas Rumah Sakit</p>

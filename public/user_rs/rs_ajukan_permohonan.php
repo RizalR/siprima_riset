@@ -22,7 +22,7 @@ if (isset($_SESSION['success_message'])) {
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/rs_ajukan_permohonan.css">
   <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
-  <link rel="icon" href="../assets/st sehati.png" type="image/png">
+  <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
 </head>
 <body>
 

@@ -174,7 +174,7 @@ function esc($string) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Saya - <?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></title>
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     <link rel="stylesheet" href="css/rs_profil.css">
     
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">

@@ -23,6 +23,7 @@ require_once __DIR__ . '/../functions/akta_kelahiran_kategori.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/formulir_f101.php';
 require_once __DIR__ . '/../functions/sumber_pemohon.php';
+require_once __DIR__ . '/../functions/antrian_permohonan.php';
 $notifikasi_candidates = [
     __DIR__ . '/../functions/notifikasi.php',
     dirname(__DIR__) . '/functions/notifikasi.php',
@@ -329,7 +330,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     if ($_POST['action'] === 'update_status') {
-        serviceTrackingUpdate($koneksi, ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'], static fn(array $row): bool => in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true));
+        // Diajukan -> Diproses harus urut antrian (dicek pada baris terkunci); permohonan lain yang sudah Diproses tidak memblokir.
+        serviceTrackingUpdate($koneksi, ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online'], static function (array $row) use ($allowed_kecamatan_names, $koneksi): bool {
+            if (!in_array(trim((string)($row['nama_kecamatan'] ?? '')), $allowed_kecamatan_names, true)) return false;
+            if (($_POST['status'] ?? '') === 'diproses' && ($row['status'] ?? '') === 'diajukan'
+                && ($penghalang = antrianPermohonanPenghalang($koneksi, (string)($_POST['table'] ?? ''), $row)) !== '') {
+                throw new DomainException($penghalang);
+            }
+            return true;
+        });
     }
 }
 
@@ -810,7 +819,7 @@ if (empty($allowed_kecamatan_names)) {
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261108-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20261027-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -1407,11 +1416,20 @@ if (empty($allowed_kecamatan_names)) {
                     <!-- Form Update Status -->
                     <div class="status-form-container">
                         <?php
+                        // Bukan antrian ke-1: Diproses tidak ditawarkan (server tetap menolak lewat antrianPermohonanPenghalang).
+                        $antrian_penghalang = antrianPermohonanPenghalang($koneksi, $detail_table, $detail_data);
+                        $trackingTransitions = serviceTrackingTransitions($detail_table);
+                        if ($antrian_penghalang !== '') {
+                            $trackingTransitions['diajukan'] = array_values(array_diff($trackingTransitions['diajukan'], ['diproses']));
+                        }
                         ob_start();
                         include __DIR__ . '/service_tracking_form.php';
                         $tracking_panel_html = ob_get_clean();
                         ?>
                         <h3>Ubah Status Pengajuan</h3>
+                        <?php if ($antrian_penghalang !== ''): ?>
+                        <p class="status-ktp-info"><?= esc($antrian_penghalang) ?></p>
+                        <?php endif; ?>
                         <form method="POST" class="status-form" enctype="multipart/form-data">
                             <?= csrf_input(); ?>
                             <input type="hidden" name="action" value="update_status">
@@ -1662,7 +1680,12 @@ if (empty($allowed_kecamatan_names)) {
                             <tbody id="tabel-permohonan-konten">
                                 <?php 
                                 $no = ($current_page - 1) * $per_page + 1;
-                                foreach ($submissions as $row): 
+                                $antrian_rows = [];
+                                foreach ($submissions as $k => $s) {
+                                    $antrian_rows[$k] = ['jenis' => antrianPermohonanJenisTabel((string)$s['table_name']) ?? ''] + $s;
+                                }
+                                $antrian_map = antrianPermohonanMap($koneksi, $antrian_rows);
+                                foreach ($submissions as $i => $row):
                                     $jenis_class = match($row['jenis']) {
                                         'Kartu Keluarga' => 'jenis-kk',
                                         'Akta Kelahiran' => 'jenis-akta-lahir',
@@ -1702,6 +1725,7 @@ if (empty($allowed_kecamatan_names)) {
                                             <span class="status-badge <?= $badge_class ?>">
                                                 <?= ucfirst($row['status']) ?>
                                             </span>
+                                            <?= antrianPermohonanBadge($antrian_map, $antrian_rows[$i]) ?>
                                             <small style="display:block;margin-top:6px">Status diperbarui: <?= esc(serviceTrackingUpdatedLabel($koneksi, $row['table_name'], (int)$row['id'])) ?></small>
                                         </td>
                                         <td>

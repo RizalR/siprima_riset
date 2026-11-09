@@ -390,7 +390,7 @@ error_log("=== END RS RIWAYAT OPERATOR ===");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Riwayat Akta Kelahiran & Kematian - Operator RS</title>
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     <link rel="stylesheet" href="css/rs_riwayat_operator.css">
     
     <!-- Tailwind CSS -->

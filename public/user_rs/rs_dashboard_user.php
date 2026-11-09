@@ -89,7 +89,7 @@ if ($total_semua === 0) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard RS - <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></title>
     <link rel="stylesheet" href="css/rs_dashboard_user.css">
-    <link rel="icon" href="../assets/st sehati.png" type="image/png">
+    <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     
 </head>
 <body>

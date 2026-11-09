@@ -143,7 +143,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Status Permohonan - <?= esc($rs_nama) ?></title>
-  <link rel="icon" href="../assets/st sehati.png" type="image/png">
+  <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
   <link rel="stylesheet" href="css/rs_status_permohonan.css">
 
   <!-- Tailwind CSS -->
