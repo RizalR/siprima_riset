@@ -6,6 +6,8 @@ require_once __DIR__ . '/../functions/kiosk_qsystem.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+// Tugas yang lewat batas ditandai gagal dulu (permohonan KTP-nya ikut dibatalkan) sebelum jawaban "gagal" dikirim ke layar.
+kiosk_tugas_kedaluwarsa($koneksi);
 $tugas = kiosk_tugas_sesi($koneksi, $_SESSION, (int)$_SESSION['id_user']);
 if ($tugas === null) {
     http_response_code(404);

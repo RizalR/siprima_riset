@@ -91,6 +91,55 @@ function kiosk_tugas_kedaluwarsa(mysqli $db): void
     $db->query("UPDATE tb_qsystem_tugas SET status = 'gagal', pesan = 'Kedaluwarsa sebelum diproses agen'
         WHERE (status = 'menunggu' AND created_at < NOW() - INTERVAL " . KIOSK_TUGAS_AGEN_DETIK . " SECOND)
            OR (status = 'diproses' AND TIMESTAMPDIFF(SECOND, created_at, NOW()) > " . KIOSK_NOMOR_TUNGGU_DETIK . ')');
+    try {
+        kiosk_batalkan_ktp_gagal($db);
+    } catch (Throwable $e) {
+        error_log('KIOSK batal KTP gagal: ' . $e->getMessage());
+    }
+}
+
+// Permohonan Cetak KTP-el dari kiosk hanya sah bila nomor antriannya terbit. Tugas nomor pengajuan kiosk (dibuat akun
+// kiosk itu sendiri) yang gagal bersifat final, jadi permohonannya dihapus dan warga mengisi ulang formulir. Dibatasi
+// 15 menit terakhir agar data lama tidak tersentuh; tugas antrian dibiarkan sebagai jejak.
+function kiosk_batalkan_ktp_gagal(mysqli $db): void
+{
+    $db->query("DELETE k FROM tb_cetak_ktp k
+        JOIN tb_qsystem_tugas t ON t.id_permohonan = k.id AND t.layanan = 'ktp' AND t.id_user = k.id_user
+        JOIN tb_users u ON u.id = k.id_user AND u.role = 'kiosk'
+        WHERE t.status = 'gagal' AND t.created_at >= NOW() - INTERVAL " . KIOSK_TUGAS_MAKS_MENIT . " MINUTE
+          AND k.status = 'diajukan' AND k.hadir_dikonfirmasi_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM tb_qsystem_tugas t2 WHERE t2.id_permohonan = k.id AND t2.layanan = 'ktp' AND t2.status = 'berhasil')");
+}
+
+// Nomor antrian pengajuan kiosk terbit = pemohon ada di kantor: kehadiran dikonfirmasi otomatis (sistem, tanpa operator).
+function kiosk_hadir_otomatis(mysqli $db, int $idTugas, string $nomor): void
+{
+    $stmt = $db->prepare("SELECT k.id, k.status FROM tb_cetak_ktp k
+        JOIN tb_qsystem_tugas t ON t.id_permohonan = k.id AND t.layanan = 'ktp' AND t.id_user = k.id_user
+        JOIN tb_users u ON u.id = k.id_user AND u.role = 'kiosk'
+        WHERE t.id = ? AND k.status IN ('diajukan', 'diproses') AND k.hadir_dikonfirmasi_at IS NULL
+          AND k.metode_pengambilan = 'ambil_kantor' LIMIT 1");
+    if (!$stmt) throw new RuntimeException('prepare: ' . $db->error);
+    $stmt->bind_param('i', $idTugas);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$row) return;
+
+    $id = (int)$row['id'];
+    $up = $db->prepare("UPDATE tb_cetak_ktp SET hadir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_oleh = NULL, updated_at = updated_at
+        WHERE id = ? AND hadir_dikonfirmasi_at IS NULL");
+    if (!$up) throw new RuntimeException('prepare: ' . $db->error);
+    $up->bind_param('i', $id);
+    $up->execute();
+    $diubah = $up->affected_rows;
+    $up->close();
+    if ($diubah !== 1) return;
+
+    require_once __DIR__ . '/../user/status_history_helper.php';
+    logPermohonanStatusHistory($db, 'tb_cetak_ktp', $id, (string)$row['status'],
+        'Nomor antrian ' . $nomor . ' terbit dari kiosk, kehadiran pemohon dikonfirmasi otomatis',
+        null, 'sistem', 'hadir_konfirmasi');
 }
 
 /**
@@ -140,6 +189,15 @@ function kiosk_agen_lapor(mysqli $db, int $id, string $status, string $nomor, st
     $stmt->execute();
     $ok = $stmt->affected_rows === 1;
     $stmt->close();
+    // Efek pada permohonan KTP kiosk tidak boleh mengubah jawaban ke agen: jawaban false membatalkan tiket warga.
+    if ($ok) {
+        try {
+            if ($status === 'berhasil') kiosk_hadir_otomatis($db, $id, (string)$nomor);
+            else kiosk_batalkan_ktp_gagal($db);
+        } catch (Throwable $e) {
+            error_log('KIOSK efek laporan agen gagal: ' . $e->getMessage());
+        }
+    }
     if ($ok || $status !== 'berhasil') return $ok;
     // Laporan ulang (balasan pertama tidak sampai ke agen): nomor yang sama yang sudah tercatat tetap dijawab berhasil,
     // agar agen tidak membatalkan tiket yang sudah dipegang warga.

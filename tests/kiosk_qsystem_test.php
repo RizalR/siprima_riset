@@ -149,6 +149,31 @@ $proses = (string)file_get_contents(__DIR__ . '/../public/user/proses_cetak_ktp.
 cek('detail operator: tombol Buat Nomor Antrian Hari Ini bila belum ada nomor hari ini', str_contains($proses, 'Buat Nomor Antrian Hari Ini')
     && str_contains($proses, '<?php if ($kiosk_nomor !== null || $boleh_nomor): ?>'));
 
+echo "Permohonan KTP kiosk hanya sah bila nomor terbit\n";
+$batal = substr($fn, (int)strpos($fn, 'function kiosk_batalkan_ktp_gagal'), 900);
+$hadirOto = substr($fn, (int)strpos($fn, 'function kiosk_hadir_otomatis'), 1600);
+$lapor = substr($fn, (int)strpos($fn, 'function kiosk_agen_lapor'), 1600);
+$batasKiosk = "t.id_user = k.id_user";
+cek('nomor gagal: hanya permohonan pengajuan akun kiosk yang masih diajukan & belum hadir yang dihapus',
+    str_contains($batal, 'DELETE k FROM tb_cetak_ktp k') && str_contains($batal, $batasKiosk) && str_contains($batal, "u.role = 'kiosk'")
+    && str_contains($batal, "t.status = 'gagal'") && str_contains($batal, "k.status = 'diajukan' AND k.hadir_dikonfirmasi_at IS NULL")
+    && str_contains($batal, "t2.status = 'berhasil'") && str_contains($batal, 'INTERVAL " . KIOSK_TUGAS_MAKS_MENIT . " MINUTE'));
+cek('tugas kedaluwarsa ikut membatalkan permohonan KTP kiosk (galat tidak menghentikan agen)',
+    str_contains($fn, "try {\n        kiosk_batalkan_ktp_gagal(\$db);"));
+cek('nomor terbit: kehadiran kiosk dikonfirmasi otomatis + riwayat, hanya akun kiosk',
+    str_contains($hadirOto, $batasKiosk) && str_contains($hadirOto, "u.role = 'kiosk'")
+    && str_contains($hadirOto, 'SET hadir_dikonfirmasi_at = NOW(), hadir_dikonfirmasi_oleh = NULL')
+    && str_contains($hadirOto, "'sistem', 'hadir_konfirmasi'"));
+cek('laporan agen: efek permohonan di dalam try/catch, jawaban ke agen tetap dari UPDATE tugas',
+    str_contains($lapor, "try {\n            if (\$status === 'berhasil') kiosk_hadir_otomatis(\$db, \$id, (string)\$nomor);\n            else kiosk_batalkan_ktp_gagal(\$db);")
+    && str_contains($lapor, "error_log('KIOSK efek laporan agen gagal: '"));
+cek('nomor_status: kedaluwarsa diproses sebelum layar diberi status',
+    strpos((string)file_get_contents(__DIR__ . '/../public/kiosk/nomor_status.php'), 'kiosk_tugas_kedaluwarsa($koneksi);') !== false);
+$nomorHal = (string)file_get_contents(__DIR__ . '/../public/kiosk/nomor.php');
+cek('layar nomor: gagal = tidak tersimpan + Isi Ulang; ringkasan baru tampil setelah berhasil; jaringan putus = lapor CS',
+    str_contains($nomorHal, 'id="tombolIsiUlang"') && str_contains($nomorHal, '<strong>tidak tersimpan</strong>')
+    && str_contains($nomorHal, '<div id="ringkasanPermohonan" hidden>') && str_contains($nomorHal, "selesai({ status: 'tidak_pasti' })"));
+
 echo "Logout petugas di kiosk\n";
 $kepala = (string)file_get_contents(__DIR__ . '/../public/kiosk/kepala.php');
 cek('tombol Logout di header membuka modal konfirmasi', str_contains($kepala, 'id="kioskLogout"')

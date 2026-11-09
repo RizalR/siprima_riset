@@ -1,7 +1,8 @@
 <?php
 // Kiosk: formulir Cetak KTP-el tanpa unggahan. Aturan jenis, 1 KK, dan alasan sama dengan public/user/cetak_ktp.php;
 // berkas asli diperiksa operator di loket (siprima_cetak_ktp_berkas_fisik). Permohonan dan tugas nomor antrian EKTP
-// disimpan dalam satu transaksi.
+// disimpan dalam satu transaksi. Permohonan baru sah bila nomor terbit: nomor gagal = permohonan dihapus
+// (kiosk_batalkan_ktp_gagal), nomor terbit = kehadiran dikonfirmasi otomatis (kiosk_hadir_otomatis).
 require_once '../error_handler.php';
 require_once '../../app/middleware/kiosk_only.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';

@@ -799,9 +799,10 @@ $dokumen_kartu = static function (array $file): void {
                     <?php if (isset($kiosk_berkas)): ?>
                     <div class="dokumen-section">
                         <h3>Periksa Berkas Fisik di Loket</h3>
-                        <p>Diajukan lewat kiosk kantor tanpa unggahan. Cocokkan berkas asli sesuai jenis
-                            <strong><?= esc(siprima_cetak_ktp_jenis_label($detail_data['jenis_permohonan'] ?? null, !empty($detail_data['satu_kk']))) ?></strong>,
-                            lalu tekan <strong>Konfirmasi Hadir</strong>.</p>
+                        <p>Diajukan lewat kiosk kantor tanpa unggahan. Kehadiran pemohon kiosk dikonfirmasi otomatis saat nomor antrian terbit.
+                            Cocokkan berkas asli sesuai jenis
+                            <strong><?= esc(siprima_cetak_ktp_jenis_label($detail_data['jenis_permohonan'] ?? null, !empty($detail_data['satu_kk']))) ?></strong>
+                            sebelum memproses.</p>
                         <?php if ($kiosk_berkas['bersama']): ?>
                         <p><strong>Sekali untuk semua:</strong> <?= esc(implode(', ', $kiosk_berkas['bersama'])) ?></p>
                         <?php endif; ?>

@@ -14,8 +14,10 @@ if ($tugas === null) {
 $layanan = kiosk_layanan()[$tugas['layanan']] ?? $tugas['layanan'];
 
 // Ringkasan permohonan KTP: nama pemilik dan NIK tersamar, serta berkas asli yang harus dibawa ke loket.
+// Permohonan KTP baru sah setelah nomor terbit; bila nomor gagal, permohonan dihapus server dan warga mengisi ulang.
 $pemilik = [];
 $berkas = null;
+$isi_ulang = null;
 if ($tugas['layanan'] === 'ktp' && (int)$tugas['id_permohonan'] > 0) {
     $stmt = $koneksi->prepare('SELECT jenis_permohonan, satu_kk, daftar_pemilik, nama_pemilik, nik_pemilik FROM tb_cetak_ktp WHERE id = ? AND id_user = ? LIMIT 1');
     $idPermohonan = (int)$tugas['id_permohonan'];
@@ -28,6 +30,9 @@ if ($tugas['layanan'] === 'ktp' && (int)$tugas['id_permohonan'] > 0) {
         $pemilik = siprima_cetak_ktp_daftar_dari_baris($row);
         $berkas = siprima_cetak_ktp_berkas_fisik((string)$row['jenis_permohonan'], !empty($row['satu_kk']), $pemilik);
     }
+    $jenis_isi_ulang = (string)($row['jenis_permohonan'] ?? '');
+    $isi_ulang = isset(siprima_cetak_ktp_jenis_options()[$jenis_isi_ulang])
+        ? 'cetak_ktp.php?jenis=' . rawurlencode($jenis_isi_ulang) : 'ktp_jenis.php';
 }
 
 function esc($string) {
@@ -44,20 +49,34 @@ require __DIR__ . '/kepala.php';
       <div class="kiosk-nomor__angka" id="nomorAngka"><?= $tugas['status'] === 'berhasil' ? esc($tugas['nomor_tiket']) : '&hellip;' ?></div>
       <p class="kiosk-nomor__layanan"><?= esc($layanan) ?></p>
       <div class="kiosk-pesan kiosk-pesan--galat" id="nomorGagal" hidden>
-        Nomor antrian belum dapat dibuat otomatis. Silakan lapor ke petugas Customer Service<?= $pemilik ? ' dan sebutkan bahwa permohonan Anda sudah dikirim lewat kiosk' : '' ?>.
+        <?php if ($isi_ulang !== null): ?>
+        Nomor antrian gagal dibuat, jadi permohonan <?= esc(CETAK_KTP_LABEL_LAYANAN) ?> Anda <strong>tidak tersimpan</strong>. Silakan isi ulang formulir.
+        <?php else: ?>
+        Nomor antrian belum dapat dibuat otomatis. Silakan lapor ke petugas Customer Service.
+        <?php endif; ?>
+      </div>
+      <div class="kiosk-pesan kiosk-pesan--galat" id="nomorTidakPasti" hidden>
+        Status nomor antrian belum dapat dipastikan. Silakan lapor ke petugas Customer Service<?= $isi_ulang !== null ? ' sebelum mengisi formulir lagi' : '' ?>.
       </div>
 
       <?php if ($pemilik): ?>
+      <div id="ringkasanPermohonan" hidden>
       <p class="kiosk-nomor__info">Permohonan <?= esc(CETAK_KTP_LABEL_LAYANAN) ?> sudah terkirim untuk:</p>
       <?php foreach ($pemilik as $i => $p): ?>
       <p class="kiosk-nomor__info"><strong><?= esc($p['nama']) ?></strong> (NIK <?= esc(kiosk_nik_samar($p['nik'])) ?>)
         <?php if (!empty($berkas['per_pemilik'][$i])): ?><br><small>Bawa: <?= esc(implode(', ', $berkas['per_pemilik'][$i])) ?></small><?php endif; ?></p>
       <?php endforeach; ?>
       <?php if (!empty($berkas['bersama'])): ?><p class="kiosk-nomor__info">Bawa juga: <?= esc(implode(', ', $berkas['bersama'])) ?></p><?php endif; ?>
+      <p class="kiosk-nomor__info">Silakan tunggu nomor Anda dipanggil.</p>
+      </div>
+      <?php else: ?>
+      <p class="kiosk-nomor__info">Silakan tunggu nomor Anda dipanggil.</p>
       <?php endif; ?>
 
-      <p class="kiosk-nomor__info">Silakan tunggu nomor Anda dipanggil.</p>
       <div class="kiosk-aksi" style="justify-content:center">
+        <?php if ($isi_ulang !== null): ?>
+        <a href="<?= esc($isi_ulang) ?>" class="btn-primary" id="tombolIsiUlang" hidden style="align-items:center;text-decoration:none">Isi Ulang Formulir</a>
+        <?php endif; ?>
         <a href="index.php" class="btn-primary" style="display:inline-flex;align-items:center;text-decoration:none">Selesai (<span id="hitungMundur">30</span>)</a>
       </div>
     </div>
@@ -67,6 +86,9 @@ require __DIR__ . '/kepala.php';
     const label = document.getElementById('nomorLabel');
     const angka = document.getElementById('nomorAngka');
     const gagal = document.getElementById('nomorGagal');
+    const tidakPasti = document.getElementById('nomorTidakPasti');
+    const ringkasan = document.getElementById('ringkasanPermohonan');
+    const isiUlang = document.getElementById('tombolIsiUlang');
     const hitung = document.getElementById('hitungMundur');
     let sisa = 30;
     let mundur = null;
@@ -81,20 +103,27 @@ require __DIR__ . '/kepala.php';
       }, 1000);
     }
 
+    // 'gagal' = jawaban server (permohonan KTP sudah dibatalkan, isi ulang); 'tidak_pasti' = server tidak terjangkau.
     function selesai(data) {
       if (data.status === 'berhasil') {
         label.textContent = 'Nomor antrian Anda';
         angka.textContent = data.nomor;
+        if (ringkasan) ringkasan.hidden = false;
       } else {
         label.textContent = 'Nomor antrian';
         angka.textContent = '-';
-        gagal.hidden = false;
+        if (data.status === 'gagal') {
+          gagal.hidden = false;
+          if (isiUlang) { isiUlang.hidden = false; isiUlang.style.display = 'inline-flex'; }
+        } else {
+          tidakPasti.hidden = false;
+        }
       }
       mulaiHitungMundur();
     }
 
     function periksa() {
-      if (Date.now() > batas) { selesai({ status: 'gagal' }); return; }
+      if (Date.now() > batas) { selesai({ status: 'tidak_pasti' }); return; }
       fetch('nomor_status.php', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (data) {
