@@ -1,0 +1,1120 @@
+/* ============================================================================
+   ST SEHATI — tema halaman petugas Rumah Sakit
+   ----------------------------------------------------------------------------
+   Dimuat sebagai stylesheet TERAKHIR di 9 halaman petugas RS. CSS per halaman
+   tidak diubah; berkas ini menimpanya dengan selector berprefiks .layout/body.
+
+   Warna diambil dari logo ST SEHATI (assets/st sehati.png), dipakai datar
+   tanpa gradasi: sidebar arang seperti cincin logo, penanda aktif lime,
+   biru huruf S untuk aksi utama, merah huruf T untuk ditolak/logout.
+   Lime murni hanya untuk garis/bidang; teks hijau memakai lime yang digelapkan.
+   ========================================================================== */
+
+:root {
+  --rs-font: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --rs-frame: #eef2f6;
+  --rs-sheet: #ffffff;
+  --rs-edge: #e2e7ee;
+  --rs-line: #edf0f4;
+  --rs-panel: #eef5fc;
+  --rs-active: #e1e7ef;
+  --rs-ink: #111827;
+  --rs-ink-2: #374151;
+  --rs-muted: #5b6472;
+  /* Warna logo */
+  --rs-charcoal: #23272d;
+  --rs-charcoal-2: #2f343b;
+  --rs-side-text: #dde2e8;
+  --rs-side-muted: #a3acb6;
+  --rs-side-logout: #ff8a80;
+  --rs-lime: #9cff00;
+  --rs-deep: #013e7d;
+  --rs-table-head: #eaf2fa;
+  --rs-accent: #0268b5;
+  --rs-accent-hover: #013e7d;
+  --rs-accent-soft: #e6f0fa;
+  --rs-positive: #3d7a00;
+  --rs-positive-soft: #eef9dd;
+  --rs-negative: #c81a0d;
+  --rs-negative-soft: #fdecea;
+  --rs-warning: #8a5a00;
+  --rs-warning-soft: #fdf2d8;
+  --rs-r-control: 8px;
+  --rs-r-card: 12px;
+  --rs-r-sheet: 16px;
+  --rs-sidebar: 248px;
+}
+
+/* --- Dasar ---------------------------------------------------------------- */
+body,
+body .layout {
+  background: var(--rs-frame);
+  font-family: var(--rs-font);
+  color: var(--rs-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body .layout button,
+body .layout input,
+body .layout select,
+body .layout textarea {
+  font-family: inherit;
+}
+
+body .layout a:focus-visible,
+body .layout button:focus-visible,
+body .layout [tabindex]:focus-visible,
+body .layout .sidebar li#logoutBtn:focus-visible {
+  outline: 2px solid var(--rs-accent);
+  outline-offset: 2px;
+}
+
+/* --- Sidebar -------------------------------------------------------------- */
+.layout .sidebar {
+  width: var(--rs-sidebar);
+  background: var(--rs-charcoal);
+  color: var(--rs-side-text);
+  box-shadow: none;
+  padding: 0 12px 16px;
+}
+
+.layout .sidebar a:focus-visible,
+.layout .sidebar button:focus-visible,
+.layout .sidebar li#logoutBtn:focus-visible {
+  outline-color: var(--rs-lime);
+}
+
+.layout .sidebar .logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 20px 8px 28px;
+  background: none;
+  border: 0;
+  text-align: left;
+  letter-spacing: 0;
+  color: var(--rs-side-text);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Garis aksen dua warna datar di bawah logo: merah (huruf T) | biru (huruf S). */
+.layout .sidebar .logo::before,
+.layout .sidebar .logo::after {
+  content: "";
+  position: absolute;
+  bottom: 8px;
+  width: calc(50% - 8px);
+  height: 4px;
+}
+
+.layout .sidebar .logo::before {
+  left: 8px;
+  background: var(--rs-negative);
+}
+
+.layout .sidebar .logo::after {
+  right: 0;
+  background: var(--rs-accent);
+}
+
+.layout .sidebar .logo img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.layout .sidebar .logo-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.layout .sidebar .logo-text strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.layout .sidebar .logo-text span {
+  font-size: 13px;
+  color: var(--rs-side-muted);
+  overflow-wrap: anywhere;
+}
+
+.layout .sidebar nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.layout .sidebar nav ul li,
+.layout .sidebar nav ul li a {
+  border: 0;
+  border-radius: var(--rs-r-control);
+  background: none;
+  color: var(--rs-side-text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* Sebagian halaman menulis item aktif tanpa <a>, jadi <li> sendiri juga diberi padding. */
+.layout .sidebar nav ul li,
+.layout .sidebar nav ul li a,
+.layout .sidebar nav ul li .sidebar-btn {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.layout .sidebar nav ul li:has(> a) {
+  padding: 0;
+}
+
+.layout .sidebar nav ul li a:hover,
+.layout .sidebar nav ul li:hover {
+  background: var(--rs-charcoal-2);
+  color: #ffffff;
+  padding-left: 12px;
+}
+
+.layout .sidebar nav ul li:has(> a):hover {
+  padding-left: 0;
+}
+
+/* Item aktif: penanda lime seperti salib dan tulisan SEHATI di logo. */
+.layout .sidebar nav ul li.active,
+.layout .sidebar nav ul li.active a {
+  background: var(--rs-charcoal-2);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.layout .sidebar nav ul li.active:not(:has(> a)),
+.layout .sidebar nav ul li.active > a {
+  border-left: 3px solid var(--rs-lime);
+  padding-left: 9px;
+}
+
+/* Logout di sidebar: utilitas di bawah, teks merah terang agar terbaca di arang. */
+.layout .sidebar nav ul li#logoutBtn,
+.layout .sidebar nav ul li.logout-item {
+  margin-top: 16px;
+  background: none;
+  color: var(--rs-side-logout);
+}
+
+.layout .sidebar nav ul li#logoutBtn:hover,
+.layout .sidebar nav ul li.logout-item:hover {
+  background: rgba(200, 26, 13, .22);
+  color: #ffb4ab;
+}
+
+.layout .sidebar nav ul li.logout-item {
+  padding: 0;
+}
+
+/* Halaman edit menulis Logout sebagai <a> dengan style inline. */
+.layout .sidebar nav ul li:has(> a[href*="logout"]) {
+  margin-top: 16px;
+}
+
+.layout .sidebar nav ul li a[href*="logout"] {
+  background: none !important;
+  color: var(--rs-side-logout);
+}
+
+.layout .sidebar nav ul li a[href*="logout"]:hover {
+  background: rgba(200, 26, 13, .22) !important;
+  color: #ffb4ab;
+}
+
+.layout .sidebar .sidebar-btn {
+  border: 0;
+  border-radius: var(--rs-r-control);
+  background: none;
+  color: var(--rs-side-logout);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* --- Area utama: header di bingkai, konten di lembar putih ---------------- */
+.layout .main {
+  margin-left: var(--rs-sidebar);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--rs-frame);
+}
+
+.layout .header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  background: var(--rs-deep);
+  box-shadow: none;
+  border: 0;
+}
+
+/* Header biru tua: fokus keyboard memakai lime agar terlihat. */
+.layout .header a:focus-visible,
+.layout .header button:focus-visible {
+  outline-color: var(--rs-lime);
+}
+
+.layout .left-header .title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.layout .left-header .subtitle {
+  margin-top: 2px;
+  font-size: 14px;
+  color: #b9d3ee;
+}
+
+.layout .user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--rs-ink-2);
+}
+
+/* Warna hanya pada span langsung; dropdown notifikasi punya warna sendiri. */
+.layout .user-info > span:first-child {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.layout .role-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.layout .user-info .logout,
+.layout .user-info .logout-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--rs-r-control);
+  background: var(--rs-sheet);
+  color: var(--rs-negative);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.layout .user-info .logout:hover,
+.layout .user-info .logout-btn:hover {
+  background: var(--rs-negative-soft);
+  color: var(--rs-negative);
+  transform: none;
+}
+
+.layout .notification-button {
+  background: var(--rs-sheet);
+  border: 1px solid var(--rs-edge);
+  box-shadow: none;
+}
+
+.layout .content {
+  flex: 1;
+  margin: 8px 8px 8px 0;
+  padding: 24px;
+  background: var(--rs-sheet);
+  border: 1px solid var(--rs-edge);
+  border-radius: var(--rs-r-sheet);
+  max-width: none;
+}
+
+/* --- Judul dan teks di dalam lembar --------------------------------------- */
+.layout .content h2 {
+  font-size: 16px !important; /* menimpa style inline lama */
+  font-weight: 700 !important;
+  color: var(--rs-deep) !important;
+  letter-spacing: 0;
+}
+
+.layout .content h3 {
+  color: var(--rs-ink);
+}
+
+.layout .content p {
+  color: var(--rs-ink-2);
+}
+
+/* --- Kartu dan panel: datar, satu tepi tipis ------------------------------ */
+.layout .welcome-box,
+.layout .stat-card,
+.layout .stats-card,
+.layout .action-card,
+.layout .service-card,
+.layout .table-card,
+.layout .profile-card,
+.layout .card,
+.layout .info-card,
+.layout .form-card,
+.layout .file-item,
+.layout .dokumen-item {
+  background: var(--rs-sheet);
+  border: 1px solid var(--rs-edge);
+  border-radius: var(--rs-r-card);
+  box-shadow: none;
+  transform: none;
+}
+
+.layout .stat-card:hover,
+.layout .stats-card:hover,
+.layout .action-card:hover,
+.layout .service-card:hover,
+.layout .file-item:hover,
+.layout .dokumen-item:hover {
+  box-shadow: none;
+  transform: none;
+  border-color: #c9d2de;
+  border-top-color: var(--stat-bar, var(--card-bar, #c9d2de));
+}
+
+/* Sapaan dashboard: bidang biru tua datar dengan penanda lime. */
+.layout .welcome-box {
+  padding: 24px 28px;
+  margin-bottom: 28px;
+  border: 0;
+  border-radius: var(--rs-r-card);
+  background: var(--rs-deep);
+  color: #ffffff;
+}
+
+.layout .welcome-box h1,
+.layout .welcome-box h2 {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  margin-bottom: 8px;
+}
+
+.layout .welcome-box h1::after,
+.layout .welcome-box h2::after {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 4px;
+  margin-top: 10px;
+  background: var(--rs-lime);
+}
+
+.layout .welcome-box p {
+  max-width: 72ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #dce8f5;
+  opacity: 1;
+}
+
+/* Angka statistik: label abu di atas, angka tinta. Warna status hanya di label. */
+.layout .stats-grid {
+  gap: 12px;
+}
+
+/* Dashboard punya 5 angka: satu baris lima kolom, tanpa kartu yatim di baris kedua. */
+@media (min-width: 1100px) {
+  .layout .stats-grid:has(> .stat-card:nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Jumlah formulir: angka sebagai teks, bukan spanduk berikon. */
+.layout .stats-card {
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.layout .stats-card i {
+  display: none;
+}
+
+.layout .stats-card {
+  border-top: 4px solid var(--rs-accent);
+}
+
+.layout .stats-card h3 {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--rs-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.layout .stats-card p {
+  font-size: 14px;
+  color: var(--rs-muted);
+}
+
+/* Ikon emoji per berkas diganti lencana jenis berkas yang sudah ada (PDF, XLSX). */
+.layout .file-icon {
+  display: none;
+}
+
+/* Kartu statistik: garis atas dan angka berwarna sesuai status. */
+.layout .stat-card {
+  --stat: var(--rs-deep);
+  --stat-bar: var(--rs-accent);
+  padding: 16px;
+  text-align: left;
+  border-top: 4px solid var(--stat-bar);
+}
+
+.layout .stat-card h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rs-ink-2);
+  margin-bottom: 6px;
+}
+
+.layout .stat-card p,
+.layout .stat-card .number {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--stat) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout .stat-card.diajukan { --stat: var(--rs-warning); --stat-bar: #f2b705; }
+.layout .stat-card.diproses { --stat: var(--rs-accent); --stat-bar: var(--rs-accent); }
+.layout .stat-card.ditolak { --stat: var(--rs-negative); --stat-bar: var(--rs-negative); }
+.layout .stat-card.selesai { --stat: var(--rs-positive); --stat-bar: var(--rs-lime); }
+
+/* Halaman status: tiga kartu jenis permohonan dengan ikon berwarna logo. */
+.layout .stat-card:nth-child(1):has(.stat-icon) { --stat-bar: var(--rs-lime); }
+.layout .stat-card:nth-child(2):has(.stat-icon) { --stat-bar: var(--rs-negative); }
+.layout .stat-card:nth-child(3):has(.stat-icon) { --stat-bar: var(--rs-accent); }
+
+.layout .stat-icon {
+  background: none !important;
+  color: var(--rs-deep) !important;
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.layout .stat-card:nth-child(1) .stat-icon { color: var(--rs-positive) !important; }
+.layout .stat-card:nth-child(2) .stat-icon { color: var(--rs-negative) !important; }
+.layout .stat-card:nth-child(3) .stat-icon { color: var(--rs-accent) !important; }
+
+.layout .stat-info h3,
+.layout .stat-info p:first-child {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Kartu aksi & layanan */
+/* Kartu aksi & layanan: garis atas warna logo (lime, merah, biru). */
+.layout .action-card,
+.layout .service-card {
+  --card-bar: var(--rs-accent);
+  padding: 20px;
+  border-top: 4px solid var(--card-bar);
+  text-align: left;
+}
+
+.layout .action-card:nth-child(1),
+.layout .service-card.akta-kelahiran { --card-bar: var(--rs-lime); }
+.layout .action-card:nth-child(2),
+.layout .service-card.akta-kematian { --card-bar: var(--rs-negative); }
+.layout .action-card:nth-child(3) { --card-bar: var(--rs-accent); }
+
+/* Halaman Ajukan Permohonan: latar muda per jenis layanan. */
+.layout .service-card,
+.layout .service-card:hover {
+  background: #e9f2fb;
+  border-color: #c6dcf1;
+  border-top-color: var(--card-bar);
+}
+
+.layout .service-card.akta-kelahiran,
+.layout .service-card.akta-kelahiran:hover {
+  background: #f2fbe3;
+  border-color: #d3eab0;
+  border-top-color: var(--card-bar);
+}
+
+.layout .service-card.akta-kematian,
+.layout .service-card.akta-kematian:hover {
+  background: #fdeeed;
+  border-color: #f3c9c5;
+  border-top-color: var(--card-bar);
+}
+
+.layout .action-card h3,
+.layout .service-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rs-deep);
+}
+
+.layout .action-card p,
+.layout .service-card p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--rs-ink-2);
+}
+
+.layout .service-card .icon,
+.layout .profile-card .icon {
+  display: none;
+}
+
+/* Kotak info: panel biru muda dengan tepi kiri biru logo. */
+.layout .info-box {
+  padding: 16px 20px;
+  text-align: left;
+  border: 0;
+  border-left: 4px solid var(--rs-accent);
+  border-radius: var(--rs-r-card);
+  background: var(--rs-panel);
+  color: var(--rs-ink-2);
+  box-shadow: none;
+}
+
+.layout .info-box h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--rs-deep);
+}
+
+.layout .info-box p,
+.layout .info-box li {
+  color: var(--rs-ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.layout .info-box h4 {
+  color: var(--rs-deep);
+}
+
+.layout .info-box li::marker {
+  color: var(--rs-accent);
+}
+
+.layout .info-box [class*="border-t"] {
+  border-color: #c9dbee;
+  color: var(--rs-ink-2);
+}
+
+/* --- Tombol --------------------------------------------------------------- */
+.layout .btn,
+.layout .btn-primary,
+.layout .btn-select,
+.layout .btn-success,
+.layout .btn-blue,
+.layout .btn-view,
+.layout .btn-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--rs-r-control);
+  background: var(--rs-accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.layout .btn:hover,
+.layout .btn-primary:hover,
+.layout .btn-select:hover,
+.layout .btn-success:hover,
+.layout .btn-blue:hover,
+.layout .btn-view:hover,
+.layout .btn-download:hover {
+  background: var(--rs-accent-hover);
+  color: #ffffff;
+  box-shadow: none;
+  transform: none;
+}
+
+.layout .btn-secondary,
+.layout .btn-preview,
+.layout .btn-add-tambahan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--rs-edge);
+  border-radius: var(--rs-r-control);
+  background: var(--rs-sheet);
+  color: var(--rs-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: none;
+}
+
+.layout .btn-secondary:hover,
+.layout .btn-preview:hover,
+.layout .btn-add-tambahan:hover {
+  background: var(--rs-active);
+  color: var(--rs-ink);
+  transform: none;
+}
+
+.layout .btn-danger {
+  background: var(--rs-negative);
+}
+
+/* CSS lama memberi tiap kartu layanan warna tombol sendiri (hijau/abu). */
+.layout .service-card .btn-select,
+.layout .service-card.akta-kelahiran .btn-select,
+.layout .service-card.akta-kematian .btn-select {
+  background: var(--rs-accent);
+  color: #ffffff;
+}
+
+.layout .service-card .btn-select:hover,
+.layout .service-card.akta-kelahiran .btn-select:hover,
+.layout .service-card.akta-kematian .btn-select:hover {
+  background: var(--rs-accent-hover);
+}
+
+.layout .doc-preview-btn {
+  background: var(--rs-accent);
+  color: #ffffff;
+}
+
+.layout .doc-preview-btn:hover {
+  background: var(--rs-accent-hover);
+}
+
+.layout .btn-view,
+.layout .delivery-yes,
+.layout .delivery-no {
+  white-space: nowrap;
+}
+
+/* --- Formulir: field-card form-kit dibuat lebih tenang untuk RS ----------- */
+body.tema-form.tema-rs {
+  --form-primary: var(--rs-accent);
+  --form-primary-hover: var(--rs-accent-hover);
+  --form-panel: var(--rs-sheet);
+  --form-soft: var(--rs-panel);
+  --form-accent: var(--rs-accent);
+  --form-focus-ring: rgba(2, 104, 181, .2);
+  --form-border: var(--rs-edge);
+  --form-label: var(--rs-ink);
+  --form-hint: var(--rs-ink-2);
+}
+
+/* Lembar putih sudah menjadi panel; kartu form tidak perlu bingkai lagi. */
+body.tema-form.tema-rs .layout .form-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+body.tema-form.tema-rs .layout .profile-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+body.tema-form.tema-rs .layout .profile-card + .profile-card {
+  margin-top: 32px;
+}
+
+body.tema-form.tema-rs .layout .profile-card h2 {
+  border-bottom: 0;
+  color: var(--rs-deep) !important;
+}
+
+/* Judul seksi form: biru tua dengan penanda lime pendek. */
+body .layout .profile-card h2::after,
+body .layout form > h3::after {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 3px;
+  margin-top: 8px;
+  background: var(--rs-lime);
+}
+
+body.tema-form.tema-rs .layout .profile-card h2 {
+  display: block;
+}
+
+/* Kolom yang bisa diisi bertepi kiri biru; kolom terkunci abu (sinyal dari form-kit). */
+body.tema-form.tema-rs .form-group,
+body.tema-form.tema-rs .form-grid-2 > div,
+body.tema-form.tema-rs form div:not([class]):has(> .field-label),
+body.tema-form.tema-rs .f-field,
+body.tema-form.tema-rs .file-input-group,
+body.tema-form.tema-rs .f-doc-group {
+  border-left: 3px solid var(--rs-accent);
+  border-radius: var(--rs-r-card);
+  box-shadow: none;
+}
+
+body.tema-form.tema-rs .form-grid-2 > div:has(> .input[readonly]),
+body.tema-form.tema-rs .form-grid-2 > div:has(> .input.bg-gray-100),
+body.tema-form.tema-rs .form-grid-2 > div:has(> .locked-field),
+body.tema-form.tema-rs .form-group:has(> .form-control[readonly]),
+body.tema-form.tema-rs .form-group:has(> .readonly-field),
+body.tema-form.tema-rs .f-doc-group--opsional {
+  border-left-color: #c3ccd7;
+}
+
+body.tema-form.tema-rs .form-grid-2 > div:not(:has(> .input, > .select, > textarea)),
+body.tema-form.tema-rs .form-group:not(:has(.form-control, input, select, textarea)) {
+  border: 0;
+}
+
+body.tema-form.tema-rs .field-label {
+  font-weight: 600;
+}
+
+body.tema-form.tema-rs .input,
+body.tema-form.tema-rs .select,
+body.tema-form.tema-rs textarea.input,
+.layout .form-control {
+  border-width: 1px;
+  border-radius: var(--rs-r-control);
+}
+
+.layout .form-header {
+  border-bottom: 1px solid var(--rs-line);
+}
+
+.layout .form-title {
+  font-size: 18px !important;
+  font-weight: 700;
+  color: var(--rs-deep) !important;
+}
+
+.layout .icon-container {
+  background: none;
+  color: var(--rs-accent);
+}
+
+.layout form > h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rs-deep) !important;
+  border-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+body.tema-form.tema-rs .f-doc-group__judul {
+  color: var(--rs-deep);
+}
+
+/* --- Tabel status --------------------------------------------------------- */
+.layout .table-card {
+  padding: 20px;
+}
+
+.layout .table-header {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.layout .table-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rs-deep);
+}
+
+.layout table thead,
+.layout table thead tr {
+  background: none;
+}
+
+.layout table th {
+  background: var(--rs-table-head);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rs-deep);
+  text-transform: none;
+  letter-spacing: 0;
+  border-bottom: 2px solid var(--rs-accent);
+}
+
+.layout table td {
+  border-bottom: 1px solid var(--rs-line);
+  color: var(--rs-ink-2);
+  font-size: 14px;
+}
+
+.layout table tbody tr:hover {
+  background: var(--rs-panel);
+}
+
+/* Kolom nomor urut: angka rata kanan dengan digit sejajar. */
+.layout table th:first-child,
+.layout table td:first-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kolom tanggal di tabel status: cukup lebar agar tanggal tidak terpotong di tanda hubung. */
+.layout #tabel-permohonan-konten td:nth-child(6) {
+  min-width: 172px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout #tabel-permohonan-konten td:nth-child(6) small {
+  font-size: 12px;
+  color: var(--rs-muted);
+}
+
+/* Chip jenis (Akta Kelahiran/Kematian) jangan terpotong ke dua baris. */
+.layout table td span[class*="rounded"] {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.layout .delivery-yes {
+  background: var(--rs-positive);
+  color: #ffffff;
+  border-radius: var(--rs-r-control);
+}
+
+.layout .delivery-no {
+  background: var(--rs-sheet);
+  color: var(--rs-negative);
+  border: 1px solid #f1c4c0;
+  border-radius: var(--rs-r-control);
+}
+
+/* --- Formulir kependudukan (unduhan) -------------------------------------- */
+.layout .card-header,
+.layout .info-card-header {
+  background: none !important;
+  color: var(--rs-deep) !important;
+  border-bottom: 1px solid var(--rs-line);
+}
+
+.layout .card-header h2,
+.layout .card-header h3,
+.layout .info-card-header h3 {
+  color: var(--rs-deep) !important;
+}
+
+.layout .card-header i,
+.layout .info-card-header i {
+  color: var(--rs-accent);
+}
+
+.layout .info-card.info { border-top: 4px solid var(--rs-accent); }
+.layout .info-card.tips { border-top: 4px solid var(--rs-lime); }
+.layout .info-card.help { border-top: 4px solid var(--rs-negative); }
+
+.layout .search-box input {
+  border: 1px solid var(--rs-edge);
+  border-radius: var(--rs-r-control);
+}
+
+.layout .search-box input:focus {
+  border-color: var(--rs-accent);
+  box-shadow: 0 0 0 3px rgba(2, 104, 181, .2);
+}
+
+/* --- Modal & toast (memang melayang, boleh berbayang) --------------------- */
+body .modal-box {
+  border-radius: var(--rs-r-card);
+  font-family: var(--rs-font);
+  box-shadow: 0 20px 48px rgba(17, 24, 39, .18);
+}
+
+body .modal-box h3 {
+  color: var(--rs-ink);
+}
+
+body .modal-actions .btn-yes {
+  background: var(--rs-negative);
+  color: #ffffff;
+  border-radius: var(--rs-r-control);
+}
+
+body .modal-actions .btn-no {
+  background: var(--rs-active);
+  color: var(--rs-ink);
+  border-radius: var(--rs-r-control);
+}
+
+body .toast {
+  font-family: var(--rs-font);
+  border-radius: var(--rs-r-control);
+}
+
+/* --- Tombol menu ponsel: tiga garis CSS, bukan karakter ☰ ----------------- */
+.layout .menu-toggle {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rs-r-control);
+  background: var(--rs-charcoal);
+  color: transparent;
+  font-size: 0;
+  box-shadow: none;
+}
+
+.layout .menu-toggle::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  width: 16px;
+  height: 2px;
+  background: #ffffff;
+  box-shadow: 0 6px 0 #ffffff, 0 12px 0 var(--rs-lime);
+}
+
+/* --- Tablet & ponsel ------------------------------------------------------ */
+@media (max-width: 768px) {
+  .layout .main {
+    margin-left: 0;
+  }
+
+  .layout .sidebar {
+    background: var(--rs-charcoal);
+  }
+
+  .layout .sidebar.open + .menu-toggle + .main,
+  .layout .sidebar.open + .main {
+    margin-left: 0;
+  }
+
+  .layout .menu-toggle {
+    top: 12px;
+    left: 12px;
+  }
+
+  /* Saat laci terbuka, tombol pindah ke tepi laci agar tidak menutupi logo. */
+  .layout .sidebar.open + .menu-toggle {
+    left: calc(var(--rs-sidebar) + 8px);
+  }
+
+  .layout .header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px 12px 64px;
+    text-align: left;
+  }
+
+  .layout .left-header {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  .layout .left-header .title {
+    font-size: 18px;
+  }
+
+  .layout .user-info {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .layout .content {
+    margin: 0;
+    padding: 16px;
+    border-radius: var(--rs-r-sheet) var(--rs-r-sheet) 0 0;
+    border-bottom: 0;
+  }
+
+  .layout .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Tiga angka di halaman status tetap satu baris. */
+  .layout .stats-grid:has(> .stat-card:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Lima angka di dua kolom: total selebar baris, empat status di bawahnya. */
+  .layout .stats-grid > .stat-card.total {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .layout .content {
+    padding: 16px;
+  }
+
+  /* Tiga angka di halaman status: satu baris, tanpa ikon. */
+  .layout .stats-grid:has(> .stat-card:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .layout .stats-grid .stat-icon {
+    display: none;
+  }
+
+  .layout .stat-card {
+    padding: 12px;
+  }
+
+  .layout .user-info > span:first-child {
+    display: none;
+  }
+
+  .layout .stat-card p,
+  .layout .stat-card .number {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout *,
+  body .modal-box,
+  body .toast {
+    transition: none !important;
+    animation: none !important;
+  }
+}

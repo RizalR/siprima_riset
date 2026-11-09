@@ -479,13 +479,16 @@ function esc($string) {
   <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
 
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body class="tema-form tema-rs">
 
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">ST SEHATI - <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
+      <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></span></span></div>
       <nav>
         <ul>
           <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -503,7 +506,7 @@ function esc($string) {
     <main class="main">
       <header class="header">
         <div class="left-header">
-          <div class="title">Ajukan Akta Kematian</div>
+          <h1 class="title">Ajukan Akta Kematian</h1>
           <div class="subtitle"><?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
         </div>
         <div class="user-info">

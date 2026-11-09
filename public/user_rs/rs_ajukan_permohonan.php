@@ -23,13 +23,16 @@ if (isset($_SESSION['success_message'])) {
   <link rel="stylesheet" href="css/rs_ajukan_permohonan.css">
   <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
   <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body>
 
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">ST SEHATI - <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
+      <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></span></span></div>
       <nav>
         <ul>
           <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -47,7 +50,7 @@ if (isset($_SESSION['success_message'])) {
     <main class="main">
       <header class="header">
         <div class="left-header">
-          <div class="title">Ajukan Permohonan</div>
+          <h1 class="title">Ajukan Permohonan</h1>
           <div class="subtitle"><?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
         </div>
         <div class="user-info">
@@ -103,7 +106,7 @@ if (isset($_SESSION['success_message'])) {
 
         <!-- Info Box -->
         <div class="info-box">
-          <h3>📋 Dokumen yang Diperlukan</h3>
+          <h3>Dokumen yang Diperlukan</h3>
           <h4 class="mt-4 mb-2 font-semibold text-blue-900">Untuk Akta Kelahiran:</h4>
           <ul>
             <li>Surat Keterangan Lahir dari dokter/bidan <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></li>
@@ -119,7 +122,7 @@ if (isset($_SESSION['success_message'])) {
           </ul>
           
           <p class="mt-6 pt-4 border-t border-blue-300 text-blue-900 font-medium">
-            💡 <strong>Catatan:</strong> Hasil dokumen yang Anda ajukan akan terkirim via email. Pastikan email Anda aktif dan dapat diakses.
+            <strong>Catatan:</strong> Hasil dokumen yang Anda ajukan akan terkirim via email. Pastikan email Anda aktif dan dapat diakses.
           </p>
         </div>
       </section>

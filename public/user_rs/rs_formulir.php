@@ -81,13 +81,16 @@ function formatFileSize($bytes) {
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body>
 
 <div class="layout">
     <!-- Sidebar Khusus RS -->
     <aside class="sidebar">
-        <div class="logo">ST SEHATI - <?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
+        <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></span></span></div>
         <nav>
             <ul>
                 <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -107,7 +110,7 @@ function formatFileSize($bytes) {
     <main class="main">
         <header class="header">
             <div class="left-header">
-                <div class="title">Formulir Kependudukan</div>
+                <h1 class="title">Formulir Kependudukan</h1>
                 <div class="subtitle"><?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
             </div>
             <div class="user-info">

@@ -170,10 +170,14 @@ function addUser() {
     }
     
     // Cek apakah email sudah terdaftar (jika ada email)
+    // Akun petugas di rumah sakit yang sama boleh memakai satu email bersama.
     if (!empty($email)) {
-        $check_email = $koneksi->prepare("SELECT id FROM tb_users WHERE email = ?");
+        $shared_rs = ($role === 'user' && $id_rs);
+        $check_email = $koneksi->prepare($shared_rs
+            ? "SELECT id FROM tb_users WHERE email = ? AND NOT (role = 'user' AND id_rs <=> ?) LIMIT 1"
+            : "SELECT id FROM tb_users WHERE email = ?");
         if ($check_email) {
-            $check_email->bind_param('s', $email);
+            $shared_rs ? $check_email->bind_param('si', $email, $id_rs) : $check_email->bind_param('s', $email);
             $check_email->execute();
             $check_email->store_result();
             

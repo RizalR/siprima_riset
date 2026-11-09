@@ -32,24 +32,28 @@ $totalData = 0;
 $totalPages = 0;
 $permohonan = [];
 try {
-$countQuery = $koneksi->query("
+// Semua petugas se-RS melihat permohonan rumah sakitnya (akun per petugas).
+$countStmt = $koneksi->prepare("
     SELECT COUNT(*) as total FROM (
-        SELECT id, 'kelahiran' as jenis, {$kelahiran_created_expr} as created_at FROM tb_akta_kelahiran_rs WHERE id_user = $user_id
+        SELECT id FROM tb_akta_kelahiran_rs WHERE id_rs = ?
         UNION ALL
-        SELECT id, 'kematian' as jenis, {$kematian_created_expr} as created_at FROM tb_akta_kematian_rs WHERE id_user = $user_id
+        SELECT id FROM tb_akta_kematian_rs WHERE id_rs = ?
     ) as combined
 ");
-
-$totalData = $countQuery ? (int)($countQuery->fetch_assoc()['total'] ?? 0) : 0;
+$countStmt->bind_param('ii', $id_rs, $id_rs);
+$countStmt->execute();
+$totalData = (int)($countStmt->get_result()->fetch_assoc()['total'] ?? 0);
+$countStmt->close();
 $totalPages = ceil($totalData / $limit);
 
 // Get data with pagination (latest first) - Hanya data ringkas untuk tabel
-$query = $koneksi->query("
+$listStmt = $koneksi->prepare("
     SELECT * FROM (
         SELECT 
             id,
             'kelahiran' as jenis,
             nama_bayi as nama,
+            nama_pemohon,
             nama_kecamatan,
             nama_desa,
             status,
@@ -61,7 +65,7 @@ $query = $koneksi->query("
             updated_at as status_updated_at,
             {$kelahiran_created_expr} as created_at
         FROM tb_akta_kelahiran_rs 
-        WHERE id_user = $user_id
+        WHERE id_rs = ?
         
         UNION ALL
         
@@ -69,6 +73,7 @@ $query = $koneksi->query("
             id,
             'kematian' as jenis,
             nama_meninggal as nama,
+            nama_pemohon,
             nama_kecamatan,
             nama_desa,
             status,
@@ -80,15 +85,19 @@ $query = $koneksi->query("
             updated_at as status_updated_at,
             {$kematian_created_expr} as created_at
         FROM tb_akta_kematian_rs 
-        WHERE id_user = $user_id
+        WHERE id_rs = ?
     ) as combined
     ORDER BY created_at DESC
-    LIMIT $limit OFFSET $offset
+    LIMIT ? OFFSET ?
 ");
+$listStmt->bind_param('iiii', $id_rs, $id_rs, $limit, $offset);
+$listStmt->execute();
+$query = $listStmt->get_result();
 
 while ($query && ($row = $query->fetch_assoc())) {
     $permohonan[] = $row;
 }
+$listStmt->close();
 } catch (Throwable $e) {
     $totalData = 0;
     $totalPages = 0;
@@ -150,13 +159,16 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
   <script src="https://cdn.tailwindcss.com"></script>
   
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body>
 
   <div class="layout">
 
     <aside class="sidebar">
-      <div class="logo">ST SEHATI - <?= esc($rs_nama) ?></div>
+      <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= esc($rs_nama) ?></span></span></div>
       <nav>
         <ul>
           <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -174,7 +186,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
     <main class="main">
       <header class="header">
         <div class="left-header">
-          <div class="title">Status Permohonan</div>
+          <h1 class="title">Status Permohonan</h1>
           <div class="subtitle"><?= esc($rs_nama) ?></div>
         </div>
         <div class="user-info">
@@ -204,7 +216,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
           // Query untuk mendapatkan statistik
           $statsQuery = null;
           try {
-            $statsQuery = $koneksi->query("
+            $statsStmt = $koneksi->prepare("
             SELECT 
                 jenis,
                 COUNT(*) as total,
@@ -213,12 +225,15 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
                 SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as selesai,
                 SUM(CASE WHEN status = 'ditolak' THEN 1 ELSE 0 END) as ditolak
             FROM (
-                SELECT 'kelahiran' as jenis, status FROM tb_akta_kelahiran_rs WHERE id_user = $user_id
+                SELECT 'kelahiran' as jenis, status FROM tb_akta_kelahiran_rs WHERE id_rs = ?
                 UNION ALL
-                SELECT 'kematian' as jenis, status FROM tb_akta_kematian_rs WHERE id_user = $user_id
+                SELECT 'kematian' as jenis, status FROM tb_akta_kematian_rs WHERE id_rs = ?
             ) as combined
             GROUP BY jenis
             ");
+            $statsStmt->bind_param('ii', $id_rs, $id_rs);
+            $statsStmt->execute();
+            $statsQuery = $statsStmt->get_result();
           } catch (Throwable $e) {
             $statsQuery = null;
           }
@@ -293,7 +308,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
                   </svg>
                 </div>
                 <h3>Belum ada permohonan</h3>
-                <p>Anda belum mengajukan permohonan akta kelahiran atau kematian.</p>
+                <p>Belum ada permohonan dari rumah sakit ini.</p>
               </div>
             <?php else: ?>
               <table>
@@ -319,6 +334,7 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
                       <td><?= getJenisBadge($row['jenis']) ?></td>
                       <td>
                         <div class="font-medium text-gray-900"><?= esc($row['nama']) ?></div>
+                        <div class="text-xs text-gray-500">Diajukan oleh: <?= esc($row['nama_pemohon'] ?: '-') ?></div>
                         <div class="text-sm text-gray-500"><?= esc($row['keterangan']) ?></div>
                       </td>
                       <td>

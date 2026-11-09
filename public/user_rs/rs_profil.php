@@ -65,10 +65,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // Cek email unik (kecuali milik user ini)
         if (empty($errors)) {
-            $sql_check = "SELECT id FROM tb_users WHERE email = ? AND id != ?";
+            // Akun petugas di rumah sakit yang sama boleh memakai satu email bersama.
+            $sql_check = "SELECT id FROM tb_users WHERE email = ? AND id != ? AND NOT (role = 'user' AND id_rs <=> ?)";
             $stmt_check = $koneksi->prepare($sql_check);
             if ($stmt_check) {
-                $stmt_check->bind_param("si", $email, $_SESSION['id_user']);
+                $rs_check = (int)$_SESSION['id_rs'];
+                $stmt_check->bind_param("sii", $email, $_SESSION['id_user'], $rs_check);
                 $stmt_check->execute();
                 $result_check = $stmt_check->get_result();
                 if ($result_check->num_rows > 0) {
@@ -178,13 +180,16 @@ function esc($string) {
     <link rel="stylesheet" href="css/rs_profil.css">
     
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body class="tema-form tema-rs">
 
 <div class="layout">
     <!-- Sidebar -->
     <aside class="sidebar">
-        <div class="logo">ST SEHATI - <?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
+        <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></span></span></div>
         <nav>
             <ul>
                 <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -202,7 +207,7 @@ function esc($string) {
     <main class="main">
         <header class="header">
             <div class="left-header">
-                <div class="title">Profil Saya</div>
+                <h1 class="title">Profil Saya</h1>
                 <div class="subtitle"><?= esc($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
             </div>
             <div class="user-info">

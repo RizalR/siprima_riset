@@ -36,7 +36,7 @@ if ($jenis == 'kelahiran') {
             DATE_FORMAT(a.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan
         FROM tb_akta_kelahiran_rs a
         LEFT JOIN tb_users u ON a.id_user = u.id
-        WHERE a.id = ? AND a.id_user = ?
+        WHERE a.id = ? AND a.id_rs = ?
     ");
 } else {
     $query = $koneksi->prepare("
@@ -51,11 +51,12 @@ if ($jenis == 'kelahiran') {
             DATE_FORMAT(a.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan
         FROM tb_akta_kematian_rs a
         LEFT JOIN tb_users u ON a.id_user = u.id
-        WHERE a.id = ? AND a.id_user = ?
+        WHERE a.id = ? AND a.id_rs = ?
     ");
 }
 
-$query->bind_param("ii", $id, $user_id);
+$id_rs = (int)($_SESSION['id_rs'] ?? 0);
+$query->bind_param("ii", $id, $id_rs);
 $query->execute();
 $result = $query->get_result();
 

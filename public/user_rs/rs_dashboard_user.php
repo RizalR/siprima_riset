@@ -21,7 +21,7 @@ $total_selesai = 0;
 $total_semua = 0;
 
 $user_id = $_SESSION['id_user'];
-$id_rs = $_SESSION['id_rs'];
+$id_rs = (int)$_SESSION['id_rs'];
 
 // PERBAIKAN: Query untuk tabel tb_akta_kelahiran_rs (bukan tb_akta_kelahiran)
 $sql_kelahiran = "SELECT 
@@ -31,11 +31,11 @@ $sql_kelahiran = "SELECT
         COALESCE(SUM(status = 'selesai'), 0) as selesai,
         COALESCE(SUM(status = 'ditolak'), 0) as ditolak
         FROM tb_akta_kelahiran_rs 
-        WHERE id_user = ? AND id_rs = ?";
+        WHERE id_rs = ?";
 
 $stmt_kelahiran = $koneksi->prepare($sql_kelahiran);
 if ($stmt_kelahiran) {
-    $stmt_kelahiran->bind_param("ii", $user_id, $id_rs);
+    $stmt_kelahiran->bind_param("i", $id_rs);
     $stmt_kelahiran->execute();
     $result_kelahiran = $stmt_kelahiran->get_result();
     
@@ -57,11 +57,11 @@ $sql_kematian = "SELECT
         COALESCE(SUM(status = 'selesai'), 0) as selesai,
         COALESCE(SUM(status = 'ditolak'), 0) as ditolak
         FROM tb_akta_kematian_rs 
-        WHERE id_user = ? AND id_rs = ?";
+        WHERE id_rs = ?";
 
 $stmt_kematian = $koneksi->prepare($sql_kematian);
 if ($stmt_kematian) {
-    $stmt_kematian->bind_param("ii", $user_id, $id_rs);
+    $stmt_kematian->bind_param("i", $id_rs);
     $stmt_kematian->execute();
     $result_kematian = $stmt_kematian->get_result();
     
@@ -91,13 +91,16 @@ if ($total_semua === 0) {
     <link rel="stylesheet" href="css/rs_dashboard_user.css">
     <link rel="icon" href="../assets/st sehati.png?v=20261109" type="image/png">
     
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body>
 
 <div class="layout">
     <!-- Sidebar -->
     <aside class="sidebar">
-        <div class="logo">ST SEHATI - <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></div>
+        <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></span></span></div>
         <nav>
             <ul>
                 <li class="active"><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -115,7 +118,7 @@ if ($total_semua === 0) {
     <main class="main">
         <header class="header">
             <div class="left-header">
-                <div class="title">Dashboard ST SEHATI</div>
+                <h1 class="title">Dashboard ST SEHATI</h1>
                 <div class="subtitle">Sistem Terpadu Sinergi Kelahiran dan Kematian Terintegrasi</div>
             </div>
             <div class="user-info">
@@ -129,7 +132,7 @@ if ($total_semua === 0) {
         <section class="content">
             <!-- Welcome Message -->
             <div class="welcome-box">
-                <h1>Selamat Datang <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></h1>
+                <h2>Selamat Datang <?= htmlspecialchars($_SESSION['nama_rs'] ?? 'Rumah Sakit') ?></h2>
                 <p>
                     ST SEHATI merupakan layanan online untuk pengajuan Akta Kelahiran dan Akta Kematian kerja sama pihak rumah sakit dengan Dinas Dukcapil Kab. Gorontalo.
                     Ajukan permohonan dengan mudah dan pantau statusnya kapan saja.
@@ -138,7 +141,7 @@ if ($total_semua === 0) {
 
             <!-- Stats Grid -->
             <h2 style="font-size: 1.5rem; font-weight: 700; color: #2c5282; margin-bottom: 20px;">
-                📊 Statistik Permohonan Anda
+                Statistik Permohonan Anda
             </h2>
             <div class="stats-grid">
                 <div class="stat-card total">
@@ -165,7 +168,7 @@ if ($total_semua === 0) {
 
             <!-- Quick Actions -->
             <h2 style="font-size: 1.5rem; font-weight: 700; color: #2c5282; margin-bottom: 20px; margin-top: 40px;">
-                ⚡ Layanan Cepat
+                Layanan Cepat
             </h2>
             <div class="quick-actions">
                 <div class="action-card">

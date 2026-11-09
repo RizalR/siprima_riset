@@ -20,7 +20,19 @@ if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
 }
 
 $user_id = (int)$_SESSION['id_user'];
+$id_rs = (int)($_SESSION['id_rs'] ?? 0);
 $rs_nama = $_SESSION['nama_rs'] ?? 'Rumah Sakit';
+
+// Petugas yang mengajukan ulang menjadi pengaju (dan penanda tangan F-2.01) yang tercatat.
+$q_user = $koneksi->prepare("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = ?");
+$q_user->bind_param("i", $user_id);
+$q_user->execute();
+$pengaju = $q_user->get_result()->fetch_assoc();
+$q_user->close();
+if (!$pengaju) {
+    header('Location: ../login.php?error=user_not_found');
+    exit;
+}
 $csrf_token_value = csrf_token();
 
 // Get ID from URL
@@ -30,12 +42,12 @@ if (!$id) {
     exit;
 }
 
-// Check if permohonan exists and belongs to user
+// Check if permohonan exists and belongs to this hospital
 $query = $koneksi->prepare("
     SELECT * FROM tb_akta_kelahiran_rs 
-    WHERE id = ? AND id_user = ? AND status IN ('diajukan', 'ditolak')
+    WHERE id = ? AND id_rs = ? AND status IN ('diajukan', 'ditolak')
 ");
-$query->bind_param("ii", $id, $user_id);
+$query->bind_param("ii", $id, $id_rs);
 $query->execute();
 $result = $query->get_result();
 
@@ -422,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 siprima_f201_data_akta_kelahiran(
                     array_merge($_POST, ['waktu' => $waktu_lahir]),
                     (array)$f201_fields,
-                    ['nama' => (string)($data['nama_pemohon'] ?? ''), 'nik' => (string)($data['nik_pemohon'] ?? '')],
+                    ['nama' => (string)($pengaju['nama'] ?? ''), 'nik' => (string)($pengaju['nik'] ?? '')],
                     (string)$nama_kecamatan,
                     (string)$nama_desa,
                     $formulir_dibuat_at
@@ -491,14 +503,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 berat_bayi_gram = ?,
                 panjang_bayi_mm = ?,
                 formulir_dibuat_at = ?,
+                id_user = ?,
+                nama_pemohon = ?,
+                nik_pemohon = ?,
+                no_hp = ?,
+                email = ?,
                 status = 'diajukan',
                 alasan = NULL,
                 {$tanggal_submit_clause}
-            WHERE id = ? AND id_user = ?
+            WHERE id = ? AND id_rs = ?
         ");
         
+        $pengaju_nama = (string)($pengaju['nama'] ?? '');
+        $pengaju_nik = (string)($pengaju['nik'] ?? '');
+        $pengaju_hp = (string)($pengaju['no_hp'] ?? '');
+        $pengaju_email = (string)($pengaju['email'] ?? '');
         $update_query->bind_param(
-            "sssssissssssssiisssssiiiisii", // 28 parameter, urut sama dengan daftar SET lalu WHERE
+            "sssssissssssssiisssssiiiisissssii", // 33 parameter, urut sama dengan daftar SET lalu WHERE
             $nama_bayi,
             $jenis_kelamin,
             $tempat_lahir,
@@ -525,8 +546,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $berat_bayi_gram,
             $panjang_bayi_mm,
             $formulir_dibuat_at,
+            $user_id,
+            $pengaju_nama,
+            $pengaju_nik,
+            $pengaju_hp,
+            $pengaju_email,
             $id,
-            $user_id
+            $id_rs
         );
         
         if ($update_query->execute()) {
@@ -611,13 +637,16 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
     <script src="https://cdn.tailwindcss.com"></script>
     
   <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/rs_theme.css?v=20261109-3">
 </head>
 <body class="tema-form tema-rs">
 
 <div class="layout">
     <!-- Sidebar -->
     <aside class="sidebar">
-        <div class="logo">ST SEHATI - <?= esc($rs_nama) ?></div>
+        <div class="logo"><img src="../assets/st-sehati-192.png" alt="" width="48" height="48"><span class="logo-text"><strong>ST SEHATI</strong><span><?= esc($rs_nama) ?></span></span></div>
         <nav>
             <ul>
                 <li><a href="rs_dashboard_user.php">Dashboard</a></li>
@@ -635,7 +664,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
     <main class="main">
         <header class="header">
             <div class="left-header">
-                <div class="title">Edit Permohonan Akta Kelahiran</div>
+                <h1 class="title">Edit Permohonan Akta Kelahiran</h1>
                 <div class="subtitle">Perbaiki data dan ajukan ulang permohonan</div>
             </div>
             <div class="user-info">
@@ -693,11 +722,11 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                     <div class="form-grid-2">
                         <div>
                             <label class="field-label">Nama Pemohon</label>
-                            <input type="text" value="<?= esc($data['nama_pemohon']) ?>" readonly class="input bg-gray-100">
+                            <input type="text" value="<?= esc($pengaju['nama']) ?>" readonly class="input bg-gray-100">
                         </div>
                         <div>
                             <label class="field-label">NIK Pemohon</label>
-                            <input type="text" value="<?= esc($data['nik_pemohon']) ?>" readonly class="input bg-gray-100">
+                            <input type="text" value="<?= esc($pengaju['nik']) ?>" readonly class="input bg-gray-100">
                         </div>
                         <div>
                             <label class="field-label">No HP</label>
