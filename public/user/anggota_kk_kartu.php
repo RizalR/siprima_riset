@@ -4,6 +4,8 @@
 //
 // Nama/NIK/hubungan (pilihan tetap) selalu tampak; delapan field lainnya disembunyikan di balik tombol
 // "Ubah data lainnya". Kosong berarti TIDAK ADA PERUBAHAN pada data tersebut.
+// Mode 'centang' (KK Baru): data lainnya dipilih lewat kotak centang; yang dicentang wajib diisi
+// (server: siprima_f101_terapkan_centang).
 
 require_once __DIR__ . '/../functions/formulir_f101.php';
 
@@ -13,7 +15,8 @@ if (!function_exists('siprima_f101_kartu_anggota')) {
      * $nomor null berarti kartu ini dipakai sebagai <template> untuk JS (input dinonaktifkan
      * agar tidak ikut terkirim sebelum digandakan).
      * $pengaturan (dipakai form perubahan data KK): 'nik_wajib' => bool, 'tambahan' => [key => label]
-     * field teks ekstra, 'terbuka' => bool panel ubah langsung terbuka. Kosong = perilaku F-1.01.
+     * field teks ekstra, 'terbuka' => bool panel ubah langsung terbuka, 'centang' => bool mode kotak centang
+     * (KK Baru). Kosong = perilaku F-1.01.
      */
     function siprima_f101_kartu_anggota(array $a = [], ?int $nomor = null, array $pengaturan = []): void
     {
@@ -84,6 +87,73 @@ if (!function_exists('siprima_f101_kartu_anggota')) {
           </div>
 
           <?php
+          // Satu isian data lainnya. Mode centang: pilihan kosong "— pilih —" dan pekerjaan memakai saran daftar baku.
+          $centang = !empty($pengaturan['centang']);
+          $isian = static function (string $key, string $label, string $atribut) use ($a, $selects, $tambahan, $esc, $centang): void {
+              $nilai = (string)($a[$key] ?? '');
+              ?>
+                  <label class="field-label"><?= $esc($label) ?><?= $centang ? ' <span style="color:red">*</span>' : '' ?></label>
+                  <?php if (isset($selects[$key])): ?>
+                    <select name="anggota_<?= $esc($key) ?>[]" class="input"<?= $atribut ?>>
+                      <option value=""><?= $centang ? '— pilih —' : '— tidak diubah —' ?></option>
+                      <?php foreach ($selects[$key] as $opsi): ?>
+                        <option value="<?= $esc($opsi) ?>" <?= $nilai === $opsi ? 'selected' : '' ?>><?= $esc($opsi) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  <?php elseif ($key === 'tanggal_lahir'): ?>
+                    <input type="date" name="anggota_tanggal_lahir[]" class="input"
+                           value="<?= $esc($nilai) ?>" max="<?= date('Y-m-d') ?>" min="1900-01-01"<?= $atribut ?>>
+                  <?php else: ?>
+                    <input type="text" name="anggota_<?= $esc($key) ?>[]" class="input"
+                           value="<?= $esc($nilai) ?>" maxlength="<?= isset($tambahan[$key]) ? 100 : ($key === 'pekerjaan' ? 60 : 50) ?>"
+                           <?= $centang && $key === 'pekerjaan' ? 'list="daftarPekerjaan" ' : '' ?>placeholder="<?= $centang ? ($key === 'pekerjaan' ? 'Ketik atau pilih jenis pekerjaan' : '') : 'Kosongkan bila tidak diubah' ?>"<?= $atribut ?>>
+                  <?php endif; ?>
+              <?php
+          };
+          ?>
+
+          <?php if ($centang): ?>
+          <?php
+          // Mode centang (KK Baru): data yang dicentang tampil dan wajib diisi; tanpa centang = data tidak berubah.
+          // Status centang dikirim lewat satu hidden per kartu supaya indeks tetap sejajar dengan anggota_nama[].
+          static $datalistTercetak = false;
+          if (!$template && !$datalistTercetak) {
+              $datalistTercetak = true;
+              echo '<datalist id="daftarPekerjaan">';
+              foreach (siprima_f101_pekerjaan_saran() as $opsi) echo '<option value="' . $esc($opsi) . '">';
+              echo '</datalist>';
+          }
+          $semua = $labels + $tambahan;
+          $urutan = array_values(array_unique(array_merge(['pekerjaan', 'gol_darah', 'pendidikan'], array_keys($semua))));
+          $terisi = isset($a['_dicentang'])
+              ? array_values(array_intersect($urutan, explode(',', (string)$a['_dicentang'])))
+              : array_values(array_filter($urutan, static fn($k) => trim((string)($a[$k] ?? '')) !== ''));
+          ?>
+          <div class="anggota-ubah anggota-centang" style="margin-top:12px;">
+            <p class="helper" style="margin-top:0;">
+              <strong>Centang data yang ingin diubah atau diisi untuk anggota ini.</strong>
+              Data yang dicentang wajib diisi; bila tidak ada yang dicentang, data anggota ini tidak berubah.
+            </p>
+            <input type="hidden" name="anggota_dicentang[]" class="centang-daftar" value="<?= $esc(implode(',', $terisi)) ?>"<?= $mati ?>>
+            <div style="display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:10px;">
+              <?php foreach ($urutan as $key): ?>
+                <label style="display:inline-flex; align-items:center; gap:6px; font-size:14px; cursor:pointer;">
+                  <input type="checkbox" class="centang-data" value="<?= $esc($key) ?>"<?= in_array($key, $terisi, true) ? ' checked' : '' ?><?= $mati ?>>
+                  <?= $esc($semua[$key]) ?>
+                </label>
+              <?php endforeach; ?>
+            </div>
+            <div class="form-grid-2">
+              <?php foreach ($urutan as $key): ?>
+                <?php $aktif = in_array($key, $terisi, true); ?>
+                <div class="centang-isian" data-kunci="<?= $esc($key) ?>"<?= $aktif ? '' : ' style="display:none;"' ?>>
+                  <?php $isian($key, $semua[$key], ($aktif && !$template ? ' required' : '') . $mati); ?>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+          <?php else: ?>
+          <?php
           // Panel dibuka otomatis bila sudah ada perubahan yang terisi, supaya isian tidak tersembunyi
           // setelah submit gagal.
           $adaIsi = !empty($pengaturan['terbuka']);
@@ -101,36 +171,12 @@ if (!function_exists('siprima_f101_kartu_anggota')) {
               tidak ada perubahan pada data tersebut.
             </p>
             <div class="form-grid-2">
-              <?php foreach ($labels as $key => $label): ?>
-                <div>
-                  <label class="field-label"><?= $esc($label) ?></label>
-                  <?php if (isset($selects[$key])): ?>
-                    <select name="anggota_<?= $esc($key) ?>[]" class="input"<?= $mati ?>>
-                      <option value="">— tidak diubah —</option>
-                      <?php foreach ($selects[$key] as $opsi): ?>
-                        <option value="<?= $esc($opsi) ?>" <?= ((string)($a[$key] ?? '') === $opsi) ? 'selected' : '' ?>><?= $esc($opsi) ?></option>
-                      <?php endforeach; ?>
-                    </select>
-                  <?php elseif ($key === 'tanggal_lahir'): ?>
-                    <input type="date" name="anggota_tanggal_lahir[]" class="input"
-                           value="<?= $esc($a[$key] ?? '') ?>" max="<?= date('Y-m-d') ?>" min="1900-01-01"<?= $mati ?>>
-                  <?php else: ?>
-                    <input type="text" name="anggota_<?= $esc($key) ?>[]" class="input"
-                           value="<?= $esc($a[$key] ?? '') ?>" maxlength="<?= $key === 'pekerjaan' ? 60 : 50 ?>"
-                           placeholder="Kosongkan bila tidak diubah"<?= $mati ?>>
-                  <?php endif; ?>
-                </div>
-              <?php endforeach; ?>
-              <?php foreach ($tambahan as $key => $label): ?>
-                <div>
-                  <label class="field-label"><?= $esc($label) ?></label>
-                  <input type="text" name="anggota_<?= $esc($key) ?>[]" class="input"
-                         value="<?= $esc($a[$key] ?? '') ?>" maxlength="100"
-                         placeholder="Kosongkan bila tidak diubah"<?= $mati ?>>
-                </div>
+              <?php foreach ($labels + $tambahan as $key => $label): ?>
+                <div><?php $isian($key, $label, $mati); ?></div>
               <?php endforeach; ?>
             </div>
           </div>
+          <?php endif; ?>
           </div>
         </div>
         <?php
@@ -195,6 +241,10 @@ if (!function_exists('siprima_f101_anggota_dari_post')) {
             $item = [];
             foreach ($kolom as $k) {
                 $item[$k] = (string)($post['anggota_' . $k][$i] ?? '');
+            }
+            // Mode centang: centang yang tadi dipilih tetap tercentang, termasuk yang isiannya masih kosong.
+            if (isset($post['anggota_dicentang'][$i]) && is_string($post['anggota_dicentang'][$i])) {
+                $item['_dicentang'] = $post['anggota_dicentang'][$i];
             }
             $out[] = $item;
         }

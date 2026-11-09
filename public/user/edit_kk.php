@@ -179,6 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validasi anggota keluarga
     $anggota_keluarga_baru = [];
     if (FORMULIR_F101_AUTO_ENABLED) {
+        $errors = array_merge($errors, siprima_f101_terapkan_centang($_POST, siprima_kk_perubahan_field_tambahan()));
         $errors = array_merge($errors, siprima_f101_validate_anggota($_POST, $anggota_keluarga_baru, siprima_kk_perubahan_field_tambahan()));
         $anggota_keluarga_baru = (array)$anggota_keluarga_baru;
     } elseif (isset($_POST['anggota_nama']) && is_array($_POST['anggota_nama'])) {
@@ -828,16 +829,14 @@ function js_escape($string) {
                         if (!$anggotaAwal) $anggotaAwal = $anggota_keluarga ?: [[]];
                         ?>
                         <p class="helper">
-                            Untuk mengubah data seperti golongan darah, status perkawinan, atau pekerjaan,
-                            buka <strong>Ubah data lainnya</strong> pada anggota yang bersangkutan.
-                            Yang dibiarkan kosong berarti tidak ada perubahan.
+                            Centang data yang ingin diubah atau diisi untuk tiap anggota, misalnya <strong>pekerjaan, golongan darah, dan pendidikan terakhir</strong>. Anggota yang datanya tidak berubah cukup diisi nama, NIK, dan hubungan keluarga.
                         </p>
                         <div id="anggotaWadah">
                             <?php foreach ($anggotaAwal as $i => $a): ?>
-                                <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?>
+                                <?php siprima_f101_kartu_anggota(is_array($a) ? $a : [], $i + 1, ['tambahan' => siprima_kk_perubahan_field_tambahan(), 'centang' => true]); ?>
                             <?php endforeach; ?>
                         </div>
-                        <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null, ['tambahan' => siprima_kk_perubahan_field_tambahan()]); ?></template>
+                        <template id="anggotaTemplate"><?php siprima_f101_kartu_anggota([], null, ['tambahan' => siprima_kk_perubahan_field_tambahan(), 'centang' => true]); ?></template>
                         <button type="button" id="btnTambahAnggota" class="btn-add-anggotam">
                             <i class="fas fa-plus"></i> Tambah Anggota Keluarga
                         </button>
@@ -1777,7 +1776,7 @@ document.getElementById('editKKForm').addEventListener('submit', function(e) {
 </script>
 <script src="../assets/js/stable-upload.js?v=20261025-1"></script>
 <?php if (FORMULIR_F101_AUTO_ENABLED): ?>
-<script src="../assets/js/anggota_kk.js?v=20261009-1"></script>
+<script src="../assets/js/anggota_kk.js?v=20261109-1"></script>
 <script src="../assets/js/formulir_ttd.js?v=20260919-1" data-form="editKKForm" data-pratinjau="pratinjau_formulir_kk.php"></script>
 <?php endif; ?>
 <?php include __DIR__ . '/mobile_bottom_nav.php'; ?>

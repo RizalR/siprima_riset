@@ -1,5 +1,5 @@
 // Kartu anggota keluarga untuk formulir F-1.01 yang dibuat sistem.
-// Dipakai bersama halaman pengajuan dan halaman edit Kartu Keluarga.
+// Dipakai bersama halaman pengajuan dan halaman edit Kartu Keluarga (termasuk mode centang KK Baru).
 // Semua pemeriksaan di sini hanya petunjuk untuk pemohon; yang mengikat ada di server.
 (function () {
   'use strict';
@@ -55,9 +55,13 @@
         return el ? el.value.trim() : '';
       };
       let diubah = 0;
-      kartu.querySelectorAll('.anggota-ubah input, .anggota-ubah select').forEach(function (el) {
-        if (el.value.trim() !== '') diubah++;
-      });
+      if (kartu.querySelector('.anggota-centang')) {
+        diubah = kartu.querySelectorAll('.centang-data:checked').length;
+      } else {
+        kartu.querySelectorAll('.anggota-ubah input, .anggota-ubah select').forEach(function (el) {
+          if (el.value.trim() !== '') diubah++;
+        });
+      }
       const bagian = [nilai('nama'), nilai('hubungan')].filter(Boolean);
       if (diubah) bagian.push(diubah + ' data diubah');
       ringkas.textContent = bagian.join(' · ');
@@ -91,6 +95,29 @@
           const tertutup = panel.style.display === 'none';
           panel.style.display = tertutup ? 'block' : 'none';
           toggle.textContent = tertutup ? 'Sembunyikan data lainnya' : 'Ubah data lainnya';
+        });
+      }
+      // Mode centang (KK Baru): data yang dicentang tampil dan wajib; centang dilepas = isian dikosongkan (tidak diubah).
+      const daftarCentang = kartu.querySelector('.centang-daftar');
+      if (daftarCentang) {
+        kartu.querySelectorAll('.centang-data').forEach(function (cek) {
+          cek.addEventListener('change', function () {
+            const wadahIsian = kartu.querySelector('.centang-isian[data-kunci="' + cek.value + '"]');
+            if (wadahIsian) {
+              wadahIsian.style.display = cek.checked ? '' : 'none';
+              wadahIsian.querySelectorAll('input, select').forEach(function (el) {
+                el.required = cek.checked;
+                if (!cek.checked) el.value = '';
+              });
+              if (cek.checked) {
+                const pertama = wadahIsian.querySelector('input, select');
+                if (pertama) pertama.focus();
+              }
+            }
+            daftarCentang.value = Array.prototype.filter.call(kartu.querySelectorAll('.centang-data'), function (c) {
+              return c.checked;
+            }).map(function (c) { return c.value; }).join(',');
+          });
         });
       }
       const hapus = kartu.querySelector('.btn-hapus-anggota');

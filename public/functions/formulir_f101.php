@@ -73,6 +73,24 @@ function siprima_f101_pendidikan_options(): array
         'Diploma IV/Strata I', 'Strata II', 'Strata III'];
 }
 
+// Saran Jenis Pekerjaan (daftar baku SIAK) untuk <datalist>; hanya saran, teks lain tetap diterima.
+function siprima_f101_pekerjaan_saran(): array
+{
+    return ['Belum/Tidak Bekerja', 'Mengurus Rumah Tangga', 'Pelajar/Mahasiswa', 'Pensiunan', 'Pegawai Negeri Sipil',
+        'Tentara Nasional Indonesia', 'Kepolisian RI', 'Perdagangan', 'Petani/Pekebun', 'Peternak', 'Nelayan/Perikanan',
+        'Industri', 'Konstruksi', 'Transportasi', 'Karyawan Swasta', 'Karyawan BUMN', 'Karyawan BUMD', 'Karyawan Honorer',
+        'Buruh Harian Lepas', 'Buruh Tani/Perkebunan', 'Buruh Nelayan/Perikanan', 'Buruh Peternakan', 'Pembantu Rumah Tangga',
+        'Tukang Cukur', 'Tukang Listrik', 'Tukang Batu', 'Tukang Kayu', 'Tukang Sol Sepatu', 'Tukang Las/Pandai Besi',
+        'Tukang Jahit', 'Tukang Gigi', 'Penata Rias', 'Penata Busana', 'Penata Rambut', 'Mekanik', 'Seniman', 'Tabib',
+        'Paraji', 'Perancang Busana', 'Penterjemah', 'Imam Masjid', 'Pendeta', 'Pastor', 'Wartawan', 'Ustadz/Mubaligh',
+        'Juru Masak', 'Promotor Acara', 'Anggota DPR-RI', 'Anggota DPD', 'Anggota BPK', 'Presiden', 'Wakil Presiden',
+        'Anggota Mahkamah Konstitusi', 'Anggota Kabinet/Kementerian', 'Duta Besar', 'Gubernur', 'Wakil Gubernur', 'Bupati',
+        'Wakil Bupati', 'Walikota', 'Wakil Walikota', 'Anggota DPRD Provinsi', 'Anggota DPRD Kabupaten/Kota', 'Dosen', 'Guru',
+        'Pilot', 'Pengacara', 'Notaris', 'Arsitek', 'Akuntan', 'Konsultan', 'Dokter', 'Bidan', 'Perawat', 'Apoteker',
+        'Psikiater/Psikolog', 'Penyiar Televisi', 'Penyiar Radio', 'Pelaut', 'Peneliti', 'Sopir', 'Pialang', 'Paranormal',
+        'Pedagang', 'Perangkat Desa', 'Kepala Desa', 'Biarawati', 'Wiraswasta', 'Lainnya'];
+}
+
 /**
  * Delapan field opsional per anggota: key JSON => label cetak.
  * Urutan di sini menentukan urutan tampil di dokumen dan di form.
@@ -228,6 +246,40 @@ function siprima_f101_validate_anggota(array $post, ?array &$anggota, array $tam
 
     if (!$errors && !$anggota) {
         $errors[] = 'Minimal harus ada satu anggota keluarga.';
+    }
+    return $errors;
+}
+
+/**
+ * Kartu anggota mode centang (KK Baru): anggota_dicentang[] berisi kunci data yang dicentang per kartu (dipisah koma).
+ * Data yang tidak dicentang dikosongkan di $post (= tidak diubah); data yang dicentang wajib terisi. Kartu tanpa
+ * centang sah. Dipanggil sebelum siprima_f101_validate_anggota; tanpa anggota_dicentang (form lama) tidak berbuat apa-apa.
+ */
+function siprima_f101_terapkan_centang(array &$post, array $tambahan = []): array
+{
+    $dicentang = $post['anggota_dicentang'] ?? null;
+    $nama = $post['anggota_nama'] ?? null;
+    if ($dicentang === null || !is_array($nama)) return [];
+    $gagalKirim = ['Data anggota keluarga tidak terkirim lengkap. Kurangi jumlah anggota lalu coba lagi.'];
+    if (!is_array($dicentang) || count($dicentang) !== count($nama)) return $gagalKirim;
+
+    $labels = siprima_f101_field_opsional() + $tambahan;
+    $dicentang = array_values($dicentang);
+    $nama = array_values($nama);
+    $errors = [];
+    foreach ($labels as $k => $label) {
+        $nilai = $post['anggota_' . $k] ?? [];
+        if (!is_array($nilai) || ($nilai !== [] && count($nilai) !== count($nama))) return $gagalKirim;
+        $nilai = array_values($nilai);
+        foreach ($dicentang as $i => $daftar) {
+            if (!in_array($k, explode(',', is_string($daftar) ? $daftar : ''), true)) {
+                $nilai[$i] = '';
+            } elseif (trim((string)$nama[$i]) !== '' && trim((string)($nilai[$i] ?? '')) === '') {
+                $errors[] = "{$label} anggota ke-" . ($i + 1) . ' dicentang tetapi belum diisi.';
+            }
+        }
+        ksort($nilai);
+        $post['anggota_' . $k] = $nilai;
     }
     return $errors;
 }

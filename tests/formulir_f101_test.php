@@ -222,6 +222,45 @@ $halaman = siprima_f101_render(
 );
 cek('data minimal tetap ter-render', count($halaman) === 1 && strlen($halaman[0]) > 0);
 
+echo "\nMode centang KK Baru (siprima_f101_terapkan_centang)\n";
+$ortu = ['nama_ayah' => 'Nama Ayah', 'nama_ibu' => 'Nama Ibu'];
+$postCentang = static fn(array $centang, array $isi) => $isi + [
+    'anggota_nama' => ['Ani', 'Budi', 'Cici'],
+    'anggota_nik' => ['', '', ''],
+    'anggota_hubungan' => ['', '', ''],
+    'anggota_dicentang' => $centang,
+];
+$p = $postCentang(['pekerjaan,gol_darah', '', 'pendidikan'], [
+    'anggota_pekerjaan' => ['Petani/Pekebun', 'Guru', ''],
+    'anggota_gol_darah' => ['O', 'A', ''],
+    'anggota_pendidikan' => ['', 'Strata II', 'SLTA/Sederajat'],
+]);
+cek('dicentang dan terisi: lolos tanpa galat', siprima_f101_terapkan_centang($p, $ortu) === []);
+cek('data yang tidak dicentang dikosongkan (anggota 2 tanpa centang = tidak berubah)',
+    $p['anggota_pekerjaan'] === ['Petani/Pekebun', '', ''] && $p['anggota_gol_darah'] === ['O', '', '']
+    && $p['anggota_pendidikan'] === ['', '', 'SLTA/Sederajat']);
+$a = null;
+cek('hasil validasi: hanya data yang dicentang tersimpan', siprima_f101_validate_anggota($p, $a, $ortu) === []
+    && ($a[0]['pekerjaan'] ?? '') === 'Petani/Pekebun' && !isset($a[1]['pekerjaan']) && !isset($a[1]['pendidikan'])
+    && ($a[2]['pendidikan'] ?? '') === 'SLTA/Sederajat');
+$p = $postCentang(['pekerjaan', '', 'nama_ibu'], ['anggota_pekerjaan' => ['', '', ''], 'anggota_nama_ibu' => ['', '', '']]);
+$galat = siprima_f101_terapkan_centang($p, $ortu);
+cek('dicentang tapi kosong ditolak per anggota & per data', in_array('Jenis Pekerjaan anggota ke-1 dicentang tetapi belum diisi.', $galat, true)
+    && in_array('Nama Ibu anggota ke-3 dicentang tetapi belum diisi.', $galat, true) && count($galat) === 2);
+$p = $postCentang(['pekerjaan,password,../x', '', ''], ['anggota_pekerjaan' => ['Guru', '', '']]);
+cek('kunci di luar daftar diabaikan', siprima_f101_terapkan_centang($p, $ortu) === [] && $p['anggota_pekerjaan'][0] === 'Guru');
+$p = $postCentang(['pekerjaan', ''], ['anggota_pekerjaan' => ['Guru', '', '']]);
+cek('jumlah centang tidak sejajar dengan anggota ditolak', siprima_f101_terapkan_centang($p, $ortu) !== []);
+$p = $postCentang(['', '', ''], ['anggota_pekerjaan' => ['Guru', 'x', '']]);
+cek('tanpa centang sama sekali: sah, semua data lainnya dikosongkan',
+    siprima_f101_terapkan_centang($p, $ortu) === [] && $p['anggota_pekerjaan'] === ['', '', '']);
+$p = ['anggota_nama' => ['Ani'], 'anggota_pekerjaan' => ['Guru']];
+cek('form lama tanpa anggota_dicentang: tidak diubah', siprima_f101_terapkan_centang($p, $ortu) === [] && $p['anggota_pekerjaan'] === ['Guru']);
+$p = $postCentang(['pekerjaan', '', ''], ['anggota_nama' => ['', 'Budi', 'Cici'], 'anggota_pekerjaan' => ['', '', '']]);
+cek('baris tanpa nama (diabaikan validator) tidak menimbulkan galat centang', siprima_f101_terapkan_centang($p, $ortu) === []);
+cek('saran pekerjaan memuat daftar baku', in_array('Belum/Tidak Bekerja', siprima_f101_pekerjaan_saran(), true)
+    && in_array('Wiraswasta', siprima_f101_pekerjaan_saran(), true) && count(siprima_f101_pekerjaan_saran()) === 89);
+
 echo "\nContoh keluaran: {$outDir}\n";
 echo "\n" . ($failures === 0 ? "SEMUA PEMERIKSAAN LULUS\n" : "{$failures} PEMERIKSAAN GAGAL\n");
 exit($failures === 0 ? 0 : 1);
