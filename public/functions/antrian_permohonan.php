@@ -1,8 +1,8 @@
 <?php
 // Nomor antrian permohonan untuk pemohon. Antrian dihitung per operator (gabungan semua kecamatan
 // yang ditugaskan padanya di tb_operator_kecamatan), hanya status 'diajukan', diurutkan menurut
-// COALESCE(resubmitted_at, created_at). Ada dua antrian terpisah: dokumen (per operator) dan KTP-el
-// (satu antrian bersama untuk seluruh kecamatan).
+// COALESCE(resubmitted_at, created_at). Cetak KTP-el tidak ikut: nomornya dari server antrian loket EKTP
+// (kiosk_qsystem.php), terbit saat Konfirmasi Hadir.
 // Kecamatan yang dipegang >1 operator mengikuti operator dengan wilayah paling sedikit, lalu id terkecil.
 
 function antrianPermohonanSources(): array
@@ -14,9 +14,6 @@ function antrianPermohonanSources(): array
             'kk' => ['tb_kartukeluarga', false],
             'pindah' => ['tb_pindah_alamat', false],
             'pindah_online' => ['tb_pindah_online', false],
-        ],
-        'ktp' => [
-            'ktp' => ['tb_cetak_ktp', false],
         ],
     ];
 }
@@ -71,20 +68,19 @@ function antrianPermohonanKecamatanOperator(mysqli $db, int $operatorId): array
     return array_values(array_filter($names, static fn(string $nama): bool => antrianPermohonanOperatorId($db, $nama) === $operatorId));
 }
 
-// Daftar "jenis:id" yang sedang antri (urut dari depan) untuk satu operator dan satu antrian; $names = null: semua kecamatan.
-function antrianPermohonanDaftar(mysqli $db, ?array $names, array $sources): array
+// Daftar "jenis:id" yang sedang antri (urut dari depan) untuk satu operator dan satu antrian.
+function antrianPermohonanDaftar(mysqli $db, array $names, array $sources): array
 {
-    if (($names !== null && !$names) || !$sources) {
+    if (!$names || !$sources) {
         return [];
     }
-    $names = $names ?? [];
     $in = implode(',', array_fill(0, count($names), '?'));
     $parts = [];
     $params = [];
     foreach ($sources as $jenis => [$table, $excludeInstansi]) {
         $col = $db->query("SHOW COLUMNS FROM `$table` LIKE 'resubmitted_at'");
         $expr = ($col && $col->num_rows > 0) ? 'COALESCE(resubmitted_at, created_at)' : 'created_at';
-        $where = "status = 'diajukan'" . ($names ? " AND LOWER(TRIM(nama_kecamatan)) IN ($in)" : '');
+        $where = "status = 'diajukan' AND LOWER(TRIM(nama_kecamatan)) IN ($in)";
         if ($excludeInstansi) {
             $where .= " AND (id_rs IS NULL OR id_rs = 0) AND (id_puskes IS NULL OR id_puskes = 0)";
         }
@@ -95,9 +91,7 @@ function antrianPermohonanDaftar(mysqli $db, ?array $names, array $sources): arr
     if (!$stmt) {
         return [];
     }
-    if ($params) {
-        $stmt->bind_param(str_repeat('s', count($params)), ...$params);
-    }
+    $stmt->bind_param(str_repeat('s', count($params)), ...$params);
     $stmt->execute();
     $res = $stmt->get_result();
     $list = [];
@@ -110,7 +104,7 @@ function antrianPermohonanDaftar(mysqli $db, ?array $names, array $sources): arr
 
 /**
  * @param array $rows baris status_permohonan (butuh jenis, id, status, nama_kecamatan)
- * @return array "jenis:id" => ['antrian'=>'dokumen'|'ktp','posisi'=>int,'total'=>int]
+ * @return array "jenis:id" => ['antrian'=>'dokumen','posisi'=>int,'total'=>int]
  */
 function antrianPermohonanMap(mysqli $db, array $rows): array
 {
@@ -130,18 +124,13 @@ function antrianPermohonanMap(mysqli $db, array $rows): array
             continue;
         }
         $antrian = $jenisToAntrian[$jenis];
-        // KTP-el: satu antrian untuk semua kecamatan (tanpa operator); dokumen: per operator.
-        $operatorId = $antrian === 'ktp' ? -1 : antrianPermohonanOperatorId($db, (string)($row['nama_kecamatan'] ?? ''));
+        $operatorId = antrianPermohonanOperatorId($db, (string)($row['nama_kecamatan'] ?? ''));
         if ($operatorId === 0) {
             continue;
         }
         $cacheKey = $operatorId . '|' . $antrian;
         if (!isset($daftarCache[$cacheKey])) {
-            $daftarCache[$cacheKey] = antrianPermohonanDaftar(
-                $db,
-                $antrian === 'ktp' ? null : antrianPermohonanKecamatanOperator($db, $operatorId),
-                $sources[$antrian]
-            );
+            $daftarCache[$cacheKey] = antrianPermohonanDaftar($db, antrianPermohonanKecamatanOperator($db, $operatorId), $sources[$antrian]);
         }
         $key = $jenis . ':' . (int)$row['id'];
         $pos = array_search($key, $daftarCache[$cacheKey], true);
@@ -154,8 +143,7 @@ function antrianPermohonanMap(mysqli $db, array $rows): array
 
 function antrianPermohonanLabel(array $info): string
 {
-    $nama = $info['antrian'] === 'ktp' ? 'Antrian KTP' : 'Antrian Dokumen';
-    return $nama . ' ke-' . (int)$info['posisi'] . ' dari ' . (int)$info['total'];
+    return 'Antrian Dokumen ke-' . (int)$info['posisi'] . ' dari ' . (int)$info['total'];
 }
 
 // Kunci jenis antrian dokumen untuk satu tabel (mis. tb_akta_kelahiran => kelahiran); null bila bukan antrian dokumen.
@@ -185,25 +173,6 @@ function antrianPermohonanBadge(array $map, array $row): string
     if ($info === null) {
         return '';
     }
-    return '<span class="antrian-badge antrian-badge--' . ($info['antrian'] === 'ktp' ? 'ktp' : 'dokumen') . '">&#128337; '
+    return '<span class="antrian-badge antrian-badge--dokumen">&#128337; '
         . htmlspecialchars(antrianPermohonanLabel($info), ENT_QUOTES, 'UTF-8') . '</span>';
-}
-
-// Kalimat nomor antrian untuk pesan sukses setelah mengajukan; string kosong bila belum ada nomor (mis. tanpa operator).
-function antrianPermohonanPesanNomor(mysqli $db, string $jenis, int $id): string
-{
-    $tabel = null;
-    foreach (antrianPermohonanSources() as $items) {
-        if (isset($items[$jenis])) $tabel = $items[$jenis][0];
-    }
-    if ($tabel === null || $id <= 0) return '';
-    $stmt = $db->prepare("SELECT id, status, nama_kecamatan FROM `$tabel` WHERE id = ? LIMIT 1");
-    if (!$stmt) return '';
-    $stmt->bind_param('i', $id);
-    $stmt->execute();
-    $baris = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    if (!$baris) return '';
-    $info = antrianPermohonanMap($db, [['jenis' => $jenis] + $baris])[$jenis . ':' . $id] ?? null;
-    return ($info !== null && isset($info['posisi'])) ? ' Nomor antrian Anda: ' . antrianPermohonanLabel($info) . '.' : '';
 }

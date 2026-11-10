@@ -2,7 +2,6 @@
 require_once '../error_handler.php';
 require_once __DIR__ . '/upload_compat.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
-require_once __DIR__ . '/../functions/antrian_permohonan.php';
 include '../../app/middleware/user_only.php';
 service_hours_guard_submission();
 include '../../app/config/koneksi.php';
@@ -138,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $dokumenJson, $keterangan, $folder_name, $pilihan['metode'], $pilihan['alamat'], $pilihan['no_hp']
             );
             if ($stmt->execute()) {
-                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan.' . antrianPermohonanPesanNomor($koneksi, 'ktp', (int)$stmt->insert_id);
+                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' (' . siprima_cetak_ktp_jenis_label($jenis, $satu_kk) . ') berhasil diajukan. Nomor antrian loket EKTP terbit setelah petugas mengonfirmasi kehadiran Anda di kantor (bila diambil di kantor).';
                 header('Location: ajukan_permohonan.php');
                 exit;
             }

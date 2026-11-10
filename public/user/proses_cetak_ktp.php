@@ -328,6 +328,7 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
 // === Detail ===
 $detail_data = null;
 $kiosk_nomor = null;
+$kiosk_nomor_lama = null;
 $daftar_pemilik = [];
 $grup_dokumen = [];
 $detail_komentar_permohonan = [];
@@ -347,6 +348,7 @@ if (isset($_GET['detail_id'])) {
         $grup_dokumen = siprima_cetak_ktp_dokumen_per_pemilik(is_array($dokumen) ? $dokumen : []);
         // Nomor antrian loket EKTP: dari kiosk atau dibuat saat Konfirmasi Hadir.
         $kiosk_nomor = kiosk_nomor_permohonan($koneksi, 'ktp', [$detail_id])[$detail_id] ?? null;
+        $kiosk_nomor_lama = kiosk_nomor_sebelumnya($koneksi, 'ktp', [$detail_id])[$detail_id] ?? null;
         // Pengajuan kiosk kantor tidak punya unggahan: operator memeriksa berkas asli di loket.
         if (($detail_data['role_pemohon'] ?? '') === 'kiosk') {
             $kiosk_berkas = siprima_cetak_ktp_berkas_fisik((string)($detail_data['jenis_permohonan'] ?? ''), !empty($detail_data['satu_kk']), $daftar_pemilik);
@@ -427,17 +429,24 @@ if (!isset($_GET['detail_id'])) {
     $urutSiap = $syaratAktif
         ? "NOT (t.status IN ('diajukan', 'diproses') AND t.metode_pengambilan IN ('ambil_kantor', 'cod') AND t.hadir_dikonfirmasi_at IS NOT NULL), "
         : '';
+    // Nomor antrian loket EKTP hari antrian berjalan (permohonan aktif saja): yang bernomor diurut E1, E2, ... E10
+    // (panjang lalu teks = urutan angka), lalu yang belum bernomor menurut tanggal pengajuan.
     $stmtList = $koneksi->prepare("SELECT t.id, t.status, t.nama_kecamatan, t.nama_desa, t.nama_pemohon, t.nama_pemilik, t.nik_pemilik,
             t.daftar_pemilik, t.jenis_permohonan, t.satu_kk, $kolomAmbil, COALESCE(t.resubmitted_at, t.created_at) AS created_at, t.updated_at,
-            (SELECT u.role FROM tb_users u WHERE u.id = t.id_user) AS role_pemohon
-        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY $urutBawah, $urutSiap COALESCE(t.resubmitted_at, t.created_at) ASC, t.id ASC LIMIT ? OFFSET ?");
+            (SELECT u.role FROM tb_users u WHERE u.id = t.id_user) AS role_pemohon,
+            CASE WHEN t.status IN ('diajukan', 'diproses') THEN (SELECT q.nomor_tiket FROM tb_qsystem_tugas q
+                WHERE q.layanan = 'ktp' AND q.id_permohonan = t.id AND q.status = 'berhasil' AND UNIX_TIMESTAMP(q.created_at) >= ?
+                ORDER BY q.id DESC LIMIT 1) END AS nomor_antrian
+        FROM tb_cetak_ktp t WHERE $sqlWhere ORDER BY $urutBawah, $urutSiap nomor_antrian IS NULL, LENGTH(nomor_antrian), nomor_antrian,
+            COALESCE(t.resubmitted_at, t.created_at) ASC, t.id ASC LIMIT ? OFFSET ?");
     if ($stmtList) {
-        $paramsList = array_merge($params, [$per_page, $offset]);
-        $stmtList->bind_param($types . 'ii', ...$paramsList);
+        $paramsList = array_merge([kiosk_awal_hari_antrian()], $params, [$per_page, $offset]);
+        $stmtList->bind_param('i' . $types . 'ii', ...$paramsList);
         $stmtList->execute();
         $submissions = $stmtList->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmtList->close();
         $kiosk_nomor_daftar = kiosk_nomor_permohonan($koneksi, 'ktp', array_column($submissions, 'id'));
+        $kiosk_nomor_lama_daftar = kiosk_nomor_sebelumnya($koneksi, 'ktp', array_column($submissions, 'id'));
     } else {
         // Biasanya karena migrasi 20261023_cetak_ktp_pengambilan.sql belum dijalankan.
         error_log('Daftar Cetak KTP-el gagal disiapkan: ' . $koneksi->error);
@@ -608,10 +617,12 @@ $dokumen_kartu = static function (array $file): void {
                                 <?php if ($kiosk_nomor !== null): ?>
                                 <strong>Belum terbit</strong> <small>(server antrian sempat tidak terjangkau)</small>
                                 <?php else: ?>
-                                <strong>Belum ada nomor hari ini</strong> <small>(nomor hari sebelumnya sudah direset QSystem)</small>
+                                <strong>Belum ada nomor hari ini</strong> <small>(<?= $kiosk_nomor_lama !== null
+                                    ? 'nomor sebelumnya ' . esc($kiosk_nomor_lama['nomor']) . ', ' . esc(kiosk_label_hari_nomor($kiosk_nomor_lama['waktu'])) . ', sudah direset QSystem'
+                                    : 'nomor hari sebelumnya sudah direset QSystem' ?>)</small>
                                 <?php endif; ?>
                                 <?php if ($boleh_nomor): ?>
-                                <form method="POST" style="margin-top:8px">
+                                <form method="POST" style="margin-top:8px" onsubmit="return confirm('Pemohon sudah hadir di kantor hari ini?');">
                                     <?= csrf_input(); ?>
                                     <input type="hidden" name="action" value="buat_nomor_antrian">
                                     <input type="hidden" name="permohonan_id" value="<?= (int)$detail_data['id'] ?>">
@@ -1072,7 +1083,8 @@ $dokumen_kartu = static function (array $file): void {
                                             <small>Update:</small> <?= esc(formatDate($row['updated_at'] ?? '')) ?>
                                         </td>
                                         <td><?= esc($row['nama_pemohon'] ?? '-') ?><?= sumberPemohonBadge($row['role_pemohon'] ?? null) ?>
-                                            <?php if (($kiosk_nomor_daftar[(int)$row['id']]['nomor'] ?? '') !== ''): ?><br><small>Antrian <strong><?= esc($kiosk_nomor_daftar[(int)$row['id']]['nomor']) ?></strong></small><?php endif; ?></td>
+                                            <?php if (($kiosk_nomor_daftar[(int)$row['id']]['nomor'] ?? '') !== ''): ?><br><small>Antrian <strong><?= esc($kiosk_nomor_daftar[(int)$row['id']]['nomor']) ?></strong></small>
+                                            <?php elseif ($nomor_lama = kiosk_nomor_hangus($kiosk_nomor_daftar ?? [], $kiosk_nomor_lama_daftar ?? [], $row)): // nomor hari sebelumnya, sudah direset ?><br><small style="color:#6b7280" title="Nomor sudah direset; buat nomor baru saat pemohon datang lagi">Antrian <s><?= esc($nomor_lama['nomor']) ?></s> (<?= esc(kiosk_label_hari_nomor($nomor_lama['waktu'])) ?>)</small><?php endif; ?></td>
                                         <td>
                                             <?= esc($pemilik[0]['nama'] !== '' ? $pemilik[0]['nama'] : '-') ?>
                                             <?php if (count($pemilik) > 1): ?><br><small>dan <?= count($pemilik) - 1 ?> orang lainnya</small><?php endif; ?>

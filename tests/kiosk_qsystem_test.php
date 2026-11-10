@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../public/functions/cetak_ktp.php';
 require_once __DIR__ . '/../public/functions/kiosk_qsystem.php';
 require_once __DIR__ . '/../public/functions/sumber_pemohon.php';
+require_once __DIR__ . '/../public/functions/antrian_permohonan.php';
 
 $failures = 0;
 
@@ -106,6 +107,39 @@ cek('nomor belum terbit / selesai / jenis lain / tanpa tugas: kosong',
     && kiosk_pesan_nomor_antrian($peta, ['jenis' => 'kk', 'id' => 5, 'status' => 'diajukan'], 'k') === ''
     && kiosk_pesan_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 99, 'status' => 'diajukan'], 'k') === '');
 cek('nomor dari database di-escape', str_contains(kiosk_pesan_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 7, 'status' => 'diajukan'], 'k'), '&lt;b&gt;X'));
+echo "Nomor hari sebelumnya (hangus setelah reset)\n";
+$lama = [5 => ['nomor' => 'E10', 'waktu' => 1], 6 => ['nomor' => 'E3', 'waktu' => 1], 8 => ['nomor' => '<i>Y', 'waktu' => 1], 9 => ['nomor' => 'E4', 'waktu' => 1]];
+$hariIni = [6 => ['status' => 'berhasil', 'nomor' => 'E1'], 8 => ['status' => 'gagal', 'nomor' => ''], 9 => ['status' => 'menunggu', 'nomor' => '']];
+cek('nomor lama tanpa nomor hari ini: hangus', (kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 5, 'status' => 'diajukan'])['nomor'] ?? '') === 'E10');
+cek('daftar operator (tanpa kolom jenis) dianggap KTP', (kiosk_nomor_hangus($hariIni, $lama, ['id' => 5, 'status' => 'diproses'])['nomor'] ?? '') === 'E10');
+cek('tugas hari ini gagal: nomor lama tetap diberitahukan', kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 8, 'status' => 'diajukan']) !== null);
+cek('sudah bernomor / sedang dibuat hari ini, selesai, ditolak, jenis lain, tanpa nomor lama: tidak hangus',
+    kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 6, 'status' => 'diajukan']) === null
+    && kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 9, 'status' => 'diajukan']) === null
+    && kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 5, 'status' => 'selesai']) === null
+    && kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 5, 'status' => 'ditolak']) === null
+    && kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'kk', 'id' => 5, 'status' => 'diajukan']) === null
+    && kiosk_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 99, 'status' => 'diajukan']) === null);
+$kotakLama = kiosk_pesan_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 5, 'status' => 'diajukan'], 'kotak"x');
+cek('kotak pemohon: nomor, tidak berlaku, lapor front office, kelas di-escape', str_contains($kotakLama, 'Nomor antrian loket EKTP E10')
+    && str_contains($kotakLama, 'sudah tidak berlaku') && str_contains($kotakLama, 'pukul 08.00 WITA') && str_contains($kotakLama, 'Datang lagi ke kantor')
+    && str_contains($kotakLama, 'class="kotak&quot;x"'));
+cek('kotak Petugas Desa: minta pemohon datang lagi', str_contains(kiosk_pesan_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 5, 'status' => 'diajukan'], 'k', true), 'Minta pemohon datang lagi'));
+cek('kotak: nomor lama di-escape, kosong bila tidak hangus', str_contains(kiosk_pesan_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 8, 'status' => 'diajukan'], 'k'), '&lt;i&gt;Y')
+    && kiosk_pesan_nomor_hangus($hariIni, $lama, ['jenis' => 'ktp', 'id' => 6, 'status' => 'diajukan'], 'k') === '');
+$jamWita = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Asia/Makassar')))->getTimestamp();
+$kini = $jamWita('2026-11-10 10:00:00');
+cek('label: nomor hari antrian sebelumnya -> kemarin', kiosk_label_hari_nomor($jamWita('2026-11-09 09:15:00'), $kini) === 'kemarin'
+    && kiosk_label_hari_nomor($jamWita('2026-11-10 07:30:00'), $kini) === 'kemarin');
+cek('label: lebih lama -> tanggal WITA', kiosk_label_hari_nomor($jamWita('2026-11-07 09:00:00'), $kini) === '07/11/2026'
+    && kiosk_label_hari_nomor($jamWita('2026-11-09 07:59:00'), $kini) === '09/11/2026');
+cek('badge nomor loket EKTP di samping jenis Cetak KTP-el',
+    kiosk_badge_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 5, 'status' => 'diajukan']) === '<span class="antrian-badge antrian-badge--ktp">&#128337; Antrian E62</span>');
+cek('badge: belum terbit / selesai / jenis lain kosong, nomor di-escape',
+    kiosk_badge_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 6, 'status' => 'diajukan']) === ''
+    && kiosk_badge_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 5, 'status' => 'selesai']) === ''
+    && kiosk_badge_nomor_antrian($peta, ['jenis' => 'kk', 'id' => 5, 'status' => 'diajukan']) === ''
+    && str_contains(kiosk_badge_nomor_antrian($peta, ['jenis' => 'ktp', 'id' => 7, 'status' => 'diproses']), '&lt;b&gt;X'));
 cek('tugas aktif tidak dibuat dua kali, tugas gagal boleh diulang',
     str_contains($fn, "in_array(\$terakhir, ['menunggu', 'diproses', 'berhasil'], true)) return null;"));
 $proses = (string)file_get_contents(__DIR__ . '/../public/user/proses_cetak_ktp.php');
@@ -122,7 +156,18 @@ foreach (['status_permohonan.php', 'petugas_desa_status_permohonan.php'] as $hal
     $isi = (string)file_get_contents(__DIR__ . '/../public/user/' . $hal);
     cek("$hal: nomor hanya dari baris KTP akun ini", str_contains($isi, "array_filter(\$permohonan, static fn(\$r) => (\$r['jenis'] ?? '') === 'ktp')")
         && str_contains($isi, 'kiosk_pesan_nomor_antrian($ktp_nomor_map, $row'));
+    cek("$hal: badge KTP memakai nomor loket EKTP", str_contains($isi, 'kiosk_badge_nomor_antrian($ktp_nomor_map, $row)'));
 }
+foreach (['status_permohonan.php' => 2, 'petugas_desa_status_permohonan.php' => 1] as $hal => $jumlah) {
+    $isi = (string)file_get_contents(__DIR__ . '/../public/user/' . $hal);
+    cek("$hal: pemberitahuan nomor hangus di setiap kartu", substr_count($isi, 'kiosk_pesan_nomor_hangus($ktp_nomor_map, $ktp_nomor_lama_map, $row') === $jumlah
+        && str_contains($isi, "\$ktp_nomor_lama_map = kiosk_nomor_sebelumnya(\$koneksi, 'ktp', \$ktp_ids);"));
+}
+cek('detail operator: Buat Nomor minta konfirmasi pemohon hadir hari ini', str_contains($proses, "confirm('Pemohon sudah hadir di kantor hari ini?')"));
+cek('daftar operator: nomor hangus dicoret dengan keterangan hari', str_contains($proses, 'kiosk_nomor_hangus($kiosk_nomor_daftar ?? [], $kiosk_nomor_lama_daftar ?? [], $row)'));
+cek('daftar operator: yang bernomor hari ini diurut menurut nomor antrian', str_contains($proses, 'nomor_antrian IS NULL, LENGTH(nomor_antrian), nomor_antrian')
+    && str_contains($proses, "array_merge([kiosk_awal_hari_antrian()], \$params, [\$per_page, \$offset])"));
+cek('antrian internal tidak lagi memuat Cetak KTP-el', !isset(antrianPermohonanSources()['ktp']));
 
 echo "Hari antrian (reset server antrian pukul " . KIOSK_QSYSTEM_JAM_MULAI . " WITA)\n";
 $wita = static fn(string $t): int => (new DateTimeImmutable($t, new DateTimeZone('Asia/Makassar')))->getTimestamp();

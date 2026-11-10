@@ -7,7 +7,6 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/status_history_helper.php';
 require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
-require_once __DIR__ . '/../functions/antrian_permohonan.php';
 
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
     header('Location: ../login.php?error=session_expired');
@@ -152,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         @unlink(__DIR__ . '/' . $doc['path']);
                     }
                 }
-                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' berhasil diperbarui dan diajukan kembali!' . antrianPermohonanPesanNomor($koneksi, 'ktp', $permohonan_id);
+                $_SESSION['success_message'] = 'Permohonan ' . CETAK_KTP_LABEL_LAYANAN . ' berhasil diperbarui dan diajukan kembali! Nomor antrian loket EKTP terbit setelah petugas mengonfirmasi kehadiran Anda di kantor (bila diambil di kantor).';
                 header('Location: status_permohonan.php');
                 exit;
             }

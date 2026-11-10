@@ -341,12 +341,15 @@ foreach ($permohonan as &$permohonan_row) {
 }
 unset($permohonan_row);
 
-// Nomor antrian per operator kecamatan (antrian dokumen dan KTP-el terpisah), hanya status diajukan.
+// Nomor antrian dokumen per operator kecamatan, hanya status diajukan (Cetak KTP-el memakai nomor loket EKTP di bawah).
 $antrian_map = antrianPermohonanMap($koneksi, $permohonan);
 // Cetak KTP-el Ambil di Kantor: pemberitahuan lapor ke petugas front office langsung di kartu.
 $ktp_ambil_map = siprima_cetak_ktp_info_pengambilan($koneksi, $permohonan, $user_id);
 // Nomor antrian loket EKTP (dibuat saat front office Konfirmasi Hadir); id hanya dari baris KTP milik akun ini.
-$ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'ktp'), 'id'));
+$ktp_ids = array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'ktp'), 'id');
+$ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', $ktp_ids);
+// Nomor hari sebelumnya yang sudah direset: pemohon diminta datang lagi ke front office.
+$ktp_nomor_lama_map = kiosk_nomor_sebelumnya($koneksi, 'ktp', $ktp_ids);
 
 // Function to get status badge color
 function getStatusBadge($status, $jenis = '', $tahap = null) {
@@ -789,7 +792,7 @@ $statsQuery->close();
                     <div class="petugas-permohonan-card__identity">
                       <span class="petugas-permohonan-card__number">No. <?= $counter++ ?></span>
                       <?= getJenisBadge($row['jenis']) ?>
-                      <?= antrianPermohonanBadge($antrian_map, $row) ?>
+                      <?= antrianPermohonanBadge($antrian_map, $row) . kiosk_badge_nomor_antrian($ktp_nomor_map, $row) ?>
                     </div>
                     <?= getStatusBadge($row['status'], (string)$row['jenis'], $ktp_ambil_map[(int)$row['id']]['tahap_pengambilan'] ?? null) ?>
                   </header>
@@ -812,7 +815,7 @@ $statsQuery->close();
 
                       <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'petugas-permohonan-card__reason', true) ?>
                       <?= siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row, 'petugas-permohonan-card__reason') ?>
-                      <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'petugas-permohonan-card__reason') ?>
+                      <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'petugas-permohonan-card__reason') . kiosk_pesan_nomor_hangus($ktp_nomor_map, $ktp_nomor_lama_map, $row, 'petugas-permohonan-card__reason', true) ?>
 
                       <?php if (!empty($row['alasan'])): ?>
                         <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>

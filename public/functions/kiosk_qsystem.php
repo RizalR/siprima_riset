@@ -246,13 +246,83 @@ function kiosk_tiket_permohonan(mysqli $db, string $layanan, int $idPermohonan, 
     return kiosk_buat_tugas($db, $layanan, $idUser, $idPermohonan);
 }
 
-// Kotak nomor antrian loket EKTP pada kartu Status Permohonan; kosong bila nomor belum terbit atau permohonan sudah selesai.
-function kiosk_pesan_nomor_antrian(array $peta, array $row, string $kelas): string
+// Nomor antrian loket EKTP yang sudah terbit untuk kartu Status Permohonan; kosong bila belum terbit atau permohonan sudah selesai.
+function kiosk_nomor_terbit(array $peta, array $row): string
 {
     if (($row['jenis'] ?? '') !== 'ktp' || !in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) return '';
     $info = $peta[(int)($row['id'] ?? 0)] ?? null;
-    if ($info === null || $info['status'] !== 'berhasil' || $info['nomor'] === '') return '';
+    return ($info !== null && $info['status'] === 'berhasil') ? $info['nomor'] : '';
+}
+
+// Kotak nomor antrian loket EKTP pada kartu Status Permohonan.
+function kiosk_pesan_nomor_antrian(array $peta, array $row, string $kelas): string
+{
+    $nomor = kiosk_nomor_terbit($peta, $row);
+    if ($nomor === '') return '';
     return '<div class="' . htmlspecialchars($kelas, ENT_QUOTES, 'UTF-8') . '" style="background:#e0f2fe;border-left-color:#0369a1;color:#0c4a6e">'
-        . '<strong>Nomor antrian loket EKTP: ' . htmlspecialchars($info['nomor'], ENT_QUOTES, 'UTF-8') . '</strong>'
+        . '<strong>Nomor antrian loket EKTP: ' . htmlspecialchars($nomor, ENT_QUOTES, 'UTF-8') . '</strong>'
         . ' &ndash; tunggu nomor Anda dipanggil di loket.</div>';
+}
+
+/**
+ * Nomor terakhir yang terbit sebelum hari antrian berjalan (sudah direset server antrian), per permohonan.
+ * @return array id_permohonan => ['nomor' => 'E10', 'waktu' => epoch saat nomor dibuat]
+ */
+function kiosk_nomor_sebelumnya(mysqli $db, string $layanan, array $idPermohonan): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $idPermohonan))));
+    if (!$ids) return [];
+    $stmt = $db->prepare("SELECT id_permohonan, nomor_tiket, UNIX_TIMESTAMP(created_at) AS waktu FROM tb_qsystem_tugas
+        WHERE layanan = ? AND status = 'berhasil' AND UNIX_TIMESTAMP(created_at) < ? AND id_permohonan IN ("
+        . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+    if (!$stmt) return [];
+    $awal = kiosk_awal_hari_antrian();
+    $stmt->bind_param('si' . str_repeat('i', count($ids)), $layanan, $awal, ...$ids);
+    $stmt->execute();
+    $peta = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        $peta[(int)$r['id_permohonan']] = ['nomor' => (string)$r['nomor_tiket'], 'waktu' => (int)$r['waktu']];
+    }
+    $stmt->close();
+    return $peta;
+}
+
+// Nomor hari sebelumnya yang sudah hangus: permohonan KTP masih aktif dan hari ini belum punya nomor (tugas gagal tidak dihitung).
+function kiosk_nomor_hangus(array $petaHariIni, array $petaLama, array $row): ?array
+{
+    if (($row['jenis'] ?? 'ktp') !== 'ktp' || !in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) return null;
+    $id = (int)($row['id'] ?? 0);
+    if (in_array($petaHariIni[$id]['status'] ?? null, ['menunggu', 'diproses', 'berhasil'], true)) return null;
+    $lama = $petaLama[$id] ?? null;
+    return ($lama !== null && $lama['nomor'] !== '') ? $lama : null;
+}
+
+// "kemarin" bila nomor dari hari antrian sebelumnya, selain itu tanggalnya (WITA).
+function kiosk_label_hari_nomor(int $waktu, ?int $sekarang = null): string
+{
+    $awalNomor = kiosk_awal_hari_antrian($waktu);
+    $awalKemarin = (new DateTimeImmutable('@' . kiosk_awal_hari_antrian($sekarang)))->modify('-1 day')->getTimestamp();
+    if ($awalNomor === $awalKemarin) return 'kemarin';
+    return (new DateTimeImmutable('@' . $waktu))->setTimezone(new DateTimeZone('Asia/Makassar'))->format('d/m/Y');
+}
+
+// Kotak pemberitahuan nomor hangus pada kartu Status Permohonan: pemohon datang lagi dan lapor ke front office.
+function kiosk_pesan_nomor_hangus(array $petaHariIni, array $petaLama, array $row, string $kelas, bool $petugasDesa = false): string
+{
+    $lama = kiosk_nomor_hangus($petaHariIni, $petaLama, $row);
+    if ($lama === null) return '';
+    $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    return '<div class="' . $esc($kelas) . '" style="background:#fef3c7;border-left-color:#d97706;color:#78350f">'
+        . '<strong>Nomor antrian loket EKTP ' . $esc($lama['nomor']) . '</strong> (' . $esc(kiosk_label_hari_nomor($lama['waktu'])) . ')'
+        . ' sudah tidak berlaku karena antrian direset setiap hari pukul ' . $esc(str_replace(':', '.', KIOSK_QSYSTEM_JAM_MULAI)) . ' WITA. '
+        . ($petugasDesa ? 'Minta pemohon datang lagi ke kantor dan lapor ke front office untuk mendapat nomor baru.'
+            : 'Datang lagi ke kantor dan lapor ke front office untuk mendapat nomor baru.') . '</div>';
+}
+
+// Badge nomor antrian loket EKTP (dari server antrian) di samping jenis Cetak KTP-el.
+function kiosk_badge_nomor_antrian(array $peta, array $row): string
+{
+    $nomor = kiosk_nomor_terbit($peta, $row);
+    if ($nomor === '') return '';
+    return '<span class="antrian-badge antrian-badge--ktp">&#128337; Antrian ' . htmlspecialchars($nomor, ENT_QUOTES, 'UTF-8') . '</span>';
 }

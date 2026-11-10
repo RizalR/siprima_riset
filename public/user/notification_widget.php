@@ -7,11 +7,19 @@ $notificationCsrfToken = csrf_token();
 $notificationScope = basename(dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? '')));
 if (!in_array($notificationScope, ['user', 'user_kua', 'user_rs', 'user_ahlak'], true)) $notificationScope = 'user';
 $notificationEndpoint = $notificationScope === 'user' ? 'get_notifikasi.php' : '../user/get_notifikasi.php';
+// Notifikasi browser (Web Push) hanya untuk pemohon umum di folder user, bila kunci VAPID sudah diatur.
+$notificationPush = null;
+if ($notificationScope === 'user' && ($_SESSION['role'] ?? '') === 'user'
+    && empty($_SESSION['id_kua']) && empty($_SESSION['id_puskes']) && empty($_SESSION['id_rs'])) {
+    require_once __DIR__ . '/../functions/web_push.php';
+    if (webpush_aktif()) $notificationPush = webpush_b64u(webpush_vapid()['publik']);
+}
 ?>
 <style>
 .notification-widget{position:relative;display:inline-flex;align-items:center}.notification-button{position:relative;width:38px;height:38px;border:0;border-radius:50%;background:#f1f5f9;color:#334155;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.notification-button:hover,.notification-button:focus{background:#e2e8f0;outline:2px solid transparent}.notification-badge{position:absolute;top:-4px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}.notification-badge[hidden]{display:none}.notification-dropdown{position:absolute;right:0;top:46px;width:min(360px,calc(100vw - 24px));max-height:430px;overflow:hidden;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px rgba(15,23,42,.18);z-index:1200;display:none;color:#1e293b;text-align:left}.notification-dropdown.show{display:block}.notification-title{padding:14px 16px;border-bottom:1px solid #e2e8f0;font-weight:700}.notification-list{max-height:330px;overflow-y:auto}.notification-item{padding:12px 16px;border-bottom:1px solid #f1f5f9;background:#fff}.notification-item.unread{background:#eff6ff}.notification-item-title{font-size:14px;font-weight:700;margin-bottom:4px}.notification-item-message{font-size:13px;line-height:1.4;color:#475569;white-space:normal}.notification-item-time{font-size:11px;color:#94a3b8;margin-top:6px}.notification-item.success{border-left:4px solid #16a34a}.notification-item.danger{border-left:4px solid #dc2626}.notification-item.warning{border-left:4px solid #d97706}.notification-item.info{border-left:4px solid #2563eb}.notification-empty{padding:28px 16px;text-align:center;color:#64748b;font-size:13px}@media(max-width:640px){.notification-dropdown{position:fixed;top:64px;right:12px;left:12px;width:auto}}
 .notification-item{display:block;color:inherit;text-decoration:none;cursor:pointer}.notification-item:hover{background:#f8fafc}.notification-item.unread:hover{background:#dbeafe}
 .notification-more{display:block;width:100%;padding:10px 16px;border:0;border-top:1px solid #e2e8f0;background:#f8fafc;color:#2563eb;font-size:13px;font-weight:600;cursor:pointer}.notification-more[hidden]{display:none}.notification-more:disabled{color:#94a3b8;cursor:wait}
+.notification-push{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid #e2e8f0;font-size:12px;color:#475569}.notification-push button{flex:none;padding:6px 12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;font-weight:600;cursor:pointer}.notification-push button[data-aktif="1"]{background:#e2e8f0;color:#1e293b}.notification-push button[hidden]{display:none}.notification-push button:disabled{opacity:.6;cursor:not-allowed}
 </style>
 <div class="notification-widget" data-notification-widget data-endpoint="<?= htmlspecialchars($notificationEndpoint, ENT_QUOTES, 'UTF-8') ?>" data-scope="<?= htmlspecialchars($notificationScope, ENT_QUOTES, 'UTF-8') ?>" data-csrf="<?= htmlspecialchars($notificationCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <button type="button" class="notification-button" data-notification-button aria-label="Notifikasi" aria-expanded="false">
@@ -22,6 +30,13 @@ $notificationEndpoint = $notificationScope === 'user' ? 'get_notifikasi.php' : '
         <div class="notification-title">Notifikasi</div>
         <div class="notification-list" data-notification-list><div class="notification-empty">Memuat notifikasi...</div></div>
         <button type="button" class="notification-more" data-notification-more hidden>Muat lebih banyak</button>
+        <?php if ($notificationPush !== null): ?>
+        <div class="notification-push" data-push-config data-vapid="<?= htmlspecialchars($notificationPush, ENT_QUOTES, 'UTF-8') ?>"
+             data-endpoint="push_langganan.php" data-sw="../sw_push.js" data-csrf="<?= htmlspecialchars($notificationCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <span data-push-status>Notifikasi di perangkat ini</span>
+            <button type="button" data-push-toggle hidden>Aktifkan</button>
+        </div>
+        <?php endif; ?>
     </div>
 </div>
 <script>
@@ -125,3 +140,6 @@ $notificationEndpoint = $notificationScope === 'user' ? 'get_notifikasi.php' : '
   window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
 })();
 </script>
+<?php if ($notificationPush !== null): ?>
+<script src="../assets/js/web_push.js?v=20261110-1" defer></script>
+<?php endif; ?>

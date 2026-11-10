@@ -349,6 +349,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Ambil doc_type dari array yang sesuai
                 $docType = normalizeAktaDocType(isset($doc_types[$i]) ? $doc_types[$i] : 'lainnya');
 
+                // File tanpa Jenis Dokumen tidak dapat dihitung sebagai dokumen wajib mana pun.
+                if (trim((string)($doc_types[$i] ?? '')) === '') {
+                    $errors[] = "File {$fileName}: pilih Jenis Dokumen terlebih dahulu.";
+                    continue;
+                }
+
                 // Pemalsuan: tolak tegas bila klien tetap mengirim unggahan formulir manual.
                 if (FORMULIR_F201_ADD_AUTO_ENABLED && $docType === 'formulir_kelahiran') {
                     $errors[] = 'Jenis dokumen tidak valid.';
@@ -1374,7 +1380,6 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
     
     // Validate dokumen wajib
     const existingDocsChecked = document.querySelectorAll('input[name="existing_docs[]"]:checked');
-    const docTypeSelects = document.querySelectorAll('select[name="doc_type_new[]"]');
     const fileInputs = document.querySelectorAll('input[type="file"]');
     
     const FORMULIR_OTOMATIS = <?= FORMULIR_F201_ADD_AUTO_ENABLED ? 'true' : 'false' ?>;
@@ -1399,17 +1404,26 @@ document.getElementById('editAktaKelahiranForm').addEventListener('submit', func
         }
     });
     
-    // Cek dokumen baru yang diupload
-    docTypeSelects.forEach((select, index) => {
-        const type = normalizeDocType(select.value);
-        const fileInput = fileInputs[index];
-        
-        if (fileInput && fileInput.files.length > 0) {
-            if (type === 'formulir_kelahiran') hasFormulir = true;
-            if (type === DOC_BUKTI_LAHIR) hasSuratKeterangan = true;
-            if (type === 'buku_nikah') hasBukuNikah = true;
-            if (type === 'kk' || type === 'suket_kehilangan_kk') hasKkOrSuketKk = true;
+    // Cek dokumen baru yang diupload: jenis dan file dibaca dari baris (grup) yang sama agar tidak tertukar.
+    document.querySelectorAll('#fileUploadContainer .file-input-group').forEach((group) => {
+        const select = group.querySelector('select[name="doc_type_new[]"]');
+        const fileInput = group.querySelector('input[type="file"]');
+        if (!select || !fileInput || fileInput.files.length === 0) {
+            if (select) select.style.borderColor = '';
+            return;
         }
+        const type = normalizeDocType(select.value);
+        if (type === '') {
+            select.style.borderColor = '#ef4444';
+            errorMessages.push(`Pilih Jenis Dokumen untuk file "${fileInput.files[0].name}"`);
+            isValid = false;
+            return;
+        }
+        select.style.borderColor = '';
+        if (type === 'formulir_kelahiran') hasFormulir = true;
+        if (type === DOC_BUKTI_LAHIR) hasSuratKeterangan = true;
+        if (type === 'buku_nikah') hasBukuNikah = true;
+        if (type === 'kk' || type === 'suket_kehilangan_kk') hasKkOrSuketKk = true;
     });
 
     // Akumulasi ukuran dari semua file input (termasuk jika doc type belum dipilih)

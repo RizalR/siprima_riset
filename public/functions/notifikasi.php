@@ -221,7 +221,28 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
     if ($alasan !== '') $pesan .= ' Catatan: ' . $alasan;
     $tipe = $status === 'ditolak' ? 'danger' : ($status === 'selesai' ? 'success' : 'info');
 
-    return buatNotifikasi($koneksi, $userId, 'Update ' . $context['layanan'] . ': ' . $statusLabel, $pesan, $tipe, $targetUrl, $sourceTable, $permohonanId);
+    $dibuat = buatNotifikasi($koneksi, $userId, 'Update ' . $context['layanan'] . ': ' . $statusLabel, $pesan, $tipe, $targetUrl, $sourceTable, $permohonanId);
+    // Notifikasi browser (Web Push) untuk pemohon umum saat Selesai/Ditolak. Isinya sengaja tanpa nama/NIK karena tampil
+    // di layar kunci perangkat. Gagal kirim tidak memengaruhi perubahan status.
+    if ($dibuat && in_array($status, ['selesai', 'ditolak'], true)) {
+        try {
+            require_once __DIR__ . '/web_push.php';
+            if (webpush_aktif() && webpush_pemohon_umum($koneksi, $userId)) {
+                $selesai = $status === 'selesai';
+                webpush_kirim_ke_user($koneksi, $userId, [
+                    'title' => 'ST PRIMA: Permohonan ' . ($selesai ? 'Selesai' : 'Ditolak'),
+                    'body' => $sourceTable === 'tb_cetak_ktp' && $selesai
+                        ? 'KTP-el Anda sudah dicetak dan siap diambil. Ketuk untuk melihat.'
+                        : 'Permohonan ' . $context['layanan'] . ' Anda ' . ($selesai ? 'sudah selesai. Ketuk untuk melihat.' : 'ditolak. Ketuk untuk melihat alasannya.'),
+                    'url' => 'user/' . $targetUrl,
+                    'tag' => 'permohonan-' . $sourceTable . '-' . $permohonanId,
+                ]);
+            }
+        } catch (Throwable $e) {
+            error_log('WEBPUSH status permohonan: ' . $e->getMessage());
+        }
+    }
+    return $dibuat;
 }
 
 // Angka badge: notifikasi yang belum dilihat (lonceng belum dibuka) dan belum dibaca.
