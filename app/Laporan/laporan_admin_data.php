@@ -170,6 +170,15 @@ foreach ($laporanRepository->statistics($laporanFilter) as $row) {
         $stats[$key] += (int)($row[$key] ?? 0);
     }
 }
+$stats_ringkas = [
+    'cetak_ktp' => $stats_per_jenis['Cetak KTP-el'],
+    'sip_pkk' => $stats_per_jenis['SIP PKK'],
+    'konsultasi' => $laporanRepository->konsultasiStats($laporanFilter),
+];
+$stats_ringkas['dokumen'] = $stats;
+foreach (array_keys(laporanCounter()) as $key) {
+    $stats_ringkas['dokumen'][$key] -= $stats_ringkas['cetak_ktp'][$key] + $stats_ringkas['sip_pkk'][$key];
+}
 
 $stats_per_kecamatan = [];
 $kecamatanCanonical = [];

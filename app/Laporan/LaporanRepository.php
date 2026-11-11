@@ -61,6 +61,31 @@ final class LaporanRepository
         );
     }
 
+    // Konsultasi Data hanya dihitung untuk kartu ringkasan; proses_cek disetarakan dengan diproses agar filter status berlaku.
+    public function konsultasiStats(LaporanFilter $filter): array
+    {
+        [$where, $types, $values] = $this->where($filter);
+        $row = $this->one(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(status = 'diajukan'), 0) AS diajukan,
+                    COALESCE(SUM(status = 'diproses'), 0) AS proses_cek,
+                    COALESCE(SUM(status = 'selesai'), 0) AS selesai
+             FROM (
+                SELECT created_at, 'Konsultasi Data' AS jenis_dokumen,
+                       IF(status = 'proses_cek', 'diproses', status) AS status,
+                       nama_dicek AS judul, nik_dicek AS nik
+                FROM tb_konsultasi_data
+             ) laporan {$where}",
+            $types,
+            $values
+        );
+        $stats = [];
+        foreach (['total', 'diajukan', 'proses_cek', 'selesai'] as $key) {
+            $stats[$key] = (int)($row[$key] ?? 0);
+        }
+        return $stats;
+    }
+
     public function locationAndRoleRows(LaporanFilter $filter): array
     {
         [$where, $types, $values] = $this->where($filter);

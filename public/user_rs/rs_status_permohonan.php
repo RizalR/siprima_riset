@@ -930,6 +930,11 @@ $base_url_user = 'http://' . $_SERVER['HTTP_HOST'] . $base_path_user;
           content += `<div class="section-header">Catatan Operator</div>
             <div class="detail-value" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(operatorNote || '-')}</div>`;
         }
+        if (delivery.available && !delivery.eligible && delivery.is_recheck) {
+          const minutes = Math.max(1, Math.ceil(Number(delivery.seconds_remaining || 0) / 60));
+          content += `<div class="section-header">Status Dokumen Email</div>
+            <div class="detail-value" style="padding:10px 12px;border:1px solid #a5f3fc;border-radius:8px;background:#ecfeff;color:#155e75"><strong>⏳ Menunggu TTE.</strong> Dokumen sedang menunggu TTE. Periksa email kembali dalam ${minutes} menit.</div>`;
+        }
         
                 
         // Add edit button when status is still submittable

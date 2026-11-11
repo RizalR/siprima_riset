@@ -24,6 +24,12 @@ function email_delivery_confirmation_ui(mysqli $db, string $table, int $id, int 
     }
     if (empty($state['eligible'])) {
         $minutes = max(1, (int)ceil(((int)$state['seconds_remaining']) / 60));
+        if (!empty($state['is_recheck'])) {
+            return '<div class="delivery-confirmation"><div class="delivery-tte"><strong>⏳ Menunggu TTE</strong>'
+                . '<span>Dokumen sedang menunggu TTE. Periksa email kembali dalam ' . $minutes . ' menit.</span></div>'
+                . '<div class="delivery-actions"><button type="button" disabled>Sudah Masuk</button>'
+                . '<button type="button" disabled>Belum Masuk</button></div></div>';
+        }
         return '<div class="delivery-confirmation"><div class="delivery-actions"><button type="button" disabled>Sudah Masuk</button>'
             . '<button type="button" disabled>Belum Masuk</button></div><span class="delivery-muted">Aktif dalam ' . $minutes . ' menit</span></div>';
     }
@@ -85,7 +91,7 @@ function email_delivery_confirmation_assets(): void
 {
     $csrf = json_encode(csrf_token());
     echo <<<HTML
-<style>.delivery-confirmation{display:grid;gap:5px;min-width:155px}.delivery-actions{display:flex;gap:6px;flex-wrap:wrap}.delivery-actions button{border:0;border-radius:6px;padding:7px 9px;color:#fff;cursor:pointer}.delivery-actions button:disabled{background:#94a3b8;cursor:not-allowed;opacity:.8}.delivery-yes{background:#16a34a}.delivery-no{background:#dc2626}.delivery-muted{font-size:12px;color:#64748b}.delivery-state{font-size:12px;font-weight:600;color:#0f766e}.delivery-state-detail{display:grid;gap:6px;min-width:180px}.delivery-operator-note{font-size:12px;line-height:1.45;color:#475569;white-space:normal;overflow-wrap:anywhere}
+<style>.delivery-confirmation{display:grid;gap:5px;min-width:155px}.delivery-actions{display:flex;gap:6px;flex-wrap:wrap}.delivery-actions button{border:0;border-radius:6px;padding:7px 9px;color:#fff;cursor:pointer}.delivery-actions button:disabled{background:#94a3b8;cursor:not-allowed;opacity:.8}.delivery-yes{background:#16a34a}.delivery-no{background:#dc2626}.delivery-muted{font-size:12px;color:#64748b}.delivery-tte{display:grid;gap:3px;padding:8px 10px;border:1px solid #a5f3fc;border-radius:8px;background:#ecfeff;color:#155e75;font-size:12px;line-height:1.45}.delivery-state{font-size:12px;font-weight:600;color:#0f766e}.delivery-state-detail{display:grid;gap:6px;min-width:180px}.delivery-operator-note{font-size:12px;line-height:1.45;color:#475569;white-space:normal;overflow-wrap:anywhere}
 .operator-documents{min-width:230px;padding:12px;border:1px solid #86efac;border-radius:10px;background:#f0fdf4;color:#14532d}.operator-documents--partial{border-color:#fbbf24;background:#fffbeb;color:#78350f}.operator-documents__title{display:flex;align-items:center;gap:7px;margin-bottom:10px;font-size:13px;font-weight:800}.operator-documents__list{display:grid;gap:8px}.operator-document{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid rgba(22,101,52,.16);border-radius:8px;background:#fff}.operator-document__info{min-width:0;display:grid;gap:3px}.operator-document__info strong{overflow-wrap:anywhere;color:#1e293b;font-size:12px}.operator-document__info span{color:#64748b;font-size:10px}.operator-document__download{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:0 11px;border-radius:7px;background:#15803d;color:#fff;font-size:11px;font-weight:800;text-decoration:none}.operator-documents__note{margin:8px 0 0;font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
 @media (max-width:768px){.operator-documents{min-width:0}.operator-document{flex-direction:column;align-items:stretch}.operator-document__download{min-height:44px}}</style>
 <script>

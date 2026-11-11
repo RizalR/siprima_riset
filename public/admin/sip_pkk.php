@@ -47,6 +47,13 @@ if ($tab === 'pemakaman') {
     if (($_GET['export'] ?? '') === 'xls') {
         siprima_buku_pemakaman_xls($rows, $judul, "buku_pemakaman_{$namaKecamatan}_{$namaDesa}_{$tahun}", true);
     }
+    // Layar dipaginasi; mode cetak menampilkan semua baris sesuai filter.
+    $cetakSemua = ($_GET['cetak'] ?? '') === '1';
+    $total = count($rows);
+    $totalPages = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $totalPages);
+    $offset = ($page - 1) * $perPage;
+    $rowsTampil = $cetakSemua ? $rows : array_slice($rows, $offset, $perPage);
 }
 
 // ---------------------------------------------------------------- Laporan Peristiwa
@@ -186,12 +193,19 @@ $dokumen = $detail ? (json_decode((string)$detail['dokumen'], true) ?: []) : [];
   <button class="action-btn" type="submit"><i class="fas fa-search"></i> Cari</button>
   <a class="action-btn secondary" href="?tab=<?= $tab ?>">Reset</a>
   <?php if ($tab !== 'dasawisma'): ?><a class="action-btn success" href="<?= e_pkk($url(['export' => 'xls', 'detail' => null])) ?>"><i class="fas fa-file-excel"></i> Unduh Excel</a><?php endif; ?>
-  <?php if ($tab === 'pemakaman'): ?><button class="action-btn secondary" type="button" onclick="window.print()"><i class="fas fa-print"></i> Cetak</button><?php endif; ?>
+  <?php if ($tab === 'pemakaman'): ?><a class="action-btn secondary" href="<?= e_pkk($url(['cetak' => 1])) ?>" target="_blank" rel="noopener"><i class="fas fa-print"></i> Cetak</a><?php endif; ?>
 </form>
 
 <?php if ($tab === 'pemakaman'): ?>
   <h2 style="font-size:16px;margin:0 0 10px"><?= e_pkk($judul) ?></h2>
-  <div class="table-wrap"><?= siprima_buku_pemakaman_tabel($rows, true) ?></div>
+  <div class="table-wrap"><?= siprima_buku_pemakaman_tabel($rowsTampil, true, $cetakSemua ? 1 : $offset + 1) ?></div>
+  <?php if ($cetakSemua): ?>
+  <script>window.addEventListener('load', () => window.print());</script>
+  <?php else: ?>
+  <div class="pagination no-print"><span>Menampilkan <?= count($rowsTampil) ?> dari <?= $total ?> data · Halaman <?= $page ?> dari <?= $totalPages ?></span>
+    <div class="pages"><?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?><a class="page-link <?= $p === $page ? 'active' : '' ?>" href="<?= e_pkk($url(['page' => $p])) ?>"><?= $p ?></a><?php endfor; ?></div>
+  </div>
+  <?php endif; ?>
   <p class="no-print" style="color:#64748b;font-size:13px">Laporan kematian tercatat sejak dikirim pelapor; laporan yang ditolak desa tidak ditampilkan.</p>
 <?php elseif ($tab === 'dasawisma'): ?>
   <div class="table-wrap"><table>

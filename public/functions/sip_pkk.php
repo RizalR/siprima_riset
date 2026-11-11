@@ -348,8 +348,8 @@ function siprima_buku_pemakaman_sumber(mysqli $db, array $f, bool $akta): array
     return $rows;
 }
 
-/** Tabel buku (dipakai halaman desa, halaman admin, dan ekspor Excel). */
-function siprima_buku_pemakaman_tabel(array $rows, bool $tampilWilayah = false): string
+/** Tabel buku (dipakai halaman desa, halaman admin, dan ekspor Excel). $nomorAwal untuk nomor urut halaman berpaginasi. */
+function siprima_buku_pemakaman_tabel(array $rows, bool $tampilWilayah = false, int $nomorAwal = 1): string
 {
     $e = static fn($v): string => htmlspecialchars(($v === null || $v === '') ? '-' : (string)$v, ENT_QUOTES, 'UTF-8');
     $tgl = static fn($v): string => $v ? date('d-m-Y', strtotime((string)$v)) : '-';
@@ -366,7 +366,7 @@ function siprima_buku_pemakaman_tabel(array $rows, bool $tampilWilayah = false):
     foreach (array_values($rows) as $i => $r) {
         $alamat = trim(($r['dusun'] ?? '') . ($r['rt'] ? ' RT ' . $r['rt'] : '') . ($r['rw'] ? ' / RW ' . $r['rw'] : ''));
         $makam = trim(($r['lokasi_makam'] ?? '') . ($r['nomor_makam'] ? ' (No. ' . $r['nomor_makam'] . ')' : ''));
-        $html .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($r['nama_subjek']) . '</td>'
+        $html .= '<tr><td>' . ($nomorAwal + $i) . '</td><td>' . $e($r['nama_subjek']) . '</td>'
             . '<td style="mso-number-format:\'\@\'">' . $e($r['nik_subjek']) . '</td><td>' . $e($r['jenis_kelamin']) . '</td>'
             . '<td>' . $e($r['umur']) . '</td><td>' . $e($alamat) . '</td>';
         if ($tampilWilayah) $html .= '<td>' . $e(trim(($r['nama_desa'] ?? '') . ' / ' . ($r['nama_kecamatan'] ?? ''), ' /')) . '</td>';

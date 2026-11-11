@@ -25,6 +25,16 @@ $judul = 'BUKU POKOK PEMAKAMAN DESA ' . ($wilayah['nama_desa'] ?? '-') . ' KECAM
 if (($_GET['export'] ?? '') === 'xls') {
     siprima_buku_pemakaman_xls($rows, $judul, 'buku_pemakaman_' . ($wilayah['nama_desa'] ?? 'desa') . "_{$tahun}");
 }
+// Layar dipaginasi 20 data; mode cetak menampilkan semua baris sesuai filter.
+$perPage = 20;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$cetakSemua = ($_GET['cetak'] ?? '') === '1';
+$total = count($rows);
+$totalPages = max(1, (int)ceil($total / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
+$rowsTampil = $cetakSemua ? $rows : array_slice($rows, $offset, $perPage);
+$urlBuku = static fn(array $ubah = []): string => '?' . http_build_query(array_merge(['tahun' => $tahun, 'q' => $q], $ubah));
 $esc = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -36,7 +46,7 @@ $esc = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'
   <!-- Tata letak dasar (sidebar, header, modal) sama dengan halaman Laporan Peristiwa -->
   <link rel="stylesheet" href="css/petugas_desa_lapor_peristiwa.css?v=20261023-1">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
-  <link rel="stylesheet" href="css/petugas_desa_buku_pemakaman.css?v=20261023-1">
+  <link rel="stylesheet" href="css/petugas_desa_buku_pemakaman.css?v=20261111-1">
 </head>
 <body class="petugas-desa-ui">
   <div class="layout">
@@ -71,12 +81,24 @@ $esc = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'
             <input type="search" name="q" value="<?= $esc($q) ?>" placeholder="Nama atau NIK">
           </label>
           <button type="submit" class="buku-btn">Cari</button>
-          <a class="buku-btn buku-btn--hijau" href="?<?= $esc(http_build_query(['tahun' => $tahun, 'q' => $q, 'export' => 'xls'])) ?>">Unduh Excel</a>
-          <button type="button" class="buku-btn buku-btn--abu" onclick="window.print()">Cetak</button>
+          <a class="buku-btn buku-btn--hijau" href="<?= $esc($urlBuku(['export' => 'xls'])) ?>">Unduh Excel</a>
+          <a class="buku-btn buku-btn--abu" href="<?= $esc($urlBuku(['cetak' => 1])) ?>" target="_blank" rel="noopener">Cetak</a>
         </form>
 
         <p class="buku-jumlah"><?= count($rows) ?> data</p>
-        <div class="buku-tabel-wrap"><?= siprima_buku_pemakaman_tabel($rows) ?></div>
+        <div class="buku-tabel-wrap"><?= siprima_buku_pemakaman_tabel($rowsTampil, false, $cetakSemua ? 1 : $offset + 1) ?></div>
+        <?php if ($cetakSemua): ?>
+        <script>window.addEventListener('load', () => window.print());</script>
+        <?php else: ?>
+        <nav class="buku-pagination" aria-label="Halaman buku pemakaman">
+          <span>Menampilkan <?= count($rowsTampil) ?> dari <?= $total ?> data · Halaman <?= $page ?> dari <?= $totalPages ?></span>
+          <div class="buku-pages">
+            <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
+            <a class="<?= $p === $page ? 'aktif' : '' ?>" href="<?= $esc($urlBuku(['page' => $p])) ?>"<?= $p === $page ? ' aria-current="page"' : '' ?>><?= $p ?></a>
+            <?php endfor; ?>
+          </div>
+        </nav>
+        <?php endif; ?>
       </section>
     </main>
   </div>

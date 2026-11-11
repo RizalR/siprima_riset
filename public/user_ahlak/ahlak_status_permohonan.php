@@ -794,6 +794,13 @@ function displayDocuments($dokumenJson) {
                     <div style="margin-top:5px;white-space:pre-wrap">${escapeHtml(operatorNote || '-')}</div>
                 </div>`);
         }
+        if (delivery.available && !delivery.eligible && delivery.is_recheck) {
+            const minutes = Math.max(1, Math.ceil(Number(delivery.seconds_remaining || 0) / 60));
+            dokumenContainer.insertAdjacentHTML('beforeend', `
+                <div style="margin-top:12px;padding:12px;border:1px solid #a5f3fc;background:#ecfeff;color:#155e75;border-radius:8px">
+                    <strong>⏳ Menunggu TTE.</strong> Dokumen sedang menunggu TTE. Periksa email kembali dalam ${minutes} menit.
+                </div>`);
+        }
         
         // Tampilkan modal
         document.getElementById('detailModal').classList.add('show');

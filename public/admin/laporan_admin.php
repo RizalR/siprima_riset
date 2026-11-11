@@ -224,35 +224,28 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
 
             <!-- Statistik Total Cards -->
             <div class="stats-grid">
-                <div class="stat-card-report total">
-                    <h4><i class="fas fa-file-alt"></i> Total Permintaan</h4>
-                    <div class="count"><?= $stats['total'] ?></div>
-                    <p class="unit">semua layanan</p>
+                <?php
+                $rincianUmum = ['diajukan' => 'Diajukan', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'];
+                $kartuRingkas = [
+                    ['dokumen', 'total', 'fa-file-alt', 'Permintaan Dokumen', 'layanan dokumen', $rincianUmum],
+                    ['cetak_ktp', 'ktp', 'fa-id-card', 'Cetak KTP-el', 'permohonan cetak', $rincianUmum],
+                    ['konsultasi', 'konsultasi', 'fa-comments', 'Konsultasi Data', 'konsultasi', ['diajukan' => 'Diajukan', 'proses_cek' => 'Proses Cek', 'selesai' => 'Selesai']],
+                    ['sip_pkk', 'sippkk', 'fa-users', 'SIP PKK', 'laporan peristiwa', $rincianUmum],
+                ];
+                foreach ($kartuRingkas as [$kunci, $kelas, $ikon, $judul, $unit, $rincian]):
+                    $angka = $stats_ringkas[$kunci];
+                ?>
+                <div class="stat-card-report <?= esc($kelas) ?>">
+                    <h4><i class="fas <?= esc($ikon) ?>"></i> <?= esc($judul) ?></h4>
+                    <div class="count"><?= (int)$angka['total'] ?></div>
+                    <p class="unit"><?= esc($unit) ?></p>
+                    <div class="stat-breakdown">
+                        <?php foreach ($rincian as $status => $label): ?>
+                            <div class="<?= esc($status) ?>"><span><?= esc($label) ?></span><strong><?= (int)($angka[$status] ?? 0) ?></strong></div>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
-                
-                <div class="stat-card-report selesai">
-                    <h4><i class="fas fa-check-circle"></i> Selesai</h4>
-                    <div class="count"><?= $stats['selesai'] ?></div>
-                    <p class="unit">layanan selesai</p>
-                </div>
-                
-                <div class="stat-card-report ditolak">
-                    <h4><i class="fas fa-times-circle"></i> Ditolak</h4>
-                    <div class="count"><?= $stats['ditolak'] ?></div>
-                    <p class="unit">layanan ditolak</p>
-                </div>
-                
-                <div class="stat-card-report diproses">
-                    <h4><i class="fas fa-cogs"></i> Diproses</h4>
-                    <div class="count"><?= $stats['diproses'] ?></div>
-                    <p class="unit">dalam proses</p>
-                </div>
-                
-                <div class="stat-card-report diajukan">
-                    <h4><i class="fas fa-clock"></i> Diajukan</h4>
-                    <div class="count"><?= $stats['diajukan'] ?></div>
-                    <p class="unit">menunggu</p>
-                </div>
+                <?php endforeach; ?>
             </div>
 
             <!-- Statistik Per Jenis Dokumen -->

@@ -296,10 +296,9 @@
         }
 
         .stat-card-report.total { border-color: #3498db; }
-        .stat-card-report.selesai { border-color: #2ecc71; }
-        .stat-card-report.ditolak { border-color: #e74c3c; }
-        .stat-card-report.diproses { border-color: #f39c12; }
-        .stat-card-report.diajukan { border-color: #3498db; }
+        .stat-card-report.ktp { border-color: #9b59b6; }
+        .stat-card-report.konsultasi { border-color: #16a085; }
+        .stat-card-report.sippkk { border-color: #e67e22; }
 
         .stat-card-report h4 {
             margin: 0 0 12px 0;
@@ -320,6 +319,38 @@
             font-size: 14px;
             color: #7f8c8d;
         }
+
+        .stat-breakdown {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #eef1f4;
+        }
+
+        .stat-breakdown div {
+            display: grid;
+            gap: 4px;
+        }
+
+        .stat-breakdown span {
+            font-size: 11px;
+            font-weight: 600;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .stat-breakdown strong {
+            font-size: 1.2rem;
+            color: #2c3e50;
+        }
+
+        .stat-breakdown .diajukan strong { color: #3498db; }
+        .stat-breakdown .proses_cek strong { color: #f39c12; }
+        .stat-breakdown .selesai strong { color: #2ecc71; }
+        .stat-breakdown .ditolak strong { color: #e74c3c; }
 
         /* PER JENIS STATS - GRID BARU */
         .jenis-stats-grid {

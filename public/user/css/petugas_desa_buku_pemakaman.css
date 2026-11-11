@@ -108,6 +108,45 @@
 .status-buku--belum { background: #fef3c7; color: #92400e; }
 .status-buku--sudah { background: #dcfce7; color: #166534; }
 
+/* Navigasi halaman buku (20 data per halaman); tombol 44px agar mudah disentuh di HP. */
+.buku-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--add-muted, #667085);
+  font-size: 14px;
+}
+
+.buku-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.buku-pages a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--add-primary-dark, #123d31);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.buku-pages a.aktif {
+  border-color: var(--add-primary, #176b4d);
+  background: var(--add-primary, #176b4d);
+  color: #fff;
+}
+
 @media (max-width: 768px) {
   /* Tabel 1200px: pesan kosong rata kiri agar terlihat di layar HP (tidak tertengah di luar layar). */
   .tabel-pemakaman .kosong { text-align: left; }
@@ -117,7 +156,7 @@
 }
 
 @media print {
-  .sidebar, .menu-toggle, .header, .buku-filter, .buku-info, .buku-jumlah,
+  .sidebar, .menu-toggle, .header, .buku-filter, .buku-info, .buku-jumlah, .buku-pagination,
   .petugas-mobile-nav, .petugas-mobile-more-sheet, .petugas-mobile-more-backdrop { display: none !important; }
   .main { margin: 0 !important; padding: 0 !important; }
   .buku-tabel-wrap { overflow: visible; }
