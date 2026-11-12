@@ -42,7 +42,10 @@ try {
     // Release the session lock during network I/O; the rate counter is saved first.
     session_write_close();
     @set_time_limit(55);
-    $intent=asprima_ai_intent(trim($message), $config);
+    // Suggestion buttons have a known local topic: skip the intent call (one Claude round trip fewer).
+    $intent=in_array(trim($message), asprima_suggested_questions(), true)
+        ? ['topic'=>$topic,'service'=>'']
+        : asprima_ai_intent(trim($message), $config);
     $answerMessage=$message;
     if ($intent && $intent['topic'] !== 'unknown') {
         $topic=$intent['topic'];

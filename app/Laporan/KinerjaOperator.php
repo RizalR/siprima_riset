@@ -20,7 +20,7 @@ function kinerjaDate(string $value): ?DateTimeImmutable {
     return $date && $date->format('Y-m-d') === $value ? $date : null;
 }
 function kinerjaEmpty(): array {
-    return ['selesai'=>0,'ditolak'=>0,'diproses'=>0,'durations'=>[],'rows'=>[],'service_ratings'=>[]];
+    return ['selesai'=>0,'ditolak'=>0,'diproses'=>0,'durations'=>[],'waits'=>[],'rows'=>[],'service_ratings'=>[]];
 }
 function kinerjaDuration(?float $seconds): string {
     if ($seconds === null) return 'Belum dapat dinilai';
@@ -48,8 +48,10 @@ function kinerjaCycles(array $events): array {
         if ($cycle === null || ($status === 'diajukan' && $previous !== 'diajukan')
             || ($terminal && $status === 'diproses')) {
             if ($cycle !== null) $cycles[] = $cycle;
+            // submitted = when the cycle was filed; null when it starts at diproses (no wait can be measured).
             $cycle = ['status'=>$status,'start'=>null,'end'=>$epoch,'actors'=>[],'unknown'=>false,
-                'reason'=>'','began'=>$epoch,'cycle'=>count($cycles) + 1,'duration'=>null];
+                'reason'=>'','began'=>$epoch,'cycle'=>count($cycles) + 1,'duration'=>null,'wait'=>null,
+                'submitted'=>$status === 'diajukan' ? $epoch : null];
         }
         if ($status === 'diproses' && $previous !== 'diproses' && $cycle['start'] === null && $type !== 'progress_update') {
             $cycle['start'] = $epoch;
@@ -68,7 +70,11 @@ function kinerjaCycles(array $events): array {
     foreach ($cycles as &$item) {
         $item['operator'] = count($item['actors']) === 1 && !$item['unknown'] ? (int)array_key_first($item['actors']) : null;
         $item['shared'] = count($item['actors']) > 1;
-        if ($item['status'] === 'selesai' && $item['start'] !== null && $item['end'] >= $item['start']) {
+        // Waiting time: filed -> processing started. Service time: processing started -> selesai/ditolak.
+        if ($item['submitted'] !== null && $item['start'] !== null && $item['start'] >= $item['submitted']) {
+            $item['wait'] = $item['start'] - $item['submitted'];
+        }
+        if (in_array($item['status'], ['selesai','ditolak'], true) && $item['start'] !== null && $item['end'] >= $item['start']) {
             $item['duration'] = $item['end'] - $item['start'];
         }
     }
@@ -87,10 +93,19 @@ function kinerjaFeedbackRating(array $cycle, ?array $next, ?array $feedback): ?i
         || ($next && ($triggered >= $next['began'] || $submitted >= $next['began']))) return null;
     return $rating;
 }
+/** Fastest average waiting time first; operators without waiting-time data last; ties by name. Keeps operator-ID keys. */
+function kinerjaSortByWait(array &$operators): void {
+    uasort($operators, static function (array $a, array $b): int {
+        $wa = kinerjaMean($a['waits'] ?? []); $wb = kinerjaMean($b['waits'] ?? []);
+        if ($wa === null || $wb === null) return (($wa === null) <=> ($wb === null)) ?: strnatcasecmp($a['name'], $b['name']);
+        return ($wa <=> $wb) ?: strnatcasecmp($a['name'], $b['name']);
+    });
+}
 function kinerjaAdd(array &$stats, array $row): void {
     if (isset($row['service_rating'])) $stats['service_ratings'][] = $row['service_rating'];
     $stats[$row['status']]++;
-    if ($row['duration'] !== null && $row['status'] === 'selesai') $stats['durations'][] = $row['duration'];
+    if ($row['duration'] !== null && in_array($row['status'], ['selesai','ditolak'], true)) $stats['durations'][] = $row['duration'];
+    if (($row['wait'] ?? null) !== null) $stats['waits'][] = $row['wait'];
     $stats['rows'][] = $row;
 }
 /** Read existing history only. Missing schemas are surfaced; no CREATE/UPDATE or fabricated dates. */
@@ -187,6 +202,7 @@ function kinerjaLoad(mysqli $db, int $from, int $until, string $service, string 
         if ($lastId !== null) $consume($events,$lastId);
         $stmt->close();
     }
+    kinerjaSortByWait($data['operators']); // page table and Excel share this order
     return $data;
 }
 /** Per-operator recap as an HTML table served as .xls (same pattern as admin/export_laporan.php). */
@@ -199,9 +215,12 @@ function kinerjaExcel(array $data, string $periode, string $filter): string {
             .'<td>'.$s['selesai'].'</td><td>'.$pct($s['selesai']).'</td>'
             .'<td>'.$s['ditolak'].'</td><td>'.$pct($s['ditolak']).'</td>'
             .'<td>'.$s['diproses'].'</td><td>'.$pct($s['diproses']).'</td>'
+            .'<td>'.$e(kinerjaDuration(kinerjaMean($s['waits'] ?? []))).'</td>'
+            .'<td>'.$e(kinerjaDuration(kinerjaMedian($s['waits'] ?? []))).'</td>'
+            .'<td>'.count($s['waits'] ?? []).' / '.$total.'</td>'
             .'<td>'.$e(kinerjaDuration(kinerjaMean($s['durations']))).'</td>'
             .'<td>'.$e(kinerjaDuration(kinerjaMedian($s['durations']))).'</td>'
-            .'<td>'.count($s['durations']).' / '.$s['selesai'].'</td>'
+            .'<td>'.count($s['durations']).' / '.($s['selesai'] + $s['ditolak']).'</td>'
             .'<td>'.(!empty($s['service_ratings']) ? number_format(kinerjaMean($s['service_ratings']), 1, ',', '.').' / 5' : 'Belum dinilai').'</td>'
             .'<td>'.count($s['service_ratings'] ?? []).'</td></tr>';
     };
@@ -209,13 +228,14 @@ function kinerjaExcel(array $data, string $periode, string $filter): string {
         .'<h3>Rekap Kinerja Operator</h3><p>Periode: '.$e($periode).' | '.$e($filter).'</p>'
         .'<table><thead><tr><th>No</th><th>Operator</th><th>Total Siklus</th><th>Selesai</th><th>% Selesai</th>'
         .'<th>Ditolak</th><th>% Ditolak</th><th>Masih Diproses</th><th>% Diproses</th>'
-        .'<th>Rata-rata Waktu</th><th>Median Waktu</th><th>Sampel Waktu</th><th>Nilai Pelayanan</th><th>Jumlah Tanggapan</th></tr></thead><tbody>';
+        .'<th>Rata-rata Tunggu</th><th>Median Tunggu</th><th>Sampel Tunggu</th>'
+        .'<th>Rata-rata Pelayanan</th><th>Median Pelayanan</th><th>Sampel Pelayanan</th><th>Nilai Pelayanan</th><th>Jumlah Tanggapan</th></tr></thead><tbody>';
     $no = 1;
     foreach ($data['operators'] as $s) $html .= $row((string)$no++, $s['name'], $s);
     $html .= str_replace('<tr>', '<tr style="font-weight:bold">', $row('', 'Total', $data['total']));
     return $html.'</tbody></table>'
         .'<p>Persentase = jumlah status ÷ total siklus (selesai + ditolak + masih diproses). Selesai dan ditolak dihitung berdasarkan tanggal keputusan dalam periode; masih diproses adalah posisi pada akhir periode.</p>'
-        .'<p>Waktu pelayanan = waktu kalender sejak mulai diproses sampai selesai, termasuk waktu menunggu. Sampel waktu = siklus selesai yang waktunya lengkap.</p>'
+        .'<p>Waktu tunggu = waktu kalender sejak diajukan sampai mulai diproses (sampel dari semua siklus dinilai yang waktunya lengkap). Waktu pelayanan = waktu kalender sejak mulai diproses sampai selesai atau ditolak (sampel dari siklus selesai + ditolak yang waktunya lengkap). Malam dan hari libur ikut terhitung.</p>'
         .'<p>Nilai pelayanan = rata-rata rating pelayanan (1–5) dari tanggapan pemohon pada siklus selesai dalam periode ini. Rating aplikasi tidak dihitung.</p>'
         .'<p>'.count($data['excluded']).' siklus tidak dinilai per individu (pekerjaan bersama, identitas pelaku belum lengkap, atau status tidak cocok dengan riwayat).</p>'
         .'</body></html>';

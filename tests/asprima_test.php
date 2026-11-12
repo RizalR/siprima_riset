@@ -47,4 +47,10 @@ check(str_contains(asprima_requirements(['kind'=>'kua'],'Syarat KK')['answer'],'
 check(!isset(asprima_requirements(['kind'=>'rs'],'Syarat KK')['links']),'Unsupported service not invented');
 check(str_contains(asprima_requirements($user,'Apa syaratnya?',$r)['answer'],'F-1.03'),'Selected request requirements');
 check(!str_contains(file_get_contents(__DIR__.'/../public/user/ai_chat_faq.php'),'feedback'),'Rating endpoint removed');
+// Suggestion buttons skip the Claude intent call, so the local topic must be right for every one of them.
+$suggestedTopics=['apply','status','requirements','result','rejected','upload','result','email','status','contact'];
+foreach (asprima_suggested_questions() as $i=>$q) check(asprima_topic($q)===($suggestedTopics[$i] ?? null),'Suggested topic '.$q);
+preg_match('/initialQuestions\s*=\s*\[(.*?)\]/s',file_get_contents(__DIR__.'/../public/user/js/ai_chat_widget.js'),$m);
+preg_match_all("/'([^']+)'/",$m[1] ?? '',$jsQuestions);
+check($jsQuestions[1] && !array_diff($jsQuestions[1],asprima_suggested_questions()),'Widget initial questions listed in asprima_suggested_questions()');
 echo "ASPRIMA: $count checks passed\n";

@@ -43,8 +43,11 @@ function asprima_ai_parse(array $response): ?array
 function asprima_ai_http(array $payload, string $key): ?array
 {
     if (!function_exists('curl_init')) return null;
-    $curl=curl_init('https://api.anthropic.com/v1/messages');
+    // One handle per PHP request: the answer call reuses the intent call's HTTPS connection (no second TLS handshake).
+    static $curl=null;
+    $curl ??= curl_init();
     curl_setopt_array($curl, [
+        CURLOPT_URL=>'https://api.anthropic.com/v1/messages',
         CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_CONNECTTIMEOUT=>5, CURLOPT_TIMEOUT=>20,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
@@ -52,7 +55,7 @@ function asprima_ai_http(array $payload, string $key): ?array
         CURLOPT_HTTPHEADER=>['x-api-key: '.$key, 'anthropic-version: 2023-06-01', 'Content-Type: application/json'],
         CURLOPT_POSTFIELDS=>json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
     ]);
-    $body=curl_exec($curl); $code=(int)curl_getinfo($curl, CURLINFO_HTTP_CODE); curl_close($curl);
+    $body=curl_exec($curl); $code=(int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
     $decoded=is_string($body) ? json_decode($body,true) : null;
     $providerCode=is_array($decoded) ? ($decoded['error']['type'] ?? '') : '';
     $safeCode=is_string($providerCode) && preg_match('/^[a-z_]{1,60}$/D',$providerCode) ? $providerCode : '';

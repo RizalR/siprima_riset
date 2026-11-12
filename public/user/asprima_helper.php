@@ -110,6 +110,18 @@ function asprima_routes(array $account, ?array $request=null): array
     return ['status'=>$url, 'apply'=>'../'.$directory.'/'.$apply];
 }
 
+/**
+ * Exact texts of the widget's suggestion buttons (initialQuestions in js/ai_chat_widget.js and the
+ * 'suggestions' lists below). asprima_topic() classifies these reliably, so ai_chat_faq.php skips the
+ * Claude intent call for them. Keep in sync when a button text changes.
+ */
+function asprima_suggested_questions(): array
+{
+    return ['Bagaimana cara mengajukan permohonan?', 'Apa perkembangan permohonan saya?', 'Apa saja syarat permohonan?',
+        'Bagaimana mendapatkan dokumen hasil?', 'Apa yang perlu saya perbaiki?', 'Bagaimana cara memasukkan berkas?',
+        'Di mana dokumen hasil saya?', 'Dokumen belum masuk email', 'Apa perkembangan terbaru?', 'Bagaimana bertanya kepada petugas?'];
+}
+
 function asprima_topic(string $message): string
 {
     $text=function_exists('mb_strtolower') ? mb_strtolower($message,'UTF-8') : strtolower($message);
