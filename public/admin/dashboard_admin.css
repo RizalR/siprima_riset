@@ -267,6 +267,22 @@
             border-top: 4px solid #ffc107;
         }
 
+
+        /* Kartu kapasitas disk (detail di kapasitas.php) */
+        .card-kapasitas {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            color: inherit;
+            text-decoration: none;
+            background: #dcfce7;
+            border-top: 4px solid #16a34a;
+        }
+        .card-kapasitas.kp-waspada { background: #fef3c7; border-top-color: #d97706; }
+        .card-kapasitas.kp-kritis { background: #fee2e2; border-top-color: #dc2626; }
+        .card-kapasitas .kapasitas-info { font-size: 0.85rem; color: #374151; }
+        .card-kapasitas .kapasitas-app { font-weight: 600; color: #1f2937; }
+        .card-kapasitas .kapasitas-link { margin-top: 6px; font-size: 0.85rem; font-weight: 600; color: #1d4ed8; text-decoration: underline; }
         /* Search & Filter Section */
         .control-section {
             background: white;

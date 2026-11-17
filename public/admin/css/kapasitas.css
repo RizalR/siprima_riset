@@ -1,0 +1,30 @@
+/* Halaman Kapasitas Penyimpanan (admin). Komponen dasar memakai css/pengaturan_layanan.css. */
+.kp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.kp-angka { margin: 4px 0 10px; font-size: 28px; font-weight: 700; color: #1e293b; }
+.kp-angka span { font-size: 15px; font-weight: 500; color: #64748b; }
+.kp-meter { display: flex; height: 14px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.kp-meter span { height: 100%; }
+/* Segmen ST PRIMA (biru) tetap terlihat walau porsinya sangat kecil; sisanya warna level disk. */
+.kp-seg-app, .kp-dot-app { background: #2563eb; }
+.kp-seg-app { min-width: 6px; }
+.kp-seg-lain, .kp-dot-lain { background: #16a34a; }
+.kp-waspada .kp-seg-lain, .kp-dot-lain.kp-waspada { background: #d97706; }
+.kp-kritis .kp-seg-lain, .kp-dot-lain.kp-kritis { background: #dc2626; }
+.kp-dot-sisa { background: #e2e8f0; border: 1px solid #cbd5e1; }
+.kp-legend { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.kp-legend li { display: flex; align-items: center; gap: 8px; }
+.kp-legend li span { flex: 1; color: #475569; }
+.kp-legend li strong { flex: none; color: #1e293b; }
+.kp-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.service-settings h2 small { font-size: 14px; font-weight: 500; }
+.service-settings .badge.kp-badge-aman { background: #dcfce7; color: #166534; }
+.service-settings .badge.kp-badge-waspada { background: #fef3c7; color: #92400e; }
+.service-settings .badge.kp-badge-kritis { background: #fee2e2; color: #991b1b; }
+.kp-list { list-style: none; margin: 0; padding: 0; }
+.kp-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+.kp-list li span:last-child { flex: none; color: #475569; }
+.kp-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.kp-head .actions { margin: 0; }
+.kp-porsi { width: 80px; height: 8px; margin-bottom: 4px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.kp-porsi span { display: block; height: 100%; background: #3498db; }
+.kp-sub td { background: #f8fafc; }
