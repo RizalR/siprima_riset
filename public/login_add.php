@@ -41,7 +41,7 @@ $show_service_notice = !$service_hours['is_open'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - ST PRIMA</title>
-    <link rel="stylesheet" href="assets/css/login_pasutri_ahlak.css">
+    <link rel="stylesheet" href="assets/css/login_pasutri_ahlak.css?v=20261117-1">
     <link rel="icon" type="image/png" href="assets/prima1.png">
     
 </head>
@@ -65,7 +65,7 @@ $show_service_notice = !$service_hours['is_open'];
     <div class="login-box">
         <!-- GAMBAR ADD DAN LINE - HANYA ICON -->
         <div class="logo-images-container">
-            <img src="../assets/add.png" 
+            <img src="assets/petugas/add.png"
                  alt="ADD" 
                  class="logo-image">
                 </div>

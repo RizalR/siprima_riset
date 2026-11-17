@@ -58,6 +58,22 @@ $login_types = [
     'dasawisma' => 'SIP PKK - Sistem Informasi Pelaporan Peristiwa Kependudukan Kolaboratif'
 ];
 $system_name = $login_types[$login_type] ?? $login_types['general'];
+// Logo atas: login petugas memakai logo inovasinya; login umum tetap logo ST PRIMA.
+$login_logo = [
+    'kua' => ['assets/petugas/pasutri.png', 'Logo PASUTRI'],
+    'puskesmas' => ['assets/petugas/ahlak.png', 'Logo AHLAK'],
+    'rs' => ['assets/petugas/st-sehati.png', 'Logo ST SEHATI'],
+    'dasawisma' => ['assets/petugas/sip-pkk.png', 'Logo SIP PKK'],
+][$login_type] ?? ['assets/prima1.png', 'ST PRIMA Logo'];
+// Tema warna sesuai logo: [utama, akhir gradien, hover, latar lembut, latar lebih lembut, RGB utama, latar halaman].
+// RS: merah dan biru dipisah latar gelap (seperti logonya) agar tidak bercampur menjadi ungu.
+$login_theme = [
+    'kua' => ['#2e6b34', '#1b4020', '#234f27', '#e8f3e3', '#f3f9ef', '46, 107, 52', 'linear-gradient(135deg, #2e6b34 0%, #1b4020 100%)'],
+    'puskesmas' => ['#0b7a6b', '#0b5f63', '#086256', '#dff5f0', '#effaf7', '11, 122, 107', 'linear-gradient(135deg, #0f8f7e 0%, #0b5f63 100%)'],
+    'rs' => ['#1d4ed8', '#1e3a8a', '#1e40af', '#e0e7ff', '#eef2ff', '29, 78, 216', 'linear-gradient(135deg, #b91c1c 0%, #111827 50%, #1d4ed8 100%)'],
+    'dasawisma' => ['#1e3a8a', '#0f2557', '#172f70', '#e0e7ff', '#eef2ff', '30, 58, 138', 'linear-gradient(135deg, #1e3a8a 0%, #0f2557 100%)'],
+][$login_type] ?? ['#0b6e72', '#063b40', '#075257', '#e3f2f1', '#f0f8f7', '11, 110, 114', 'linear-gradient(135deg, #0b6e72 0%, #063b40 100%)'];
+$login_theme = array_map(function ($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }, $login_theme);
 $throttle_status = login_throttle_status($username_value);
 $show_captcha = $throttle_status['requires_captcha'];
 $captcha_question = $show_captcha ? login_captcha_prepare() : '';
@@ -77,6 +93,12 @@ $show_service_notice = !$service_hours['is_open']
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - ST PRIMA</title>
     <style>
+        :root {
+            --c: <?= $login_theme[0] ?>; --c2: <?= $login_theme[1] ?>; --c-hover: <?= $login_theme[2] ?>;
+            --c-soft: <?= $login_theme[3] ?>; --c-softer: <?= $login_theme[4] ?>; --c-rgb: <?= $login_theme[5] ?>;
+            --bg: <?= $login_theme[6] ?>;
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -85,7 +107,7 @@ $show_service_notice = !$service_hours['is_open']
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--bg);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -110,8 +132,8 @@ $show_service_notice = !$service_hours['is_open']
         .brand-icon {
             font-size: 22px;
             font-weight: 700;
-            color: #4f46e5;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: var(--c);
+            background: linear-gradient(135deg, var(--c), var(--c2));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -127,7 +149,7 @@ $show_service_notice = !$service_hours['is_open']
             display: flex;
             align-items: center;
             gap: 8px;
-            background: #4f46e5;
+            background: var(--c);
             color: white;
             padding: 8px 16px;
             border-radius: 8px;
@@ -138,7 +160,7 @@ $show_service_notice = !$service_hours['is_open']
         }
 
         .btn-home:hover {
-            background: #4338ca;
+            background: var(--c-hover);
             transform: translateY(-1px);
         }
 
@@ -183,7 +205,7 @@ $show_service_notice = !$service_hours['is_open']
             border-radius: 50%;
             object-fit: cover;
             margin-bottom: 15px;
-            border: 3px solid #4f46e5;
+            border: 3px solid var(--c);
             padding: 5px;
         }
 
@@ -193,7 +215,7 @@ $show_service_notice = !$service_hours['is_open']
             font-size: 28px;
             font-weight: 700;
             margin-bottom: 8px;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            background: linear-gradient(135deg, var(--c), var(--c2));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -208,12 +230,12 @@ $show_service_notice = !$service_hours['is_open']
 
         .system-type {
             text-align: center;
-            color: #4f46e5;
+            color: var(--c);
             font-weight: 600;
             margin-bottom: 25px;
             font-size: 14px;
             padding: 8px 16px;
-            background: #eef2ff;
+            background: var(--c-soft);
             border-radius: 8px;
             display: inline-block;
             margin: 0 auto 25px;
@@ -291,7 +313,7 @@ $show_service_notice = !$service_hours['is_open']
             border-radius: 8px;
             padding: 15px;
             margin-top: 10px;
-            border-left: 4px solid #4f46e5;
+            border-left: 4px solid var(--c);
         }
 
         .suggestion-box strong {
@@ -319,11 +341,11 @@ $show_service_notice = !$service_hours['is_open']
             content: "•";
             position: absolute;
             left: 0;
-            color: #4f46e5;
+            color: var(--c);
         }
 
         .suggestion-box a {
-            color: #4f46e5;
+            color: var(--c);
             text-decoration: none;
             font-weight: 500;
         }
@@ -364,8 +386,8 @@ $show_service_notice = !$service_hours['is_open']
 
         input:focus {
             outline: none;
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            border-color: var(--c);
+            box-shadow: 0 0 0 3px rgba(var(--c-rgb), 0.1);
         }
 
         input.error {
@@ -397,7 +419,7 @@ $show_service_notice = !$service_hours['is_open']
         }
 
         .toggle:hover {
-            color: #4f46e5;
+            color: var(--c);
         }
 
         .validation-error {
@@ -409,7 +431,7 @@ $show_service_notice = !$service_hours['is_open']
 
         /* Button Styles */
         .btn-login {
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            background: linear-gradient(135deg, var(--c), var(--c2));
             color: white;
             padding: 16px;
             border: none;
@@ -423,7 +445,7 @@ $show_service_notice = !$service_hours['is_open']
 
         .btn-login:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(79, 70, 229, 0.2);
+            box-shadow: 0 10px 20px rgba(var(--c-rgb), 0.2);
         }
 
         .btn-login:active {
@@ -439,14 +461,14 @@ $show_service_notice = !$service_hours['is_open']
         }
 
         .footer-text a {
-            color: #4f46e5;
+            color: var(--c);
             text-decoration: none;
             font-weight: 600;
             transition: color 0.3s ease;
         }
 
         .footer-text a:hover {
-            color: #7c3aed;
+            color: var(--c2);
             text-decoration: underline;
         }
 
@@ -472,9 +494,9 @@ $show_service_notice = !$service_hours['is_open']
         }
 
         .btn-login-option:hover {
-            border-color: #4f46e5;
-            color: #4f46e5;
-            background: #f5f3ff;
+            border-color: var(--c);
+            color: var(--c);
+            background: var(--c-softer);
         }
 
         /* Responsive */
@@ -543,7 +565,7 @@ $show_service_notice = !$service_hours['is_open']
 <div class="login-container">
     <div class="login-box">
         <div class="login-logo">
-            <img src="assets/prima1.png" alt="ST PRIMA Logo" class="login-logo-img" onerror="this.style.display='none'">
+            <img src="<?= htmlspecialchars($login_logo[0], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($login_logo[1], ENT_QUOTES, 'UTF-8') ?>" class="login-logo-img" onerror="this.style.display='none'">
         </div>
 
         <h2>Login</h2>
@@ -624,7 +646,7 @@ $show_service_notice = !$service_hours['is_open']
             </div>
         <?php endif; ?>
 
-        <form action="proses_login.php<?= $login_type !== 'general' ? '?type=' . $login_type : '' ?>" method="POST" id="loginForm">
+        <form action="proses_login.php<?= in_array($login_type, ['petugas_desa', 'kua', 'puskesmas', 'rs', 'dasawisma'], true) ? '?type=' . htmlspecialchars($login_type, ENT_QUOTES, 'UTF-8') : '' ?>" method="POST" id="loginForm">
             <?php echo csrf_input(); ?>
             <div>
                 <label for="nikInput">NIK</label>
