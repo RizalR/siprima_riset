@@ -61,7 +61,7 @@ final class LaporanRepository
         );
     }
 
-    // Konsultasi Data hanya dihitung untuk kartu ringkasan; proses_cek disetarakan dengan diproses agar filter status berlaku.
+    // Konsultasi Data dihitung untuk kartu ringkasan dan statistik per lokasi; proses_cek disetarakan dengan diproses agar filter status berlaku.
     public function konsultasiStats(LaporanFilter $filter): array
     {
         [$where, $types, $values] = $this->where($filter);
@@ -70,12 +70,7 @@ final class LaporanRepository
                     COALESCE(SUM(status = 'diajukan'), 0) AS diajukan,
                     COALESCE(SUM(status = 'diproses'), 0) AS proses_cek,
                     COALESCE(SUM(status = 'selesai'), 0) AS selesai
-             FROM (
-                SELECT created_at, 'Konsultasi Data' AS jenis_dokumen,
-                       IF(status = 'proses_cek', 'diproses', status) AS status,
-                       nama_dicek AS judul, nik_dicek AS nik
-                FROM tb_konsultasi_data
-             ) laporan {$where}",
+             FROM ({$this->konsultasiSql()}) laporan {$where}",
             $types,
             $values
         );
@@ -84,6 +79,24 @@ final class LaporanRepository
             $stats[$key] = (int)($row[$key] ?? 0);
         }
         return $stats;
+    }
+
+    public function konsultasiLocationRows(LaporanFilter $filter): array
+    {
+        [$where, $types, $values] = $this->where($filter);
+        return $this->allRows(
+            "SELECT nama_kecamatan, nama_desa, status FROM ({$this->konsultasiSql()}) laporan {$where}",
+            $types,
+            $values
+        );
+    }
+
+    private function konsultasiSql(): string
+    {
+        return "SELECT created_at, 'Konsultasi Data' AS jenis_dokumen,
+                       IF(status = 'proses_cek', 'diproses', status) AS status,
+                       nama_dicek AS judul, nik_dicek AS nik, nama_kecamatan, nama_desa
+                FROM tb_konsultasi_data";
     }
 
     public function locationAndRoleRows(LaporanFilter $filter): array

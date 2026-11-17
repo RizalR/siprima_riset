@@ -302,86 +302,61 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                 <?php endforeach; ?>
             </div>
 
-            <!-- Statistik Tambahan -->
+            <!-- Statistik Per Kecamatan & Per Desa, dipisah per kategori (tab) -->
+            <?php
+            $lokasi_sections = [
+                'kecamatan' => ['judul' => 'Statistik Per Kecamatan', 'ikon' => 'fa-map-marked-alt', 'kolom' => 'Kecamatan', 'data' => $stats_per_kecamatan, 'ikon_kosong' => 'fa-map'],
+                'desa' => ['judul' => 'Statistik Per Desa', 'ikon' => 'fa-city', 'kolom' => 'Desa (Kecamatan)', 'data' => $stats_per_desa, 'ikon_kosong' => 'fa-home'],
+            ];
+            foreach ($lokasi_sections as $lokasi_id => $lokasi):
+            ?>
             <div class="table-section">
-                <h3><i class="fas fa-map-marked-alt"></i> Statistik Per Kecamatan</h3>
-                <?php if (empty($stats_per_kecamatan)): ?>
-                    <div class="empty-state">
-                        <i class="fas fa-map"></i>
-                        <h4>Tidak ada data kecamatan</h4>
-                        <p>Belum ada data untuk periode yang dipilih.</p>
+                <h3><i class="fas <?= esc($lokasi['ikon']) ?>"></i> <?= esc($lokasi['judul']) ?></h3>
+                <div class="lokasi-tabs" role="tablist" aria-label="Kategori <?= esc($lokasi['judul']) ?>">
+                    <?php $tab_pertama = true; foreach ($kategori_lokasi as $kat => $info): ?>
+                        <button type="button" class="lokasi-tab kat-<?= esc($kat) ?>" role="tab"
+                                id="tab-<?= esc($lokasi_id . '-' . $kat) ?>" aria-controls="panel-<?= esc($lokasi_id . '-' . $kat) ?>"
+                                aria-selected="<?= $tab_pertama ? 'true' : 'false' ?>" tabindex="<?= $tab_pertama ? '0' : '-1' ?>">
+                            <i class="fas <?= esc($info['ikon']) ?>" aria-hidden="true"></i> <?= esc($info['label']) ?>
+                            <span class="jumlah"><?= (int)array_sum(array_column($lokasi['data'][$kat], 'total')) ?></span>
+                        </button>
+                    <?php $tab_pertama = false; endforeach; ?>
+                </div>
+                <?php foreach ($kategori_lokasi as $kat => $info): $baris_lokasi = $lokasi['data'][$kat]; ?>
+                    <div class="lokasi-panel" role="tabpanel" id="panel-<?= esc($lokasi_id . '-' . $kat) ?>" aria-labelledby="tab-<?= esc($lokasi_id . '-' . $kat) ?>">
+                        <?php if ((int)array_sum(array_column($baris_lokasi, 'total')) === 0): ?>
+                            <div class="empty-state">
+                                <i class="fas <?= esc($lokasi['ikon_kosong']) ?>"></i>
+                                <h4>Tidak ada data <?= esc($info['label']) ?></h4>
+                                <p>Belum ada data untuk periode yang dipilih.</p>
+                            </div>
+                        <?php else: ?>
+                            <div class="table-container section-scroll" tabindex="0" aria-label="<?= esc($lokasi['judul'] . ' - ' . $info['label']) ?>">
+                                <table>
+                                    <caption class="lokasi-caption"><?= esc($info['label']) ?></caption>
+                                    <thead>
+                                        <tr>
+                                            <th><?= esc($lokasi['kolom']) ?></th>
+                                            <th>Total</th>
+                                            <?php foreach ($info['kolom'] as $label_status): ?><th><?= esc($label_status) ?></th><?php endforeach; ?>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($baris_lokasi as $nama_lokasi => $stat_lokasi): ?>
+                                            <tr>
+                                                <td><strong><?= esc($lokasi_id === 'kecamatan' ? $nama_lokasi : $stat_lokasi['label']) ?></strong></td>
+                                                <td><?= (int)$stat_lokasi['total'] ?></td>
+                                                <?php foreach (array_keys($info['kolom']) as $kunci_status): ?><td><?= (int)$stat_lokasi[$kunci_status] ?></td><?php endforeach; ?>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
                     </div>
-                <?php else: ?>
-                    <div class="table-container section-scroll" style="max-height: 430px; overflow-x: auto; overflow-y: scroll;" tabindex="0" aria-label="Daftar semua kecamatan">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Kecamatan</th>
-                                    <th>Total</th>
-                                    <th>Diajukan</th>
-                                    <th>Diproses</th>
-                                    <th>Selesai</th>
-                                    <th>Ditolak</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php 
-                                foreach ($stats_per_kecamatan as $kecamatan => $kec_stat):
-                                ?>
-                                    <tr>
-                                        <td><strong><?= esc($kecamatan) ?></strong></td>
-                                        <td><?= $kec_stat['total'] ?></td>
-                                        <td><?= $kec_stat['diajukan'] ?></td>
-                                        <td><?= $kec_stat['diproses'] ?></td>
-                                        <td><?= $kec_stat['selesai'] ?></td>
-                                        <td><?= $kec_stat['ditolak'] ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </div>
-
-            <div class="table-section">
-                <h3><i class="fas fa-city"></i> Statistik Per Desa</h3>
-                <?php if (empty($stats_per_desa)): ?>
-                    <div class="empty-state">
-                        <i class="fas fa-home"></i>
-                        <h4>Tidak ada data desa</h4>
-                        <p>Belum ada data untuk periode yang dipilih.</p>
-                    </div>
-                <?php else: ?>
-                    <div class="table-container section-scroll" style="max-height: 430px; overflow-x: auto; overflow-y: scroll;" tabindex="0" aria-label="Daftar semua desa">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Desa (Kecamatan)</th>
-                                    <th>Total</th>
-                                    <th>Diajukan</th>
-                                    <th>Diproses</th>
-                                    <th>Selesai</th>
-                                    <th>Ditolak</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php 
-                                foreach ($stats_per_desa as $desa_stat):
-                                ?>
-                                    <tr>
-                                        <td><strong><?= esc($desa_stat['label']) ?></strong></td>
-                                        <td><?= $desa_stat['total'] ?></td>
-                                        <td><?= $desa_stat['diajukan'] ?></td>
-                                        <td><?= $desa_stat['diproses'] ?></td>
-                                        <td><?= $desa_stat['selesai'] ?></td>
-                                        <td><?= $desa_stat['ditolak'] ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
-            </div>
+            <?php endforeach; ?>
 
             <div class="table-section">
                 <h3><i class="fas fa-users"></i> Permohonan Online &amp; Petugas Desa Per Kecamatan</h3>
@@ -1233,6 +1208,32 @@ document.addEventListener('DOMContentLoaded', function() {
             sidebar.classList.remove('open');
         }
         permintaanChart.resize();
+    });
+});
+
+// Tab kategori pada Statistik Per Kecamatan/Desa. Tanpa JS semua panel tetap tampil.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.lokasi-tabs').forEach(function (list) {
+        const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+        const show = function (tab, focus) {
+            tabs.forEach(function (t) {
+                const active = t === tab;
+                t.setAttribute('aria-selected', active ? 'true' : 'false');
+                t.tabIndex = active ? 0 : -1;
+                document.getElementById(t.getAttribute('aria-controls')).hidden = !active;
+            });
+            if (focus) tab.focus();
+        };
+        tabs.forEach(function (tab, i) {
+            tab.addEventListener('click', function () { show(tab, false); });
+            tab.addEventListener('keydown', function (e) {
+                const step = e.key === 'ArrowRight' ? 1 : (e.key === 'ArrowLeft' ? -1 : 0);
+                if (!step) return;
+                e.preventDefault();
+                show(tabs[(i + step + tabs.length) % tabs.length], true);
+            });
+        });
+        show(tabs.find(function (t) { return t.getAttribute('aria-selected') === 'true'; }) || tabs[0], false);
     });
 });
 </script>

@@ -180,27 +180,67 @@ foreach (array_keys(laporanCounter()) as $key) {
     $stats_ringkas['dokumen'][$key] -= $stats_ringkas['cetak_ktp'][$key] + $stats_ringkas['sip_pkk'][$key];
 }
 
-$stats_per_kecamatan = [];
+// Statistik per kecamatan/desa dipisah per kategori, sama dengan kartu ringkasan:
+// Cetak KTP-el dan SIP PKK berdiri sendiri, Konsultasi Data dari tabelnya sendiri, sisanya Permohonan Dokumen.
+$kategori_lokasi = [
+    'dokumen' => ['label' => 'Permohonan Dokumen', 'ikon' => 'fa-file-alt', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
+    'cetak_ktp' => ['label' => 'Cetak KTP-el', 'ikon' => 'fa-id-card', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
+    'konsultasi' => ['label' => 'Konsultasi Data', 'ikon' => 'fa-comments', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Proses Cek', 'selesai' => 'Selesai']],
+    'sip_pkk' => ['label' => 'SIP PKK', 'ikon' => 'fa-users', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
+];
+$kategoriLokasi = static function (string $jenisDokumen): string {
+    return $jenisDokumen === 'Cetak KTP-el' ? 'cetak_ktp' : ($jenisDokumen === 'SIP PKK' ? 'sip_pkk' : 'dokumen');
+};
+
+$kecamatanMaster = [];
 $kecamatanCanonical = [];
 foreach ($laporanRepository->masterKecamatan() as $row) {
     $name = trim((string)$row['nama_kecamatan']);
     if ($name !== '') {
-        $stats_per_kecamatan[$name] = laporanCounter();
+        $kecamatanMaster[] = $name;
         $kecamatanCanonical[strtolower($name)] = $name;
     }
 }
 
-$stats_per_desa = [];
+$desaMaster = [];
 foreach ($laporanRepository->masterDesa() as $row) {
     $desa = trim((string)$row['nama_desa']);
     $kec = trim((string)($row['nama_kecamatan'] ?? '-'));
     if ($desa !== '') {
-        $stats_per_desa[strtolower($kec . '|' . $desa)] = array_merge(
-            ['label' => $desa . ' (' . $kec . ')'],
-            laporanCounter()
-        );
+        $desaMaster[strtolower($kec . '|' . $desa)] = $desa . ' (' . $kec . ')';
     }
 }
+
+$stats_per_kecamatan = [];
+$stats_per_desa = [];
+foreach (array_keys($kategori_lokasi) as $kategori) {
+    foreach ($kecamatanMaster as $name) {
+        $stats_per_kecamatan[$kategori][$name] = laporanCounter();
+    }
+    foreach ($desaMaster as $desaKey => $label) {
+        $stats_per_desa[$kategori][$desaKey] = array_merge(['label' => $label], laporanCounter());
+    }
+}
+$hitungLokasi = static function (string $kategori, array $row) use (&$stats_per_kecamatan, &$stats_per_desa, $kecamatanCanonical): string {
+    $status = strtolower((string)($row['status'] ?? ''));
+    $kecamatanRaw = trim((string)($row['nama_kecamatan'] ?? ''));
+    $kecamatan = $kecamatanRaw === ''
+        ? 'Tidak diketahui'
+        : ($kecamatanCanonical[strtolower($kecamatanRaw)] ?? $kecamatanRaw);
+    $desa = trim((string)($row['nama_desa'] ?? '')) ?: 'Tidak diketahui';
+
+    if (!isset($stats_per_kecamatan[$kategori][$kecamatan])) {
+        $stats_per_kecamatan[$kategori][$kecamatan] = laporanCounter();
+    }
+    laporanIncrement($stats_per_kecamatan[$kategori][$kecamatan], $status);
+
+    $desaKey = strtolower($kecamatan . '|' . $desa);
+    if (!isset($stats_per_desa[$kategori][$desaKey])) {
+        $stats_per_desa[$kategori][$desaKey] = array_merge(['label' => $desa . ' (' . $kecamatan . ')'], laporanCounter());
+    }
+    laporanIncrement($stats_per_desa[$kategori][$desaKey], $status);
+    return $kecamatan;
+};
 
 $stats_per_role = [
     'user' => array_merge(['label' => 'User'], laporanCounter()),
@@ -212,7 +252,7 @@ $stats_online_desa_per_kecamatan = [];
 $stats_ahlak_per_kecamatan = [];
 $stats_st_sehati_per_kecamatan = [];
 $stats_st_sehati_per_user = [];
-foreach (array_keys($stats_per_kecamatan) as $kecamatan) {
+foreach ($kecamatanMaster as $kecamatan) {
     $stats_pasutri_per_kecamatan[$kecamatan] = laporanCounter();
     $stats_online_desa_per_kecamatan[$kecamatan] = laporanCounter();
     $stats_ahlak_per_kecamatan[$kecamatan] = laporanCounter();
@@ -222,24 +262,13 @@ foreach (array_keys($stats_per_kecamatan) as $kecamatan) {
     );
 }
 
+foreach ($laporanRepository->konsultasiLocationRows($laporanFilter) as $row) {
+    $hitungLokasi('konsultasi', $row);
+}
+
 foreach ($laporanRepository->locationAndRoleRows($laporanFilter) as $row) {
     $status = strtolower((string)($row['status'] ?? ''));
-    $kecamatanRaw = trim((string)($row['nama_kecamatan'] ?? ''));
-    $kecamatan = $kecamatanRaw === ''
-        ? 'Tidak diketahui'
-        : ($kecamatanCanonical[strtolower($kecamatanRaw)] ?? $kecamatanRaw);
-    $desa = trim((string)($row['nama_desa'] ?? '')) ?: 'Tidak diketahui';
-
-    if (!isset($stats_per_kecamatan[$kecamatan])) {
-        $stats_per_kecamatan[$kecamatan] = laporanCounter();
-    }
-    laporanIncrement($stats_per_kecamatan[$kecamatan], $status);
-
-    $desaKey = strtolower($kecamatan . '|' . $desa);
-    if (!isset($stats_per_desa[$desaKey])) {
-        $stats_per_desa[$desaKey] = array_merge(['label' => $desa . ' (' . $kecamatan . ')'], laporanCounter());
-    }
-    laporanIncrement($stats_per_desa[$desaKey], $status);
+    $kecamatan = $hitungLokasi($kategoriLokasi((string)($row['jenis_dokumen'] ?? '')), $row);
 
     $role = (string)($row['requester_role'] ?? '');
     if ($role === 'user' && (int)($row['requester_id_kua'] ?? 0) > 0) {
@@ -303,20 +332,19 @@ foreach ($laporanRepository->locationAndRoleRows($laporanFilter) as $row) {
         }
     }
 }
-uksort($stats_per_kecamatan, static function (string $nameA, string $nameB) use ($stats_per_kecamatan): int {
-    $byTotal = $stats_per_kecamatan[$nameB]['total'] <=> $stats_per_kecamatan[$nameA]['total'];
-    return $byTotal !== 0 ? $byTotal : strnatcasecmp($nameA, $nameB);
-});
-uasort($stats_per_desa, static function (array $a, array $b): int {
-    $byTotal = $b['total'] <=> $a['total'];
-    return $byTotal !== 0 ? $byTotal : strnatcasecmp($a['label'], $b['label']);
-});
 $sortProgramKecamatan = static function (array &$data): void {
     uksort($data, static function (string $nameA, string $nameB) use ($data): int {
         $byTotal = $data[$nameB]['total'] <=> $data[$nameA]['total'];
         return $byTotal !== 0 ? $byTotal : strnatcasecmp($nameA, $nameB);
     });
 };
+foreach (array_keys($kategori_lokasi) as $kategori) {
+    $sortProgramKecamatan($stats_per_kecamatan[$kategori]);
+    uasort($stats_per_desa[$kategori], static function (array $a, array $b): int {
+        $byTotal = $b['total'] <=> $a['total'];
+        return $byTotal !== 0 ? $byTotal : strnatcasecmp($a['label'], $b['label']);
+    });
+}
 $sortProgramKecamatan($stats_online_desa_per_kecamatan);
 $sortProgramKecamatan($stats_ahlak_per_kecamatan);
 $sortProgramKecamatan($stats_pasutri_per_kecamatan);
