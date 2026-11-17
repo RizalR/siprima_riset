@@ -342,7 +342,7 @@ elseif ($user['role'] === 'petugas_desa') {
         session_destroy();
         
         // Set pesan error
-        $_SESSION['login_error'] = 'Akun petugas desa Anda belum ditugaskan ke desa manapun. Silakan hubungi administrator untuk penugasan.';
+        $_SESSION['login_error'] = 'Akun Petugas Register Adminduk Anda belum ditugaskan ke desa manapun. Silakan hubungi administrator untuk penugasan.';
         $_SESSION['error_title'] = 'Belum Ditugaskan';
         $_SESSION['error_type'] = 'petugas_no_desa';
         $_SESSION['login_username'] = $username;

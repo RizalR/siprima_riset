@@ -513,7 +513,7 @@ function buatTemplateEmailDiterima($data, $password) {
         <div class="content">
             <p>Halo <strong>$nama</strong>,</p>
             
-            <p>Selamat! Pendaftaran Anda sebagai Petugas Desa telah <strong>diverifikasi dan diterima</strong>.</p>
+            <p>Selamat! Pendaftaran Anda sebagai Petugas Register Adminduk telah <strong>diverifikasi dan diterima</strong>.</p>
             
             <div class="info-box">
                 <h3 style="margin-top: 0; color: #2c3e50;">📋 Detail Pendaftaran</h3>
@@ -628,7 +628,7 @@ function buatTemplateEmailDitolak($data, $alasan) {
         <div class="content">
             <p>Halo <strong>$nama</strong>,</p>
             
-            <p>Kami informasikan bahwa pendaftaran Anda sebagai Petugas Desa <strong>tidak dapat kami terima</strong>.</p>
+            <p>Kami informasikan bahwa pendaftaran Anda sebagai Petugas Register Adminduk <strong>tidak dapat kami terima</strong>.</p>
             
             <div class="reason-box">
                 <h3 style="margin-top: 0; color: #c0392b;">📝 Alasan Penolakan</h3>

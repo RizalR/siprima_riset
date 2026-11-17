@@ -391,7 +391,7 @@ if (isset($koneksi)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Sebagai Petugas Desa - ST PRIMA</title>
+    <title>Daftar Sebagai Petugas Register Adminduk - ST PRIMA</title>
     <link rel="stylesheet" href="assets/css/register.css">
     <style>
         .register-container {
@@ -673,7 +673,7 @@ if (isset($koneksi)) {
             <!-- Halaman Sukses -->
             <div class="success-message">
                 <h3>🎉 Pendaftaran Berhasil!</h3>
-                <p>Terima kasih telah mendaftar sebagai Petugas Desa.</p>
+                <p>Terima kasih telah mendaftar sebagai Petugas Register Adminduk.</p>
                 <p><strong>Kode Pendaftaran Anda:</strong> <span style="font-size: 24px; color: #2c3e50;"><?= $pendaftaran_id ?? '' ?></span></p>
                 
                 <p>Data Anda akan diverifikasi oleh admin dalam waktu 1-3 hari kerja.</p>
@@ -694,8 +694,8 @@ if (isset($koneksi)) {
         <?php else: ?>
             <!-- Form Pendaftaran -->
             <div class="form-header">
-                <h2>Pendaftaran Petugas Desa</h2>
-                <p class="subtitle">Daftar sebagai petugas desa untuk mengelola data kependudukan</p>
+                <h2>Pendaftaran Petugas Register Adminduk</h2>
+                <p class="subtitle">Daftar sebagai Petugas Register Adminduk untuk mengelola data kependudukan</p>
             </div>
             
             <?php if (!empty($errors)): ?>

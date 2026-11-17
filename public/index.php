@@ -61,7 +61,7 @@ $home_layanan = array_diff_key(layanan_aktif_catalog()['umum']['layanan'], ['lap
 $home_wa_url = 'https://api.whatsapp.com/send?phone=6281243425557&text=Sampaikan%20aduan%20anda,%20NAMA:%20%20,%20NIK:%20%20,%20PERMASALAHAN:';
 $home_map_url = 'https://www.google.com/maps/search/?api=1&query=Dinas+Kependudukan+dan+Pencatatan+Sipil+Kabupaten+Gorontalo+Limboto';
 $home_petugas = [
-    ['login_add.php', 'assets/petugas/add.png', 'ADD', 'Petugas Desa'],
+    ['login_add.php', 'assets/petugas/add.png', 'ADD', 'Petugas Register Adminduk'],
     ['login_ahlak.php', 'assets/petugas/ahlak.png', 'AHLAK', 'Petugas Faskes / Puskesmas'],
     ['login_kua.php', 'assets/petugas/pasutri.png', 'PASUTRI', 'Petugas KUA'],
     ['login_dasawisma.php', 'assets/petugas/sip-pkk.png', 'SIP PKK', 'Kader Dasawisma'],
@@ -129,7 +129,7 @@ $home_petugas = [
             <a class="btn btn-masuk" href="login.php">Masuk</a>
             <a class="btn btn-daftar" href="register.php">Daftar Akun</a>
         </div>
-        <p class="hero-petugas" data-load style="--d:380ms"><a href="#petugas-dialog" data-petugas-open>Petugas desa, faskes, KUA, rumah sakit, atau kader dasawisma? Gunakan Portal Petugas</a></p>
+        <p class="hero-petugas" data-load style="--d:380ms"><a href="#petugas-dialog" data-petugas-open>Petugas Register Adminduk, faskes, KUA, rumah sakit, atau kader dasawisma? Gunakan Portal Petugas</a></p>
     </div>
 </section>
 
