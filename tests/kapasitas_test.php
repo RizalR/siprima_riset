@@ -26,8 +26,9 @@ $cache = $root . '/kapasitas.json';
 try {
     check(kapasitas_baca($cache) === null, 'Cache belum ada mengembalikan null');
 
-    $hasil = kapasitas_hitung($cache, $folders, $root);
+    $hasil = kapasitas_hitung($cache, $folders, $root, $root);
     check($hasil['status'] === 'ok', 'Perhitungan berhasil');
+    check($hasil['data']['situs_bytes'] === 3810, 'Folder situs (kuota hosting) dihitung seluruhnya');
     [$a, $b, $c] = $hasil['data']['folders'];
     check($a['bytes'] === 3510 && $a['files'] === 4, 'Folder A: 3510 byte, 4 file');
     check(array_keys($a['sub']) === ['akta', 'kk', '(berkas di folder utama)'], 'Rincian A diurutkan dari terbesar');
@@ -43,7 +44,7 @@ try {
     // Kunci dipegang proses lain -> perhitungan kedua ditolak dan cache tidak berubah.
     $kunci = fopen($cache . '.lock', 'c');
     flock($kunci, LOCK_EX);
-    $proses = proc_open([PHP_BINARY, '-r', 'require $argv[1]; echo json_encode(kapasitas_hitung($argv[2], [], $argv[3]));',
+    $proses = proc_open([PHP_BINARY, '-r', 'require $argv[1]; echo json_encode(kapasitas_hitung($argv[2], [], $argv[3], $argv[3]));',
         __DIR__ . '/../app/Monitoring/kapasitas.php', $cache, $root], [1 => ['pipe', 'w']], $pipes);
     $keluaran = stream_get_contents($pipes[1]);
     fclose($pipes[1]);
@@ -53,20 +54,20 @@ try {
     check(json_decode($keluaran, true) === ['status' => 'berjalan'], 'Perhitungan bersamaan ditolak');
     check(kapasitas_baca($cache)['total_bytes'] === 3810, 'Cache tidak tertimpa saat ditolak');
 
-    $diskUji = ['total' => 10000.0, 'terpakai' => 8000.0, 'sisa' => 2000.0, 'persen' => 80.0, 'level' => 'waspada'];
-    check(kapasitas_pemakaian_app(['total_bytes' => 400], ['total' => 100], $diskUji) === ['bytes' => 500, 'persen' => 5.0, 'lengkap' => true],
-        'Pemakaian ST PRIMA = berkas + database, persen terhadap disk');
-    check(kapasitas_pemakaian_app(null, ['total' => 100], $diskUji)['lengkap'] === false, 'Berkas belum dihitung ditandai tidak lengkap');
-    check(kapasitas_pemakaian_app(['total_bytes' => 400], null, null) === ['bytes' => 400, 'persen' => null, 'lengkap' => true],
-        'Tanpa data disk/database tetap aman');
+    $kuota = kapasitas_kuota(['total_bytes' => 400, 'situs_bytes' => 1000], ['total' => 200], 10000);
+    check($kuota['terpakai'] === 1200 && $kuota['persen'] === 12.0 && $kuota['sisa'] == 8800 && $kuota['level'] === 'aman',
+        'Kuota = folder situs + database');
+    check($kuota['berkas'] === 400 && $kuota['database'] === 200 && $kuota['lainnya'] === 600, 'Rincian kuota: berkas, database, lainnya');
+    $penuh = kapasitas_kuota(['total_bytes' => 9000, 'situs_bytes' => 9500], ['total' => 1000], 10000);
+    check($penuh['persen'] === 105.0 && $penuh['sisa'] == 0 && $penuh['level'] === 'kritis', 'Kuota terlampaui: sisa 0, kritis');
+    check(kapasitas_kuota(['total_bytes' => 400], ['total' => 200]) === null, 'Cache lama tanpa folder situs -> perlu hitung ulang');
+    check(kapasitas_kuota(null, null) === null, 'Belum pernah dihitung -> null');
+    check(kapasitas_kuota(['total_bytes' => 0, 'situs_bytes' => 0], null)['kuota'] == 11 * 1024 ** 3, 'Kuota bawaan 11 GB');
 
     check(kapasitas_format_bytes(512) === '512 B', 'Format byte');
     check(kapasitas_format_bytes(1536) === '1,5 KB', 'Format KB');
     check(kapasitas_format_bytes(5 * 1024 ** 3) === '5,0 GB', 'Format GB');
     check(kapasitas_level(79.9) === 'aman' && kapasitas_level(80) === 'waspada' && kapasitas_level(90) === 'kritis', 'Ambang 80% / 90%');
-
-    $disk = kapasitas_disk($root);
-    check($disk === null || ($disk['total'] > 0 && abs($disk['terpakai'] + $disk['sisa'] - $disk['total']) < 1), 'Data disk konsisten');
 } finally {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
     foreach ($it as $f) {

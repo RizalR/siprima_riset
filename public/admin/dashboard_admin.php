@@ -21,10 +21,8 @@ error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 include __DIR__ . '/../../app/config/koneksi.php';
 include __DIR__ . '/../../app/middleware/admin_only.php';
 require_once __DIR__ . '/../../app/Monitoring/kapasitas.php';
-// Kartu kapasitas: disk dibaca langsung (instan) + 1 query ukuran database + hasil hitungan berkas tersimpan.
-$kapasitas_disk = kapasitas_disk();
-$kapasitas_db = kapasitas_database($koneksi);
-$kapasitas_app = kapasitas_pemakaian_app(kapasitas_baca(), $kapasitas_db, $kapasitas_disk);
+// Kartu kuota hosting: hasil hitungan folder situs tersimpan + 1 query ukuran database (tanpa menelusuri file).
+$kapasitas_kuota = kapasitas_kuota(kapasitas_baca(), kapasitas_database($koneksi));
 
 $current_admin_id = (int)($_SESSION['id_user'] ?? ($_SESSION['user_id'] ?? 0));
 $csrf_token_value = function_exists('csrf_token') ? csrf_token() : '';
@@ -380,18 +378,16 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                     <h3>User Reguler</h3>
                     <p><?= number_format($stats['user']) ?></p>
                 </div>
-                <a class="card card-kapasitas kp-<?= esc($kapasitas_disk['level'] ?? 'aman') ?>" href="kapasitas.php">
-                    <h3>Disk Server</h3>
-                    <?php if ($kapasitas_disk): ?>
-                        <p><?= esc(number_format($kapasitas_disk['persen'], 1, ',', '.')) ?>%</p>
-                        <span class="kapasitas-info">Seluruh server · sisa <?= esc(kapasitas_format_bytes($kapasitas_disk['sisa'])) ?> dari <?= esc(kapasitas_format_bytes($kapasitas_disk['total'])) ?></span>
+                <a class="card card-kapasitas kp-<?= esc($kapasitas_kuota['level'] ?? 'aman') ?>" href="kapasitas.php">
+                    <h3>Kuota Hosting</h3>
+                    <?php if ($kapasitas_kuota): ?>
+                        <p><?= esc(number_format($kapasitas_kuota['persen'], 1, ',', '.')) ?>%</p>
+                        <span class="kapasitas-info kapasitas-app">Terpakai <?= esc(kapasitas_format_bytes($kapasitas_kuota['terpakai'])) ?> dari <?= esc(kapasitas_format_bytes($kapasitas_kuota['kuota'])) ?></span>
+                        <span class="kapasitas-info">Sisa <?= esc(kapasitas_format_bytes($kapasitas_kuota['sisa'])) ?></span>
                     <?php else: ?>
                         <p>–</p>
-                        <span class="kapasitas-info">Disk tidak dapat dibaca</span>
+                        <span class="kapasitas-info">Belum dihitung. Buka detail lalu tekan Hitung ulang.</span>
                     <?php endif; ?>
-                    <span class="kapasitas-info kapasitas-app">Dipakai ST PRIMA: <?= $kapasitas_app['lengkap']
-                        ? esc(kapasitas_format_bytes($kapasitas_app['bytes'])) . ($kapasitas_app['persen'] !== null ? ' (' . esc(number_format($kapasitas_app['persen'], 1, ',', '.')) . '% dari disk)' : '')
-                        : 'belum dihitung' ?></span>
                     <span class="kapasitas-link">Lihat detail</span>
                 </a>
             </div>

@@ -18,4 +18,7 @@ $data = $hasil['data'];
 foreach ($data['folders'] as $folder) {
     printf("%-40s %10s %8d file%s\n", $folder['label'], kapasitas_format_bytes($folder['bytes']), $folder['files'], $folder['ada'] ? '' : ' (tidak ada)');
 }
-printf("%-40s %10s %8d file\nSelesai dalam %s detik.\n", 'TOTAL', kapasitas_format_bytes($data['total_bytes']), $data['total_files'], $data['durasi_detik']);
+printf("%-40s %10s %8d file\n", 'TOTAL berkas di atas', kapasitas_format_bytes($data['total_bytes']), $data['total_files']);
+printf("%-40s %10s %8d file (%.1f%% dari kuota %d GB, belum termasuk database)\n", 'SELURUH folder situs',
+    kapasitas_format_bytes($data['situs_bytes']), $data['situs_files'], $data['situs_bytes'] / (KAPASITAS_KUOTA_GB * 1024 ** 3) * 100, KAPASITAS_KUOTA_GB);
+printf("Selesai dalam %s detik.\n", $data['durasi_detik']);

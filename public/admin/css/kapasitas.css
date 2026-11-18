@@ -4,12 +4,10 @@
 .kp-angka span { font-size: 15px; font-weight: 500; color: #64748b; }
 .kp-meter { display: flex; height: 14px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .kp-meter span { height: 100%; }
-/* Segmen ST PRIMA (biru) tetap terlihat walau porsinya sangat kecil; sisanya warna level disk. */
-.kp-seg-app, .kp-dot-app { background: #2563eb; }
-.kp-seg-app { min-width: 6px; }
-.kp-seg-lain, .kp-dot-lain { background: #16a34a; }
-.kp-waspada .kp-seg-lain, .kp-dot-lain.kp-waspada { background: #d97706; }
-.kp-kritis .kp-seg-lain, .kp-dot-lain.kp-kritis { background: #dc2626; }
+/* Segmen kuota hosting: berkas ST PRIMA, database, isi lain folder situs. Level ditunjukkan badge. */
+.kp-seg-berkas, .kp-dot-berkas { background: #2563eb; }
+.kp-seg-db, .kp-dot-db { background: #0d9488; }
+.kp-seg-lain, .kp-dot-lain { background: #94a3b8; }
 .kp-dot-sisa { background: #e2e8f0; border: 1px solid #cbd5e1; }
 .kp-legend { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .kp-legend li { display: flex; align-items: center; gap: 8px; }

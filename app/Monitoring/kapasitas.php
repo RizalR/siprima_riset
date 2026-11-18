@@ -1,9 +1,13 @@
 <?php
 // Monitoring kapasitas penyimpanan untuk admin.
-// - Disk server dan ukuran database dibaca langsung (cepat).
-// - Ukuran folder unggahan butuh menelusuri semua file, jadi HANYA dihitung oleh cron
+// - Ukuran database dibaca langsung (cepat).
+// - Ukuran folder situs & unggahan butuh menelusuri semua file, jadi HANYA dihitung oleh cron
 //   (tools/hitung_kapasitas.php) atau tombol "Hitung ulang" admin, lalu disimpan ke
 //   storage/kapasitas.json (storage/ ditolak untuk akses web). Halaman cukup membaca file itu.
+// - Batas utama adalah KUOTA HOSTING (paket CyberPanel), bukan disk fisik server.
+
+// Kuota paket hosting situs ini (GB). Ubah bila paket hosting diganti.
+const KAPASITAS_KUOTA_GB = 11;
 
 function kapasitas_root(): string
 {
@@ -47,20 +51,6 @@ function kapasitas_format_bytes(float $bytes): string
         $i++;
     }
     return number_format($bytes, $i === 0 ? 0 : 1, ',', '.') . ' ' . $units[$i];
-}
-
-// Disk partisi tempat aplikasi berada. null bila fungsi disk dimatikan hosting.
-function kapasitas_disk(?string $path = null): ?array
-{
-    $path = $path ?? kapasitas_root();
-    $total = @disk_total_space($path);
-    $free = @disk_free_space($path);
-    if (!is_float($total) || !is_float($free) || $total <= 0) {
-        return null;
-    }
-    $used = $total - $free;
-    $persen = round($used / $total * 100, 1);
-    return ['total' => $total, 'terpakai' => $used, 'sisa' => $free, 'persen' => $persen, 'level' => kapasitas_level($persen)];
 }
 
 // Ukuran database aktif dan 5 tabel terbesar. null bila tidak dapat dibaca.
@@ -114,12 +104,14 @@ function kapasitas_ukur_folder(string $path, bool $rinci): ?array
 }
 
 // Menelusuri semua folder lalu menyimpan hasil ke cache.
+// $situsRoot = folder situs yang dihitung kuota hosting (default: induk public_html, mis. /home/<situs>).
 // Mengembalikan ['status' => 'ok', 'data' => ...] atau ['status' => 'berjalan'] bila perhitungan lain sedang jalan.
-function kapasitas_hitung(?string $cacheFile = null, ?array $folders = null, ?string $root = null): array
+function kapasitas_hitung(?string $cacheFile = null, ?array $folders = null, ?string $root = null, ?string $situsRoot = null): array
 {
     $cacheFile = $cacheFile ?? kapasitas_cache_file();
     $folders = $folders ?? kapasitas_folders();
     $root = $root ?? kapasitas_root();
+    $situsRoot = $situsRoot ?? dirname($root);
 
     $lock = fopen($cacheFile . '.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
@@ -138,6 +130,10 @@ function kapasitas_hitung(?string $cacheFile = null, ?array $folders = null, ?st
             $data['total_bytes'] += $ukur['bytes'] ?? 0;
             $data['total_files'] += $ukur['files'] ?? 0;
         }
+        // Seluruh isi folder situs (kode, unggahan, backup, log) = yang dihitung kuota hosting.
+        $situs = kapasitas_ukur_folder($situsRoot, false);
+        $data['situs_bytes'] = $situs['bytes'] ?? 0;
+        $data['situs_files'] = $situs['files'] ?? 0;
         $data['durasi_detik'] = round(microtime(true) - $mulai, 2);
 
         $tmp = $cacheFile . '.tmp';
@@ -151,15 +147,28 @@ function kapasitas_hitung(?string $cacheFile = null, ?array $folders = null, ?st
     }
 }
 
-// Pemakaian khusus ST PRIMA = berkas (hasil hitungan tersimpan) + database, dan porsinya terhadap disk server.
-// 'lengkap' false bila ukuran berkas belum pernah dihitung (angka hanya berisi database).
-function kapasitas_pemakaian_app(?array $cache, ?array $database, ?array $disk): array
+// Pemakaian kuota hosting = seluruh folder situs (hasil hitungan tersimpan) + database.
+// Database dimasukkan agar peringatan tidak terlambat walau hosting mungkin tidak menghitungnya.
+// null bila folder situs belum pernah dihitung (cache lama/kosong) -> admin perlu "Hitung ulang".
+function kapasitas_kuota(?array $cache, ?array $database, float $kuotaBytes = KAPASITAS_KUOTA_GB * 1024 ** 3): ?array
 {
-    $bytes = (int)($cache['total_bytes'] ?? 0) + (int)($database['total'] ?? 0);
+    if (!isset($cache['situs_bytes'])) {
+        return null;
+    }
+    $berkas = (int)$cache['total_bytes'];
+    $db = (int)($database['total'] ?? 0);
+    $terpakai = (int)$cache['situs_bytes'] + $db;
+    $persen = round($terpakai / $kuotaBytes * 100, 1);
     return [
-        'bytes' => $bytes,
-        'persen' => $disk ? round($bytes / $disk['total'] * 100, 1) : null,
-        'lengkap' => $cache !== null,
+        'kuota' => $kuotaBytes,
+        'terpakai' => $terpakai,
+        'sisa' => max(0, $kuotaBytes - $terpakai),
+        'persen' => $persen,
+        'level' => kapasitas_level($persen),
+        // Rincian: berkas ST PRIMA (unggahan, backup, log), database, dan sisanya di folder situs (kode aplikasi, dll.).
+        'berkas' => $berkas,
+        'database' => $db,
+        'lainnya' => max(0, (int)$cache['situs_bytes'] - $berkas),
     ];
 }
 

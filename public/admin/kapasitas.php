@@ -30,10 +30,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 $pesan = $_SESSION['kapasitas_pesan'] ?? null;
 unset($_SESSION['kapasitas_pesan']);
-$disk = kapasitas_disk();
 $database = kapasitas_database($koneksi);
 $cache = kapasitas_baca();
-$app = kapasitas_pemakaian_app($cache, $database, $disk);
+$kuota = kapasitas_kuota($cache, $database);
 $level_label = ['aman' => 'Aman', 'waspada' => 'Waspada (≥80%)', 'kritis' => 'Kritis (≥90%)'];
 ?>
 <!doctype html>
@@ -44,7 +43,7 @@ $level_label = ['aman' => 'Aman', 'waspada' => 'Waspada (≥80%)', 'kritis' => '
 <link rel="icon" href="../assets/prima1.png">
 <link rel="stylesheet" href="common.css">
 <link rel="stylesheet" href="css/pengaturan_layanan.css?v=20260907-1">
-<link rel="stylesheet" href="css/kapasitas.css?v=20261117-2">
+<link rel="stylesheet" href="css/kapasitas.css?v=20261118-1">
 </head>
 <body>
 <div class="layout">
@@ -75,7 +74,7 @@ $level_label = ['aman' => 'Aman', 'waspada' => 'Waspada (≥80%)', 'kritis' => '
     <header class="header">
         <div class="left-header">
             <h1 class="title">Kapasitas Penyimpanan</h1>
-            <p class="settings-subtitle">Pemakaian disk server, database, dan berkas unggahan</p>
+            <p class="settings-subtitle">Pemakaian kuota hosting, database, dan berkas unggahan</p>
         </div>
         <div class="user-info">
             <span>Hai, <?= kp_escape($_SESSION['nama'] ?? 'Admin') ?></span>
@@ -87,28 +86,34 @@ $level_label = ['aman' => 'Aman', 'waspada' => 'Waspada (≥80%)', 'kritis' => '
 
 <div class="kp-grid">
     <section class="panel">
-        <h2>Disk server <small class="muted">(seluruh server)</small></h2>
-        <?php if ($disk):
-            $persen_app = min((float)$app['persen'], $disk['persen']);
-            $bytes_lain = max(0, $disk['terpakai'] - $app['bytes']);
-            $fmt_persen = static function (float $persen): string { return number_format($persen, 1, ',', '.') . '%'; };
+        <h2>Kuota hosting</h2>
+        <?php if ($kuota):
+            $fmt_persen = static function (float $bytes) use ($kuota): string { return number_format($bytes / $kuota['kuota'] * 100, 1, ',', '.') . '%'; };
+            // Lebar segmen dibatasi 100% total agar bilah tidak meluap bila kuota terlampaui.
+            $lebar = static function (float $bytes) use ($kuota): float { return round(min(100, $bytes / $kuota['kuota'] * 100), 2); };
+            $rincian = [
+                ['berkas', 'Berkas ST PRIMA (unggahan, backup, log)', $kuota['berkas']],
+                ['db', 'Database', $kuota['database']],
+                ['lain', 'Lainnya di folder situs (kode aplikasi, dll.)', $kuota['lainnya']],
+            ];
         ?>
-            <p class="kp-angka"><?= kp_escape(kapasitas_format_bytes($disk['terpakai'])) ?> <span>dari <?= kp_escape(kapasitas_format_bytes($disk['total'])) ?></span></p>
-            <div class="kp-meter kp-<?= kp_escape($disk['level']) ?>" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= kp_escape($disk['persen']) ?>" aria-label="Disk server terpakai">
-                <span class="kp-seg-app" style="width: <?= kp_escape($persen_app) ?>%"></span><span class="kp-seg-lain" style="width: <?= kp_escape(max(0, min(100, $disk['persen']) - $persen_app)) ?>%"></span>
+            <p class="kp-angka"><?= kp_escape(kapasitas_format_bytes($kuota['terpakai'])) ?> <span>dari <?= kp_escape(kapasitas_format_bytes($kuota['kuota'])) ?></span></p>
+            <div class="kp-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= kp_escape(min(100, $kuota['persen'])) ?>" aria-label="Kuota hosting terpakai">
+                <?php foreach ($rincian as [$kelas, , $bytes]): ?><span class="kp-seg-<?= kp_escape($kelas) ?>" style="width: <?= kp_escape($lebar($bytes)) ?>%"></span><?php endforeach; ?>
             </div>
             <ul class="kp-legend">
-                <li><i class="kp-dot kp-dot-app" aria-hidden="true"></i><span>ST PRIMA (berkas + database)</span>
-                    <strong><?= $app['lengkap'] ? kp_escape(kapasitas_format_bytes($app['bytes']) . ' · ' . $fmt_persen($persen_app)) : 'belum dihitung' ?></strong></li>
-                <li><i class="kp-dot kp-dot-lain kp-<?= kp_escape($disk['level']) ?>" aria-hidden="true"></i><span>Lainnya di server (sistem, aplikasi/situs lain)</span>
-                    <strong><?= kp_escape(kapasitas_format_bytes($bytes_lain) . ' · ' . $fmt_persen(max(0, $disk['persen'] - $persen_app))) ?></strong></li>
-                <li><i class="kp-dot kp-dot-sisa" aria-hidden="true"></i><span>Sisa ruang</span>
-                    <strong><?= kp_escape(kapasitas_format_bytes($disk['sisa']) . ' · ' . $fmt_persen(100 - $disk['persen'])) ?></strong></li>
+                <?php foreach ($rincian as [$kelas, $label, $bytes]): ?>
+                    <li><i class="kp-dot kp-dot-<?= kp_escape($kelas) ?>" aria-hidden="true"></i><span><?= kp_escape($label) ?></span>
+                        <strong><?= kp_escape(kapasitas_format_bytes($bytes) . ' · ' . $fmt_persen($bytes)) ?></strong></li>
+                <?php endforeach; ?>
+                <li><i class="kp-dot kp-dot-sisa" aria-hidden="true"></i><span>Sisa kuota</span>
+                    <strong><?= kp_escape(kapasitas_format_bytes($kuota['sisa']) . ' · ' . $fmt_persen($kuota['sisa'])) ?></strong></li>
             </ul>
-            <p><strong><?= kp_escape($fmt_persen($disk['persen'])) ?> terpakai</strong>
-                <span class="badge kp-badge-<?= kp_escape($disk['level']) ?>"><?= kp_escape($level_label[$disk['level']]) ?></span></p>
+            <p><strong><?= kp_escape(number_format($kuota['persen'], 1, ',', '.')) ?>% terpakai</strong>
+                <span class="badge kp-badge-<?= kp_escape($kuota['level']) ?>"><?= kp_escape($level_label[$kuota['level']]) ?></span></p>
+            <p class="muted">Database ikut dijumlahkan agar peringatan tidak terlambat, walau hosting mungkin menghitungnya terpisah.</p>
         <?php else: ?>
-            <p class="muted">Kapasitas disk tidak dapat dibaca di server ini (fungsi disk dinonaktifkan hosting).</p>
+            <p class="muted">Pemakaian kuota belum dihitung. Tekan <strong>Hitung ulang</strong> di bawah.</p>
         <?php endif; ?>
     </section>
     <section class="panel">

@@ -16,13 +16,32 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['csrf_refresh'] ?? ''
     $freshCsrfToken = csrf_token();
     header('Content-Type: application/json; charset=UTF-8');
 
+    // Diagnosis: apakah browser mengirim cookie sesi yang masih berlaku, dan
+    // apakah server berhasil menyimpan sesi. Hanya status boolean yang dikirim.
+    $sessionCookie = $_COOKIE[session_name()] ?? null;
+    $cookieReceived = is_string($sessionCookie) && $sessionCookie !== '';
+    $sessionResumed = $cookieReceived && hash_equals(session_id(), $sessionCookie);
+
     // Lepaskan session lock sebelum respons dikirim agar permintaan berikutnya
     // dari browser yang sama tidak tertahan.
-    session_write_close();
+    $sessionSaved = session_write_close();
+
+    if (!$sessionResumed || !$sessionSaved) {
+        error_log(sprintf(
+            'SESSION_CHECK path=register cookie=%s resumed=%d saved=%d inapp=%s request_id=%s',
+            $cookieReceived ? 'present' : 'missing',
+            (int)$sessionResumed,
+            (int)$sessionSaved,
+            preg_match('/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'yes' : 'no',
+            siprima_request_id()
+        ));
+    }
 
     echo json_encode([
         'success' => true,
         'csrf_token' => $freshCsrfToken,
+        'cookie_received' => $cookieReceived,
+        'session_saved' => $sessionSaved,
     ], JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -490,7 +509,19 @@ async function requestFreshCsrfToken() {
         throw new Error('Respons token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
     }
 
-    return data.csrf_token;
+    return data;
+}
+
+// Pesan dibedakan antara masalah server (sesi gagal disimpan) dan browser
+// (cookie tidak dikirim balik, umumnya browser bawaan aplikasi/cookie diblokir).
+function sessionProblemMessage(first, second) {
+    if (first.session_saved === false || second.session_saved === false) {
+        return 'Server sedang gagal menyimpan sesi. Silakan coba beberapa saat lagi atau hubungi petugas Disdukcapil.';
+    }
+    if (second.cookie_received === false) {
+        return 'Browser Anda tidak menyimpan cookie. Jika membuka dari WhatsApp/Facebook/Instagram, pilih menu "Buka di browser" (Chrome/Safari), pastikan cookie diizinkan dan tidak memakai mode penyamaran, lalu coba lagi.';
+    }
+    return 'Sesi browser tidak tersimpan. Muat ulang halaman, izinkan cookie untuk situs ini, lalu coba lagi.';
 }
 
 function updateCsrfInput(form, token) {
@@ -599,10 +630,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Dua permintaan berurutan harus menghasilkan token yang sama.
                 // Jika berbeda, cookie/session tidak tersimpan secara konsisten dan
                 // POST sengaja tidak dilakukan agar tidak berakhir dengan 403.
-                const freshToken = await requestFreshCsrfToken();
-                const verifiedToken = await requestFreshCsrfToken();
-                if (freshToken !== verifiedToken) {
-                    throw new Error('Sesi browser tidak tersimpan. Izinkan cookie untuk situs ini atau gunakan browser biasa, lalu coba lagi.');
+                const freshCheck = await requestFreshCsrfToken();
+                const verifiedCheck = await requestFreshCsrfToken();
+                const verifiedToken = verifiedCheck.csrf_token;
+                if (freshCheck.csrf_token !== verifiedToken) {
+                    throw new Error(sessionProblemMessage(freshCheck, verifiedCheck));
                 }
 
                 updateCsrfInput(registerForm, verifiedToken);
