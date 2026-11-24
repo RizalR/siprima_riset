@@ -3,12 +3,6 @@ require_once '../error_handler.php';
 include '../../app/middleware/user_rs_only.php';
 include '../../app/config/koneksi.php';
 
-// Debug log
-error_log("=== rs_formulir.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_rs: " . ($_SESSION['id_rs'] ?? 'N/A'));
-error_log("nama_rs: " . ($_SESSION['nama_rs'] ?? 'N/A'));
-error_log("role: " . $_SESSION['role']);
 
 // Ambil semua formulir dari database
 $query = "SELECT * FROM tb_formulir ORDER BY nama_formulir ASC";
@@ -38,22 +32,6 @@ function getFileIcon($filename) {
         case 'jpeg':
         case 'png': return '🖼️';
         default: return '📎';
-    }
-}
-
-// Fungsi untuk mendapatkan warna badge berdasarkan tipe file
-function getFileBadge($filename) {
-    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-    switch ($ext) {
-        case 'pdf': return 'badge-danger';
-        case 'doc': 
-        case 'docx': return 'badge-primary';
-        case 'xls':
-        case 'xlsx': return 'badge-success';
-        case 'jpg':
-        case 'jpeg':
-        case 'png': return 'badge-info';
-        default: return 'badge-secondary';
     }
 }
 

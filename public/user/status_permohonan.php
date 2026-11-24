@@ -128,7 +128,8 @@ if ($search !== '') {
 
 $stmt = $koneksi->prepare($countQuery);
 if (!$stmt) {
-    die('Prepare failed: ' . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $stmt->bind_param($types, ...$params);
@@ -312,7 +313,8 @@ $types .= 'ii';
 
 $stmt = $koneksi->prepare($query);
 if (!$stmt) {
-    die('Prepare failed: ' . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 $stmt->bind_param($types, ...$queryParams);
 $stmt->execute();
@@ -550,7 +552,8 @@ $statsQuery = $koneksi->prepare("
 ");
 
 if (!$statsQuery) {
-    die('Prepare failed: ' . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $statsQuery->bind_param('iiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);

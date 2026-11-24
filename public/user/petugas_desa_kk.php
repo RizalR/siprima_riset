@@ -36,7 +36,8 @@ LEFT JOIN tb_kecamatan k ON u.id_kecamatan = k.id
 LEFT JOIN tb_desa d ON u.id_desa = d.id
 WHERE u.id = '$user_id'");
 if (!$q) {
-    die("Query error: " . $koneksi->error);
+    logWithRotation('Query error: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $data_user = $q->fetch_assoc();

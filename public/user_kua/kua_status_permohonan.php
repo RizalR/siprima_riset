@@ -14,11 +14,6 @@ if ($resubmitted_col_check && $resubmitted_col_check->num_rows > 0) {
 }
 $created_expr = $has_resubmitted_at ? 'COALESCE(kk.resubmitted_at, kk.created_at)' : 'kk.created_at';
 
-// Debug info
-error_log("=== kua_status_permohonan_kk.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_kua: " . $_SESSION['id_kua']);
-error_log("nama_kua: " . ($_SESSION['nama_kua'] ?? 'NOT SET'));
 
 // Validasi session
 if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
@@ -124,51 +119,6 @@ if (!empty($rows)) {
 
 function esc($s){ 
     return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8'); 
-}
-
-function shortText($s, $n=70){ 
-    if (strlen($s) <= $n) return $s; 
-    return substr($s,0,$n-1).'…'; 
-}
-
-// Fungsi untuk menampilkan dokumen
-function displayDocuments($dokumenJson) {
-    if (empty($dokumenJson)) return '-';
-    
-    $documents = json_decode($dokumenJson, true);
-    if (!is_array($documents) || empty($documents)) return '-';
-    
-    $html = '<div class="document-list">';
-    foreach ($documents as $doc) {
-        $docType = $doc['type'] ?? 'lainnya';
-        $docName = $doc['original_name'] ?? 'Dokumen';
-        $docPath = $doc['path'] ?? '';
-        
-        $typeLabels = [
-            'kk_lama_suami' => 'KK Lama Suami',
-            'kk_lama_istri' => 'KK Lama Istri',
-            'formulir_f101' => 'Formulir F-1.01',
-            'buku_nikah' => 'Buku Nikah',
-            'formulir_f103' => 'Formulir F-1.03',
-            'lainnya' => 'Dokumen Lain'
-        ];
-        
-        $typeLabel = $typeLabels[$docType] ?? 'Dokumen';
-        
-        if (!empty($docPath) && file_exists(__DIR__ . '/' . $docPath)) {
-            $html .= '<div class="document-item">
-                <span class="doc-type">' . esc($typeLabel) . ':</span>
-                <a href="' . esc($docPath) . '" target="_blank" class="doc-link">' . esc($docName) . '</a>
-            </div>';
-        } else {
-            $html .= '<div class="document-item">
-                <span class="doc-type">' . esc($typeLabel) . ':</span>
-                <span class="doc-missing">' . esc($docName) . ' (File tidak ditemukan)</span>
-            </div>';
-        }
-    }
-    $html .= '</div>';
-    return $html;
 }
 ?>
 <!DOCTYPE html>

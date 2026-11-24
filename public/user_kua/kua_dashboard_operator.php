@@ -3,12 +3,6 @@ require_once '../error_handler.php';
 // Gunakan middleware khusus operator KUA
 include '../../app/middleware/operator_only_kua.php';
 
-// Debug
-error_log("=== DASHBOARD OPERATOR KUA START ===");
-error_log("Operator ID: " . $_SESSION['id_user']);
-error_log("Operator Name: " . $_SESSION['nama']);
-error_log("KUA IDs: " . (isset($_SESSION['kua_tugas']) ? implode(', ', $_SESSION['kua_tugas']) : 'NOT SET'));
-error_log("Role: " . $_SESSION['role']);
 
 // Koneksi database
 include '../../app/config/koneksi.php';

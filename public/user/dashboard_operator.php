@@ -14,10 +14,7 @@ if (isset($_SESSION['id_kua']) && !empty($_SESSION['id_kua']) &&
 }
 
 // Lanjutkan dengan kode existing Anda
-error_log("=== ACCESSING DASHBOARD OPERATOR ===");
 error_log('Request: ' . siprima_request_id());
-error_log("Role: " . ($_SESSION['role'] ?? 'NOT SET'));
-error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';

@@ -3,15 +3,6 @@ require_once '../../public/error_handler.php';
 require_once __DIR__ . '/../config/koneksi.php';
 siprima_auth_guard($koneksi);
 
-// Debug start
-error_log("=== AHLak OPERATOR ONLY CHECK ===");
-error_log("Session data:");
-error_log("  - logged_in: " . (isset($_SESSION['logged_in']) ? 'true' : 'false'));
-error_log("  - role: " . ($_SESSION['role'] ?? 'NOT SET'));
-error_log("  - id_puskes: " . ($_SESSION['id_puskes'] ?? 'NOT SET'));
-error_log("  - nama: " . ($_SESSION['nama'] ?? 'NOT SET'));
-error_log("  - operator_type: " . ($_SESSION['operator_type'] ?? 'NOT SET'));
-error_log("  - user_type: " . ($_SESSION['user_type'] ?? 'NOT SET'));
 
 // 1. Cek apakah user sudah login
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
@@ -97,8 +88,4 @@ if (!isset($_SESSION['nama_puskes']) || empty($_SESSION['nama_puskes'])) {
 }
 
 // 6. Log success
-error_log("✅ SUCCESS: User " . ($_SESSION['nama'] ?? 'Unknown') . " is valid AHLak operator");
-error_log("   Puskesmas ID: " . ($_SESSION['id_puskes'] ?? 'N/A'));
-error_log("   Puskesmas Name: " . ($_SESSION['nama_puskes'] ?? 'N/A'));
-error_log("=============================");
 ?>

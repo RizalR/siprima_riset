@@ -60,7 +60,8 @@ $query = "SELECT
 
 $stmt = $koneksi->prepare($query);
 if (!$stmt) {
-    die("Prepare failed: " . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $stmt->bind_param('ii', $laporan_id, $user_id);

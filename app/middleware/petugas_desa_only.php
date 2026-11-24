@@ -10,7 +10,7 @@ if (!isset($_SESSION['id_user']) || empty($_SESSION['id_user'])) {
 }
 
 if ($_SESSION['role'] !== 'petugas_desa') {
-    header('Location: ../unauthorized.php');
+    header('Location: ../index.php');
     exit;
 }
 

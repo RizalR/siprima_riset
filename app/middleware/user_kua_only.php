@@ -6,14 +6,14 @@ siprima_auth_guard($koneksi);
 
 if (($_SESSION['logged_in'] ?? false) !== true) {
     $_SESSION['login_error'] = 'Silakan login terlebih dahulu';
-    header('Location: ../login_pasutri_ahlak.php');
+    header('Location: ../login_kua.php');
     exit;
 }
 
 $role = (string)($_SESSION['role'] ?? '');
 if (!in_array($role, ['user', 'operator'], true) || empty($_SESSION['id_kua'])) {
     $_SESSION['login_error'] = 'Akses KUA tidak diizinkan.';
-    header('Location: ../login_pasutri_ahlak.php');
+    header('Location: ../login_kua.php');
     exit;
 }
 
@@ -43,7 +43,7 @@ $query_kua->close();
 if (!$kua_data) {
     unset($_SESSION['id_kua'], $_SESSION['nama_kua'], $_SESSION['id_kua_db']);
     $_SESSION['login_error'] = 'Data KUA tidak ditemukan.';
-    header('Location: ../login_pasutri_ahlak.php');
+    header('Location: ../login_kua.php');
     exit;
 }
 

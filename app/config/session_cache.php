@@ -51,7 +51,8 @@ function siprima_configure_session_security() {
     session_name($sessionName);
 
     session_set_cookie_params([
-        'lifetime' => 0,
+        // Bertahan saat browser HP ditutup paksa (mis. saat membuka kamera); batas idle/absolut tetap di siprima_auth_guard().
+        'lifetime' => 28800,
         'path' => '/',
         'domain' => '',
         'secure' => siprima_session_is_https(),

@@ -11,14 +11,6 @@ if (!empty($_SESSION['id_rs']) || (isset($_SESSION['user_type']) && $_SESSION['u
     $redirectTarget = 'login_ahlak.php';
 }
 
-// Debug: Log session before destruction
-error_log("=== LOGOUT PROCESS ===");
-error_log("Session data before logout:");
-foreach ($_SESSION as $key => $value) {
-    if (!is_array($value)) {
-        error_log("$key: $value");
-    }
-}
 
 // Hapus semua session
 session_unset();

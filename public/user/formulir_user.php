@@ -34,22 +34,6 @@ function getFileIcon($filename) {
     }
 }
 
-// Fungsi untuk mendapatkan warna badge berdasarkan tipe file
-function getFileBadge($filename) {
-    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-    switch ($ext) {
-        case 'pdf': return 'badge-danger';
-        case 'doc': 
-        case 'docx': return 'badge-primary';
-        case 'xls':
-        case 'xlsx': return 'badge-success';
-        case 'jpg':
-        case 'jpeg':
-        case 'png': return 'badge-info';
-        default: return 'badge-secondary';
-    }
-}
-
 // Fungsi untuk format ukuran file
 function formatFileSize($bytes) {
     if ($bytes == 0) return "0 Bytes";

@@ -4,7 +4,6 @@ require_once __DIR__ . '/../config/koneksi.php';
 siprima_auth_guard($koneksi);
 // admin_only.php - HANYA validasi, TIDAK mulai session
 
-error_log('=== ADMIN_ONLY.PHP CHECKING ===');
 
 // Cek session sudah dimulai atau belum
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -21,8 +20,6 @@ if ($currentUserId !== null && $currentUserId !== '') {
 }
 
 // Debug session data
-error_log('Session id_user: ' . ($_SESSION['id_user'] ?? 'NOT SET'));
-error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 
 // Wajib ada user id yang valid
 if (!isset($_SESSION['id_user']) || (int)$_SESSION['id_user'] <= 0) {
@@ -38,5 +35,4 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
     exit;
 }
 
-error_log('Admin access GRANTED');
 ?>

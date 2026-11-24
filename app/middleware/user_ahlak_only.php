@@ -4,12 +4,6 @@ require_once __DIR__ . '/../../public/error_handler.php';
 require_once __DIR__ . '/../config/koneksi.php';
 siprima_auth_guard($koneksi);
 
-// Debug: Log session data
-error_log("=== user_ahlak_only.php START ===");
-error_log("logged_in: " . (isset($_SESSION['logged_in']) ? $_SESSION['logged_in'] : 'NOT SET'));
-error_log("id_puskes: " . (isset($_SESSION['id_puskes']) ? $_SESSION['id_puskes'] : 'NOT SET'));
-error_log("role: " . (isset($_SESSION['role']) ? $_SESSION['role'] : 'NOT SET'));
-error_log("user_type: " . (isset($_SESSION['user_type']) ? $_SESSION['user_type'] : 'NOT SET'));
 
 // Cek apakah user sudah login
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
@@ -19,7 +13,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     exit;
 }
 
-error_log("User is logged in.");
 
 // Cek apakah role adalah user biasa
 if ($_SESSION['role'] !== 'user') {
@@ -29,7 +22,6 @@ if ($_SESSION['role'] !== 'user') {
     exit;
 }
 
-error_log("Role is valid: " . $_SESSION['role']);
 
 // Cek apakah user bertipe puskesmas
 if (!isset($_SESSION['user_type']) || $_SESSION['user_type'] !== 'puskesmas') {
@@ -47,7 +39,6 @@ if (!isset($_SESSION['user_type']) || $_SESSION['user_type'] !== 'puskesmas') {
     error_log("Updated user_type to puskesmas based on id_puskes");
 }
 
-error_log("User type is puskesmas.");
 
 // Validasi: User harus memiliki id_puskes
 if (!isset($_SESSION['id_puskes']) || empty($_SESSION['id_puskes'])) {
@@ -56,7 +47,6 @@ if (!isset($_SESSION['id_puskes']) || empty($_SESSION['id_puskes'])) {
     exit;
 }
 
-error_log("User has id_puskes: " . $_SESSION['id_puskes']);
 
 // Validasi: User TIDAK boleh memiliki id_kua atau id_rs
 if (isset($_SESSION['id_kua']) && $_SESSION['id_kua'] != 0) {
@@ -172,5 +162,4 @@ if (!$query_puskes) {
     $query_puskes->close();
 }
 
-error_log("=== user_ahlak_only.php END ===");
 ?>

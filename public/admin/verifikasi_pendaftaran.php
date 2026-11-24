@@ -2,7 +2,6 @@
 require_once '../error_handler.php';
 // verifikasi_pendaftaran.php
 
-error_log('=== VERIFIKASI_PENDAFTARAN.PHP STARTING ===');
 
 // Mulai session HANYA jika belum dimulai
 if (session_status() === PHP_SESSION_NONE) {
@@ -101,7 +100,6 @@ function esc($string) {
  * Fungsi untuk mengirim email menggunakan PHPMailer - IMPROVED VERSION
  */
 function kirimEmail($to, $subject, $body, $altBody = '') {
-    error_log("=== KIRIM EMAIL: Attempting to send email to: $to ===");
     
     if (!isEmailConfigured()) {
         error_log("ERROR: Email configuration not complete!");
@@ -220,7 +218,6 @@ function kirimEmail($to, $subject, $body, $altBody = '') {
  * Fungsi untuk mengirim notifikasi Telegram - ROBUST VERSION
  */
 function kirimNotifikasiTelegram($message) {
-    error_log("=== KIRIM TELEGRAM: Attempting to send Telegram notification ===");
     
     if (!isTelegramConfigured()) {
         error_log("ERROR: Telegram configuration not complete!");
@@ -654,7 +651,6 @@ HTML;
  * Fungsi untuk membuat notifikasi Telegram
  */
 function buatNotifikasiTelegram($data, $action, $password = null, $alasan = null) {
-    error_log("=== BUILDING TELEGRAM MESSAGE ===");
     error_log("Action: $action");
     
     // Validasi data
@@ -737,7 +733,6 @@ function buatNotifikasiTelegram($data, $action, $password = null, $alasan = null
  * Fungsi untuk membuat notifikasi Telegram sederhana (backup)
  */
 function buatNotifikasiTelegramSederhana($data, $action, $password = null, $alasan = null) {
-    error_log("=== BUILDING SIMPLE TELEGRAM MESSAGE ===");
     
     // Validasi data
     if (empty($data) || !is_array($data)) {
@@ -805,7 +800,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $koneksi->prepare("SELECT * FROM tb_pendaftaran_petugas WHERE id = ?");
         if (!$stmt) {
             error_log("Prepare SELECT failed: " . $koneksi->error);
-            $message = 'Gagal mempersiapkan query: ' . $koneksi->error;
+            $message = 'Gagal mempersiapkan query.';
             $message_type = 'error';
         } else {
             $stmt->bind_param("i", $pendaftaran_id);
@@ -1010,14 +1005,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         
                         if (!$stmt) {
                             error_log("Prepare UPDATE failed: " . $koneksi->error);
-                            $message = 'Gagal mempersiapkan query penolakan: ' . htmlspecialchars($koneksi->error);
+                            $message = 'Gagal mempersiapkan query penolakan.';
                             $message_type = 'error';
                         } else {
                             $bind_result = $stmt->bind_param("si", $alasan_penolakan, $pendaftaran_id);
                             
                             if ($bind_result === false) {
                                 error_log("Bind param failed: " . $stmt->error);
-                                $message = 'Gagal mengikat parameter: ' . htmlspecialchars($stmt->error);
+                                $message = 'Gagal mengikat parameter.';
                                 $message_type = 'error';
                             } else {
                                 $execute_result = $stmt->execute();
@@ -1066,7 +1061,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     $message_type = 'success';
                                 } else {
                                     error_log("Execute failed: " . $stmt->error);
-                                    $message = '❌ Gagal menolak pendaftaran: ' . htmlspecialchars($stmt->error);
+                                    $message = '❌ Gagal menolak pendaftaran.';
                                     $message_type = 'error';
                                 }
                             }
@@ -1106,8 +1101,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Tangani pesan dari URL
 if (isset($_GET['message'])) {
-    $message = urldecode($_GET['message']);
-    $message_type = $_GET['type'] ?? 'info';
+    // Pesan berasal dari URL: escape semua, lalu kembalikan hanya format <br>/<strong> milik redirect sendiri (cegah XSS).
+    $message = str_replace(
+        ['&lt;br&gt;', '&lt;strong&gt;', '&lt;/strong&gt;'],
+        ['<br>', '<strong>', '</strong>'],
+        htmlspecialchars(urldecode($_GET['message']), ENT_QUOTES, 'UTF-8')
+    );
+    $message_type = in_array($_GET['type'] ?? '', ['success', 'error', 'warning', 'info'], true) ? $_GET['type'] : 'info';
 }
 
 // Ambil detail pendaftaran jika ada parameter ID
@@ -1117,7 +1117,7 @@ if (isset($_GET['id'])) {
     $stmt = $koneksi->prepare("SELECT * FROM tb_pendaftaran_petugas WHERE id = ?");
     if (!$stmt) {
         error_log("Prepare SELECT detail failed: " . $koneksi->error);
-        $message = 'Gagal mengambil detail: ' . htmlspecialchars($koneksi->error);
+        $message = 'Gagal mengambil detail.';
         $message_type = 'error';
     } else {
         $stmt->bind_param("i", $id);
@@ -1144,26 +1144,32 @@ $search_keyword = trim($_GET['search'] ?? '');
 $search_query_suffix = $search_keyword !== '' ? '&search=' . urlencode($search_keyword) : '';
 
 $where_conditions = [];
+$where_params = [];
 if ($status_filter !== 'all') {
-    $status_safe = $koneksi->real_escape_string($status_filter);
-    $where_conditions[] = "p.status = '{$status_safe}'";
+    $where_conditions[] = "p.status = ?";
+    $where_params[] = $status_filter;
 }
 if ($search_keyword !== '') {
-    $search_safe = $koneksi->real_escape_string($search_keyword);
     $where_conditions[] = "(
-        p.nama LIKE '%{$search_safe}%'
-        OR p.nik LIKE '%{$search_safe}%'
-        OR p.email LIKE '%{$search_safe}%'
-        OR p.no_hp LIKE '%{$search_safe}%'
-        OR p.nama_desa LIKE '%{$search_safe}%'
-        OR p.nama_kecamatan LIKE '%{$search_safe}%'
-        OR p.jabatan LIKE '%{$search_safe}%'
+        p.nama LIKE ?
+        OR p.nik LIKE ?
+        OR p.email LIKE ?
+        OR p.no_hp LIKE ?
+        OR p.nama_desa LIKE ?
+        OR p.nama_kecamatan LIKE ?
+        OR p.jabatan LIKE ?
     )";
+    array_push($where_params, ...array_fill(0, 7, '%' . $search_keyword . '%'));
 }
 $where_sql = !empty($where_conditions) ? ' WHERE ' . implode(' AND ', $where_conditions) : '';
+$where_types = str_repeat('s', count($where_params));
 
 $count_query = "SELECT COUNT(*) as total FROM tb_pendaftaran_petugas p" . $where_sql;
-$count_result = $koneksi->query($count_query);
+$count_stmt = $koneksi->prepare($count_query);
+if ($count_stmt && !empty($where_params)) {
+    $count_stmt->bind_param($where_types, ...$where_params);
+}
+$count_result = ($count_stmt && $count_stmt->execute()) ? $count_stmt->get_result() : false;
 $total_data = $count_result ? (int)($count_result->fetch_assoc()['total'] ?? 0) : 0;
 $total_pages = max(1, (int)ceil($total_data / $limit));
 if ($page > $total_pages) {
@@ -1190,7 +1196,11 @@ FROM tb_pendaftaran_petugas p
 ORDER BY p.created_at DESC
 LIMIT {$limit} OFFSET {$offset}";
 
-$pendaftaran_result = $koneksi->query($query);
+$pendaftaran_stmt = $koneksi->prepare($query);
+if ($pendaftaran_stmt && !empty($where_params)) {
+    $pendaftaran_stmt->bind_param($where_types, ...$where_params);
+}
+$pendaftaran_result = ($pendaftaran_stmt && $pendaftaran_stmt->execute()) ? $pendaftaran_stmt->get_result() : false;
 if (!$pendaftaran_result) {
     error_log("Query failed: " . $koneksi->error);
     $pendaftaran_result = false;

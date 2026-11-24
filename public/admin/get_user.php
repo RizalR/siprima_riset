@@ -8,8 +8,6 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // Debug session
-error_log('=== GET_USER.PHP STARTED ===');
-error_log('Session status: ' . session_status());
 error_log('User lookup request: ' . siprima_request_id());
 
 // Cek apakah user adalah admin

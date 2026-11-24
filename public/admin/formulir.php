@@ -1,8 +1,6 @@
 <?php
 require_once '../error_handler.php';
 // formulir.php
-error_log('=== FORMULIR.PHP STARTING ===');
-error_log('Session status before: ' . session_status());
 
 // Mulai session HANYA jika belum dimulai
 if (session_status() === PHP_SESSION_NONE) {
@@ -216,9 +214,6 @@ function getFileIcon($filename) {
     }
 }
 
-// Debug akhir
-error_log('=== FORMULIR.PHP END ===');
-error_log('Total formulir: ' . count($formulir));
 ?>
 
 <!DOCTYPE html>

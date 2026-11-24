@@ -105,11 +105,6 @@ if (!empty($permohonan['dokumen'])) {
     }
 }
 
-// Debug: Tampilkan data dokumen
-error_log("Dokumen data count: " . count($dokumen_data));
-foreach ($dokumen_data as $index => $doc) {
-    error_log("Dokumen {$index}: " . print_r($doc, true));
-}
 
 // Proses form submission
 $errors = [];

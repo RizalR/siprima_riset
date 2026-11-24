@@ -4,12 +4,6 @@ require_once '../error_handler.php';
 include '../../app/middleware/user_rs_only.php';
 
 
-// Debug
-error_log("=== rs_profil.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_rs: " . ($_SESSION['id_rs'] ?? 'N/A'));
-error_log("role: " . $_SESSION['role']);
-error_log("nama_rs: " . ($_SESSION['nama_rs'] ?? 'N/A'));
 
 // Koneksi database
 include '../../app/config/koneksi.php';

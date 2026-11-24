@@ -24,7 +24,8 @@ $q = $koneksi->query("SELECT u.nama, u.nik, u.no_hp, u.email, u.id_kecamatan, u.
     LEFT JOIN tb_desa d ON d.id = u.id_desa
     WHERE u.id = $user_id");
 if (!$q) {
-    die("Query error: " . $koneksi->error);
+    logWithRotation('Query error: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $data_user = $q->fetch_assoc();

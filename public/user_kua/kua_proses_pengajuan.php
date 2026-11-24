@@ -4,11 +4,7 @@ require_once '../error_handler.php';
 // Gunakan middleware khusus operator KUA
 include '../../app/middleware/operator_only_kua.php';
 
-error_log("=== START KUA PROSES PENGAJUAN (OPERATOR) ===");
 error_log('Request: ' . siprima_request_id());
-error_log("Role: " . $_SESSION['role']);
-error_log("User ID: " . $_SESSION['id_user']);
-error_log("KUA IDs: " . (isset($_SESSION['kua_tugas']) ? implode(', ', $_SESSION['kua_tugas']) : 'NOT SET'));
 
 include '../../app/config/koneksi.php';
 include '../functions/notifikasi.php';

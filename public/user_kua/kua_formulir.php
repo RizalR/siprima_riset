@@ -4,12 +4,6 @@ include '../../app/config/koneksi.php';
 // Gunakan user_kua_only.php untuk validasi khusus KUA
 include '../../app/middleware/user_kua_only.php';
 
-// Debug
-error_log("=== kua_formulir.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_kua: " . $_SESSION['id_kua']);
-error_log("nama_kua: " . ($_SESSION['nama_kua'] ?? 'NOT SET'));
-error_log("role: " . $_SESSION['role']);
 
 // Ambil data KUA untuk operator
 if ($_SESSION['role'] === 'operator') {
@@ -53,22 +47,6 @@ function getFileIcon($filename) {
         case 'jpeg':
         case 'png': return '🖼️';
         default: return '📎';
-    }
-}
-
-// Fungsi untuk mendapatkan warna badge berdasarkan tipe file
-function getFileBadge($filename) {
-    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-    switch ($ext) {
-        case 'pdf': return 'badge-danger';
-        case 'doc': 
-        case 'docx': return 'badge-primary';
-        case 'xls':
-        case 'xlsx': return 'badge-success';
-        case 'jpg':
-        case 'jpeg':
-        case 'png': return 'badge-info';
-        default: return 'badge-secondary';
     }
 }
 

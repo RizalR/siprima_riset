@@ -382,7 +382,6 @@ foreach ($all_riwayat_data as $item) {
 
 error_log("Total history records: $total_records");
 error_log("Current page: $current_page, Total pages: $total_pages");
-error_log("=== END RS RIWAYAT OPERATOR ===");
 ?>
 <!DOCTYPE html>
 <html lang="id">

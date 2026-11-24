@@ -1,9 +1,6 @@
 <?php
 require_once __DIR__ . '/../error_handler.php';
 
-// Debug untuk melihat session SEBELUM session_start
-error_log('=== DASHBOARD_ADMIN.PHP STARTING ===');
-error_log('Session status before: ' . session_status());
 
 // Mulai session HANYA jika belum dimulai
 if (session_status() === PHP_SESSION_NONE) {

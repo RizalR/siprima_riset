@@ -21,7 +21,8 @@ $id_rs = (int)$_SESSION['id_rs']; // ID Rumah Sakit dari session
 // Ambil data user untuk auto-fill pemohon
 $q = $koneksi->query("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = '$user_id'");
 if (!$q) {
-    die("Query error: " . $koneksi->error);
+    logWithRotation('Query error: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $data_user = $q->fetch_assoc();

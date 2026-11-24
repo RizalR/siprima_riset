@@ -151,7 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') siprima_validate_request_images($erro
 $success = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    error_log("=== FORM SUBMITTED ===");
     
     // Data pemohon - ambil dari data lama
     $nama_pemohon = $permohonan['nama_pemohon'] ?? '';

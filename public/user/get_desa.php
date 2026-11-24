@@ -28,14 +28,16 @@ file_put_contents('debug.log', date('Y-m-d H:i:s') . " - Querying for kecamatan_
 // Query database
 $query = $koneksi->prepare("SELECT id, nama_desa FROM tb_desa WHERE kecamatan_id = ? ORDER BY nama_desa");
 if (!$query) {
-    echo '<option value="">Error preparing query: ' . $koneksi->error . '</option>';
+    logWithRotation('get_desa prepare: ' . $koneksi->error, 'DB_ERROR');
+    echo '<option value="">Gagal memuat data desa</option>';
     exit;
 }
 
 $query->bind_param('i', $kecamatan_id);
 
 if (!$query->execute()) {
-    echo '<option value="">Error executing query: ' . $query->error . '</option>';
+    logWithRotation('get_desa execute: ' . $query->error, 'DB_ERROR');
+    echo '<option value="">Gagal memuat data desa</option>';
     exit;
 }
 

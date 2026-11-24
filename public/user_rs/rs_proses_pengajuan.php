@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../user/service_tracking.php';
 require_once '../error_handler.php';
-error_log("=== START RS PROSES PENGAJUAN TERBARU ===");
 
 // Include middleware untuk validasi akses operator rumah sakit
 include '../../app/middleware/operator_rs_only.php';
@@ -513,7 +512,6 @@ if (!empty($assigned_rs_ids)) {
     }
 }
 
-error_log("=== END RS PROSES PENGAJUAN TERBARU ===");
 ?>
 <!DOCTYPE html>
 <html lang="id">

@@ -41,7 +41,8 @@ if ($filter_jenis && in_array($filter_jenis, ['lahir', 'mati', 'rentan_adminduk'
 
 $count_stmt = $koneksi->prepare($count_query);
 if (!$count_stmt) {
-    die("Prepare failed: " . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $count_stmt->bind_param($count_types, ...$count_params);
@@ -85,7 +86,8 @@ $query .= " ORDER BY created_at DESC, id_lapor DESC LIMIT ? OFFSET ?";
 
 $stmt = $koneksi->prepare($query);
 if (!$stmt) {
-    die("Prepare failed: " . $koneksi->error);
+    logWithRotation('Prepare failed: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 // Bind parameters
@@ -134,44 +136,6 @@ unset($row); // Unset reference
 
 function esc($s){ 
     return htmlspecialchars($s ?? '', ENT_QUOTES, 'UTF-8'); 
-}
-
-function shortText($s, $n=70){ 
-    if (strlen($s) <= $n) return $s; 
-    return substr($s,0,$n-1).'…'; 
-}
-
-// Fungsi untuk menampilkan dokumen
-function displayDocuments($dokumenJson) {
-    if (empty($dokumenJson)) return '<div class="document-item"><span class="doc-missing">Tidak ada dokumen</span></div>';
-    
-    $documents = json_decode($dokumenJson, true);
-    if (!is_array($documents) || empty($documents)) {
-        return '<div class="document-item"><span class="doc-missing">Tidak ada dokumen</span></div>';
-    }
-    
-    $html = '<div class="document-list">';
-    foreach ($documents as $doc) {
-        $docType = $doc['type'] ?? 'lainnya';
-        $docName = $doc['original_name'] ?? 'Dokumen';
-        $docPath = $doc['path'] ?? '';
-        
-        $typeLabel = siprima_laporan_dokumen_label((string)$docType);
-        
-        if (!empty($docPath)) {
-            $html .= '<div class="document-item">
-                <span class="doc-type">' . esc($typeLabel) . ':</span>
-                <a href="' . esc($docPath) . '" target="_blank" class="doc-link">' . esc($docName) . '</a>
-            </div>';
-        } else {
-            $html .= '<div class="document-item">
-                <span class="doc-type">' . esc($typeLabel) . ':</span>
-                <span class="doc-missing">' . esc($docName) . ' (File tidak ditemukan)</span>
-            </div>';
-        }
-    }
-    $html .= '</div>';
-    return $html;
 }
 
 // Fungsi untuk menampilkan label jenis peristiwa

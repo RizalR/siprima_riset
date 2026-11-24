@@ -4,7 +4,6 @@ require_once __DIR__ . '/../config/koneksi.php';
 siprima_auth_guard($koneksi);
 
 // Debug
-error_log("=== OPERATOR ONLY CHECK ===");
 error_log('Operator access request: ' . siprima_request_id());
 
 // Cek apakah user sudah login (gunakan id_user sebagai penanda login)
@@ -32,5 +31,4 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'operator') {
     exit;
 }
 
-error_log("Operator access granted for user: " . ($_SESSION['nama'] ?? 'Unknown'));
 ?>

@@ -1,12 +1,7 @@
 <?php
 require_once __DIR__ . '/service_tracking.php';
 require_once '../error_handler.php';
-error_log("=== START PROSES PENGAJUAN ===");
 error_log('Request: ' . siprima_request_id());
-error_log("Role: " . ($_SESSION['role'] ?? 'NOT SET'));
-error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
-error_log("Kecamatan tugas IDs: " . print_r($_SESSION['kecamatan_tugas'] ?? [], true));
-error_log("Kecamatan nama: " . print_r($_SESSION['kecamatan_nama'] ?? [], true));
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';

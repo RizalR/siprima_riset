@@ -47,6 +47,11 @@ if (empty($error_message) && $query_error === 'service_closed_holiday') {
     $error_title = 'Pengajuan sementara tidak tersedia';
     $error_message = service_hours_closed_message();
 }
+if (empty($error_message) && $query_error === 'session_expired') {
+    $error_type = 'general';
+    $error_title = 'Sesi berakhir';
+    $error_message = 'Silakan login kembali. Data formulir yang belum terkirim perlu diisi ulang.';
+}
 
 // Dapatkan tipe login dari URL (opsional)
 $login_type = $_GET['type'] ?? 'general';

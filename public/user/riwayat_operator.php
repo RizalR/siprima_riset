@@ -1,11 +1,6 @@
 <?php
 require_once '../error_handler.php';
-error_log("=== START RIWAYAT OPERATOR ===");
 error_log('Request: ' . siprima_request_id());
-error_log("Role: " . ($_SESSION['role'] ?? 'NOT SET'));
-error_log("User ID: " . ($_SESSION['id_user'] ?? 'NOT SET'));
-error_log("Kecamatan tugas IDs: " . print_r($_SESSION['kecamatan_tugas'] ?? [], true));
-error_log("Kecamatan nama: " . print_r($_SESSION['kecamatan_nama'] ?? [], true));
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';
@@ -438,7 +433,6 @@ if (empty($allowed_kecamatan_names)) {
 error_log("Wilayah tugas: $wilayah_tugas");
 error_log("Total history records: $total_records");
 error_log("Current page: $current_page, Total pages: $total_pages");
-error_log("=== END RIWAYAT OPERATOR ===");
 ?>
 <!DOCTYPE html>
 <html lang="id">

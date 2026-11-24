@@ -7,9 +7,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Debug session
-error_log('=== DELETE_USER.PHP STARTED ===');
-error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 
 // Cek apakah user adalah admin
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
@@ -87,4 +84,3 @@ try {
     echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan: ' . $e->getMessage()]);
 }
 
-error_log('=== DELETE_USER.PHP ENDED ===');

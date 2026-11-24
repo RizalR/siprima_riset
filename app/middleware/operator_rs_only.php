@@ -3,21 +3,11 @@ require_once '../../public/error_handler.php';
 require_once __DIR__ . '/../config/koneksi.php';
 siprima_auth_guard($koneksi);
 
-// Debug start
-error_log("=== RUMAH SAKIT OPERATOR ONLY CHECK ===");
-error_log("Session data:");
-error_log("  - logged_in: " . (isset($_SESSION['logged_in']) ? 'true' : 'false'));
-error_log("  - role: " . ($_SESSION['role'] ?? 'NOT SET'));
-error_log("  - id_rs: " . ($_SESSION['id_rs'] ?? 'NOT SET'));
-error_log("  - nama_rs: " . ($_SESSION['nama_rs'] ?? 'NOT SET'));
-error_log("  - nama: " . ($_SESSION['nama'] ?? 'NOT SET'));
-error_log("  - operator_type: " . ($_SESSION['operator_type'] ?? 'NOT SET'));
-error_log("  - rs_tugas: " . (isset($_SESSION['rs_tugas']) ? json_encode($_SESSION['rs_tugas']) : 'NOT SET'));
 
 // 1. Cek apakah user sudah login
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     error_log("❌ FAILED: User not logged in or session expired");
-    header('Location: ../login_pasutri_ahlak.php');
+    header('Location: ../login_rs.php');
     exit;
 }
 
@@ -160,12 +150,12 @@ if ($operator_id) {
         $error_message .= "\n2. Hubungi administrator untuk ditugaskan ke rumah sakit";
         
         session_destroy();
-        header('Location: ../login_pasutri_ahlak.php?error=no_rs_assigned&message=' . urlencode($error_message));
+        header('Location: ../login_rs.php?error=no_rs_assigned&message=' . urlencode($error_message));
         exit;
     }
 } else {
     error_log("❌ ERROR: Operator ID not found in session");
-    header('Location: ../login_pasutri_ahlak.php');
+    header('Location: ../login_rs.php');
     exit;
 }
 
@@ -175,10 +165,6 @@ if (!isset($_SESSION['user_type'])) {
     error_log("✓ Set user_type to 'rumah_sakit'");
 }
 
-error_log("✅ SUCCESS: User " . ($_SESSION['nama'] ?? 'Unknown') . " is valid RUMAH SAKIT operator");
-error_log("  - Total RS Assignments: " . count($rs_list));
-error_log("  - Active RS: " . ($_SESSION['id_rs'] ?? 'N/A') . " - " . ($_SESSION['nama_rs'] ?? 'N/A'));
-error_log("=============================");
 
 // ====================================================================
 // BAGIAN SWITCH RS (Fungsi untuk ganti RS aktif)

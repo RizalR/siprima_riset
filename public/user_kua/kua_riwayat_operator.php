@@ -2,11 +2,7 @@
 require_once '../error_handler.php';
 include '../../app/middleware/operator_only_kua.php';
 
-error_log("=== START KUA PROSES PENGAJUAN (OPERATOR) ===");
 error_log('Request: ' . siprima_request_id());
-error_log("Role: " . $_SESSION['role']);
-error_log("User ID: " . $_SESSION['id_user']);
-error_log("KUA IDs: " . (isset($_SESSION['kua_tugas']) ? implode(', ', $_SESSION['kua_tugas']) : 'NOT SET'));
 
 include '../../app/config/koneksi.php';
 
@@ -344,7 +340,6 @@ foreach ($all_riwayat_data as $item) {
 
 error_log("Total history records: $total_records");
 error_log("Current page: $current_page, Total pages: $total_pages");
-error_log("=== END KUA RIWAYAT OPERATOR ===");
 ?>
 <!DOCTYPE html>
 <html lang="id">

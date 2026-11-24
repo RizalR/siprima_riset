@@ -64,11 +64,7 @@ $nama_kecamatan_user = $user_data['nama_kecamatan'] ?? '';
 $nama_desa_user = $user_data['nama_desa'] ?? '';
 
 // === DEBUG: Log session dan POST data ===
-error_log("=== DEBUG LAPOR PERISTIWA PETUGAS DESA ===");
 error_log('Request: ' . siprima_request_id());
-error_log("User ID: $user_id");
-error_log("Kecamatan: $nama_kecamatan_user (ID: $user_kecamatan_id)");
-error_log("Desa: $nama_desa_user (ID: $user_desa_id)");
 
 // === PROSES UPDATE STATUS PERISTIWA ===
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {

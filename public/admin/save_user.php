@@ -7,9 +7,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Debug session
-error_log('=== SAVE_USER.PHP STARTED ===');
-error_log('Session role: ' . ($_SESSION['role'] ?? 'NOT SET'));
 
 // Cek apakah user adalah admin
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
@@ -156,7 +153,8 @@ function addUser() {
     // Cek apakah NIK sudah terdaftar
     $check_nik = $koneksi->prepare("SELECT id FROM tb_users WHERE nik = ?");
     if (!$check_nik) {
-        echo json_encode(['success' => false, 'message' => 'Database error: ' . $koneksi->error]);
+        logWithRotation('save_user check_nik: ' . $koneksi->error, 'DB_ERROR');
+        echo json_encode(['success' => false, 'message' => 'Terjadi kesalahan sistem. Silakan coba lagi.']);
         return;
     }
     
@@ -582,4 +580,3 @@ function updateUser($user_id) {
     }
 }
 
-error_log('=== SAVE_USER.PHP ENDED ===');

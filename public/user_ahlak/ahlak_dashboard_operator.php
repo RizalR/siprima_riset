@@ -3,12 +3,6 @@ require_once '../error_handler.php';
 // Gunakan middleware khusus operator AHLAK
 include '../../app/middleware/operator_ahlak_only.php';
 
-// Debug
-error_log("=== DASHBOARD OPERATOR AHLAK START ===");
-error_log("Operator ID: " . $_SESSION['id_user']);
-error_log("Operator Name: " . $_SESSION['nama']);
-error_log("Puskesmas IDs: " . (isset($_SESSION['puskes_tugas']) ? implode(', ', $_SESSION['puskes_tugas']) : 'NOT SET'));
-error_log("Role: " . $_SESSION['role']);
 
 // Koneksi database
 include '../../app/config/koneksi.php';

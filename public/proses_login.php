@@ -72,7 +72,6 @@ include '../app/config/koneksi.php';
 handleDatabaseError($koneksi);
 
 // Debug: Log semua session yang ada
-error_log("==== START LOGIN PROCESS ====");
 error_log('Login request: ' . siprima_request_id());
 
 // Ambil data dari form
@@ -785,7 +784,6 @@ switch ($_SESSION['role']) {
 }
 
 error_log("Final redirect URL: " . $redirect_url);
-error_log("==== END LOGIN PROCESS ====");
 
 // Redirect
 if (headers_sent()) {

@@ -3,11 +3,6 @@ require_once '../error_handler.php';
 // Gunakan user_kua_only.php untuk validasi khusus KUA
 include '../../app/middleware/user_kua_only.php'; // Validasi user KUA
 
-// Debug
-error_log("=== kua_profil.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_kua: " . $_SESSION['id_kua']);
-error_log("role: " . $_SESSION['role']);
 
 // Koneksi database
 include '../../app/config/koneksi.php';

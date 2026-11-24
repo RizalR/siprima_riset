@@ -5,12 +5,6 @@ include '../../app/middleware/user_ahlak_only.php';
 require_once __DIR__ . '/../../app/config/layanan_aktif.php';
 layanan_aktif_guard('ahlak', 'akta_kelahiran');
 
-// Debug
-error_log("=== ahlak_akta_kelahiran.php START ===");
-error_log("id_user: " . $_SESSION['id_user']);
-error_log("id_puskes: " . $_SESSION['id_puskes']);
-error_log("nama_puskes: " . ($_SESSION['nama_puskes'] ?? 'NOT SET'));
-error_log("role: " . $_SESSION['role']);
 
 // Koneksi database
 include '../../app/config/koneksi.php';
@@ -24,7 +18,8 @@ $id_puskes = (int)$_SESSION['id_puskes'];
 // Ambil data user untuk auto-fill pemohon
 $q = $koneksi->query("SELECT nama, nik, no_hp, email FROM tb_users WHERE id = '$user_id'");
 if (!$q) {
-    die("Query error: " . $koneksi->error);
+    logWithRotation('Query error: ' . $koneksi->error, 'DB_ERROR');
+    die('Terjadi kesalahan sistem. Silakan coba lagi.');
 }
 
 $data_user = $q->fetch_assoc();
