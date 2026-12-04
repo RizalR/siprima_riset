@@ -246,10 +246,26 @@ function kiosk_tiket_permohonan(mysqli $db, string $layanan, int $idPermohonan, 
     return kiosk_buat_tugas($db, $layanan, $idUser, $idPermohonan);
 }
 
-// Nomor antrian loket EKTP yang sudah terbit untuk kartu Status Permohonan; kosong bila belum terbit atau permohonan sudah selesai.
+// Loket tujuan nomor antrian permohonan: KIA ke loket KIA, Cetak KTP-el ke loket EKTP.
+function kiosk_label_loket(array $row): string
+{
+    return ($row['jenis'] ?? 'ktp') === 'kia' ? 'loket KIA' : 'loket EKTP';
+}
+
+// Permohonan yang masih memakai nomor loket: Cetak KTP-el selama Diajukan/Diproses; KIA selama Diajukan/Diproses/Selesai sampai
+// kartu diserahkan (pemohon boleh hadir sebelum PDF selesai; kartu dicetak saat pemohon/kurir hadir). Baris KIA wajib membawa tahap_pengambilan.
+function kiosk_permohonan_aktif(array $row, string $jenisBawaan = ''): bool
+{
+    $jenis = $row['jenis'] ?? $jenisBawaan;
+    $status = strtolower((string)($row['status'] ?? ''));
+    if ($jenis === 'kia') return in_array($status, ['diajukan', 'diproses', 'selesai'], true) && (string)($row['tahap_pengambilan'] ?? '') === '';
+    return $jenis === 'ktp' && in_array($status, ['diajukan', 'diproses'], true);
+}
+
+// Nomor antrian loket (EKTP/KIA) yang sudah terbit untuk kartu Status Permohonan; kosong bila belum terbit atau sudah tidak aktif.
 function kiosk_nomor_terbit(array $peta, array $row): string
 {
-    if (($row['jenis'] ?? '') !== 'ktp' || !in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) return '';
+    if (!kiosk_permohonan_aktif($row)) return '';
     $info = $peta[(int)($row['id'] ?? 0)] ?? null;
     return ($info !== null && $info['status'] === 'berhasil') ? $info['nomor'] : '';
 }
@@ -260,7 +276,7 @@ function kiosk_pesan_nomor_antrian(array $peta, array $row, string $kelas): stri
     $nomor = kiosk_nomor_terbit($peta, $row);
     if ($nomor === '') return '';
     return '<div class="' . htmlspecialchars($kelas, ENT_QUOTES, 'UTF-8') . '" style="background:#e0f2fe;border-left-color:#0369a1;color:#0c4a6e">'
-        . '<strong>Nomor antrian loket EKTP: ' . htmlspecialchars($nomor, ENT_QUOTES, 'UTF-8') . '</strong>'
+        . '<strong>Nomor antrian ' . kiosk_label_loket($row) . ': ' . htmlspecialchars($nomor, ENT_QUOTES, 'UTF-8') . '</strong>'
         . ' &ndash; tunggu nomor Anda dipanggil di loket.</div>';
 }
 
@@ -287,10 +303,10 @@ function kiosk_nomor_sebelumnya(mysqli $db, string $layanan, array $idPermohonan
     return $peta;
 }
 
-// Nomor hari sebelumnya yang sudah hangus: permohonan KTP masih aktif dan hari ini belum punya nomor (tugas gagal tidak dihitung).
+// Nomor hari sebelumnya yang sudah hangus: permohonan KTP/KIA masih aktif dan hari ini belum punya nomor (tugas gagal tidak dihitung).
 function kiosk_nomor_hangus(array $petaHariIni, array $petaLama, array $row): ?array
 {
-    if (($row['jenis'] ?? 'ktp') !== 'ktp' || !in_array(strtolower((string)($row['status'] ?? '')), ['diajukan', 'diproses'], true)) return null;
+    if (!kiosk_permohonan_aktif($row, 'ktp')) return null;
     $id = (int)($row['id'] ?? 0);
     if (in_array($petaHariIni[$id]['status'] ?? null, ['menunggu', 'diproses', 'berhasil'], true)) return null;
     $lama = $petaLama[$id] ?? null;
@@ -313,7 +329,7 @@ function kiosk_pesan_nomor_hangus(array $petaHariIni, array $petaLama, array $ro
     if ($lama === null) return '';
     $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     return '<div class="' . $esc($kelas) . '" style="background:#fef3c7;border-left-color:#d97706;color:#78350f">'
-        . '<strong>Nomor antrian loket EKTP ' . $esc($lama['nomor']) . '</strong> (' . $esc(kiosk_label_hari_nomor($lama['waktu'])) . ')'
+        . '<strong>Nomor antrian ' . kiosk_label_loket($row) . ' ' . $esc($lama['nomor']) . '</strong> (' . $esc(kiosk_label_hari_nomor($lama['waktu'])) . ')'
         . ' sudah tidak berlaku karena antrian direset setiap hari pukul ' . $esc(str_replace(':', '.', KIOSK_QSYSTEM_JAM_MULAI)) . ' WITA. '
         . ($petugasDesa ? 'Minta pemohon datang lagi ke kantor dan lapor ke front office untuk mendapat nomor baru.'
             : 'Datang lagi ke kantor dan lapor ke front office untuk mendapat nomor baru.') . '</div>';

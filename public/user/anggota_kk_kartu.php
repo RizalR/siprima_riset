@@ -135,10 +135,10 @@ if (!function_exists('siprima_f101_kartu_anggota')) {
               Data yang dicentang wajib diisi; bila tidak ada yang dicentang, data anggota ini tidak berubah.
             </p>
             <input type="hidden" name="anggota_dicentang[]" class="centang-daftar" value="<?= $esc(implode(',', $terisi)) ?>"<?= $mati ?>>
-            <div style="display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:10px;">
+            <div class="centang-pilihan">
               <?php foreach ($urutan as $key): ?>
-                <label style="display:inline-flex; align-items:center; gap:6px; font-size:14px; cursor:pointer;">
-                  <input type="checkbox" class="centang-data" value="<?= $esc($key) ?>"<?= in_array($key, $terisi, true) ? ' checked' : '' ?><?= $mati ?>>
+                <label style="display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; font-size:15px; line-height:1.25; cursor:pointer;">
+                  <input type="checkbox" style="width:22px; height:22px; margin:0; flex-shrink:0; accent-color:#0b6e72;" class="centang-data" value="<?= $esc($key) ?>"<?= in_array($key, $terisi, true) ? ' checked' : '' ?><?= $mati ?>>
                   <?= $esc($semua[$key]) ?>
                 </label>
               <?php endforeach; ?>

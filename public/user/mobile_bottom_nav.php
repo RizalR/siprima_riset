@@ -9,6 +9,7 @@ $mobile_nav_ajukan_pages = [
     'akta_kematian.php',
     'ktp_pilih_jenis.php',
     'cetak_ktp.php',
+    'kia.php',
     'konsultasi_data_ajukan.php',
     'generate_nama_bayi.php',
     'edit_lapor_peristiwa.php',
@@ -18,6 +19,7 @@ $mobile_nav_ajukan_pages = [
     'edit_permohonan_akta_kelahiran.php',
     'edit_permohonan_akta_kematian.php',
     'edit_cetak_ktp.php',
+    'edit_kia.php',
 ];
 $mobile_nav_more_pages = [
     'profil.php',
@@ -31,7 +33,7 @@ if (in_array($mobile_nav_current_page, $mobile_nav_ajukan_pages, true)) {
     $mobile_nav_active_page = 'ajukan_permohonan.php';
 } elseif (in_array($mobile_nav_current_page, $mobile_nav_more_pages, true)) {
     $mobile_nav_active_page = 'more';
-} elseif ($mobile_nav_current_page === 'cetak_ktp_pengambilan.php') {
+} elseif (in_array($mobile_nav_current_page, ['cetak_ktp_pengambilan.php', 'kia_pengambilan.php'], true)) {
     $mobile_nav_active_page = 'status_permohonan.php';
 }
 

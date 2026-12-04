@@ -62,9 +62,8 @@ final class Applications
     {
         [$s,$r]=$this->get($u,$ref); $fields=[];
         foreach ($s['fields'] as $f) {
-            $v=$r[$f==='waktu'?'Waktu':$f]??null;
+            $v=Catalog::storedValue($r,$f);
             if ($f==='anggotaKeluarga') $v=json_decode((string)$v,true)?:[];
-            if (in_array($f,['id_kecamatan','id_desa','urutan_kelahiran','anak_ke'],true) && $v!==null) $v=(int)$v;
             $fields[$f]=$v;
         }
         $attachments=[];
@@ -127,7 +126,7 @@ final class Applications
     {
         only($input,['service_code','fields','uploads','digital_form']); $u=$actor['user'];
         $s=Catalog::get(text($input,'service_code',32),$u['role']);
-        if (!$s['can_create']) fail(403,'ACTION_FORBIDDEN','ADD menangani laporan peristiwa warga melalui daftar wilayah, bukan membuat laporan baru.');
+        if (!$s['can_create']) fail(403,'ACTION_FORBIDDEN','Laporan peristiwa baru dibuat melalui petugas dasawisma di situs ST PRIMA. Aplikasi dipakai untuk memantau dan menangani laporan.');
         if (!is_array($input['fields']??null) || !is_array($input['uploads']??null)) fail(422,'VALIDATION_ERROR','fields dan uploads diperlukan.');
         $s=Catalog::resolve($s,Catalog::categoryOf($s,$input['fields']));
         $fields=Catalog::validate($input['fields'],$s);
@@ -147,7 +146,7 @@ final class Applications
                 $id=insert($this->db,$s['table'],$values);$ref=$s['code'].'-'.$id;
                 $docs=(new Uploads($this->db))->attach($input['uploads'],$u,$s,$ref);
                 // Formulir disusun setelah unggahan final dan selalu di depan, seperti kk.php.
-                if ($signature!==null) $docs=array_merge(Forms::store(Forms::render($fields,$u,$region,$signature,$at),$at,$written),$docs);
+                if ($signature!==null) $docs=array_merge(Forms::store($s,Forms::render($s,$fields,$u,$region,$signature,$at),$at,$written),$docs);
                 execute($this->db,"UPDATE `{$s['table']}` SET dokumen=? WHERE `{$s['id_column']}`=?",[canonical($docs),$id]);
                 $this->history($s,$id,$u,'diajukan','created');
                 return ['application_ref'=>$ref,'status'=>'diajukan'];
@@ -166,19 +165,19 @@ final class Applications
             if (!self::permissions($u,$s,$r,true)['can_edit']) fail(403,'ACTION_FORBIDDEN','Permohonan tidak dapat diperbaiki.');
             $category=$s['category_field']??null;
             if ($category!==null && isset($input['fields'][$category]) && $input['fields'][$category]!==$s['category']) fail(422,'VALIDATION_ERROR','Kategori permohonan tidak dapat diubah.',[$category=>'Ajukan permohonan baru untuk kategori lain.']);
-            $prior=[];foreach($s['fields'] as $f) $prior[$f]=$r[$f==='waktu'?'Waktu':$f]??'';
+            $prior=[];foreach($s['fields'] as $f) $prior[$f]=Catalog::storedValue($r,$f)??'';
             if (isset($prior['anggotaKeluarga'])) $prior['anggotaKeluarga']=json_decode((string)$prior['anggotaKeluarga'],true)?:[];
             if ($category!==null) $prior[$category]=$s['category'];
             $fields=Catalog::validate(array_merge($prior,$input['fields']??[]),$s);$region=Catalog::region($this->db,$fields,$u);
             // Perbaikan menandatangani ulang dan mengganti halaman formulir lama (termasuk foto lama), seperti edit_kk.php.
             $signature=Forms::signature($s,$input);
             $existing=self::documents($r);
-            if ($signature!==null) $existing=array_values(array_filter($existing,static fn($d)=>($d['type']??'')!=='formulir_f101'));
+            if ($signature!==null) $existing=array_values(array_filter($existing,static fn($d)=>!in_array($d['type']??'',Forms::replaced($s),true)));
             $docs=(new Uploads($this->db))->attach($input['uploads']??[],$u,$s,$ref,$existing);
             $values=$this->values($fields)+$region+['status'=>'diajukan','alasan'=>'','resubmitted_at'=>date('Y-m-d H:i:s'),'updated_at'=>date('Y-m-d H:i:s')];
             if ($signature!==null) {
                 $values['formulir_dibuat_at']=$values['updated_at'];
-                $docs=array_merge(Forms::store(Forms::render($fields,$u,$region,$signature,$values['updated_at']),$values['updated_at'],$written),$docs);
+                $docs=array_merge(Forms::store($s,Forms::render($s,$fields,$u,$region,$signature,$values['updated_at']),$values['updated_at'],$written),$docs);
             }
             $values['dokumen']=canonical($docs);
             $sets=implode(',',array_map(static fn($k)=>"`$k`=?",array_keys($values)));

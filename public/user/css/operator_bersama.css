@@ -1,0 +1,51 @@
+/* Sidebar bersama operator (operator_sidebar.php) dan target sentuh minimal 44px di halaman operator.
+   Selektor diberi .menu-operator agar menang atas gaya sidebar lama tiap halaman tanpa !important. */
+.sidebar nav.menu-operator ul { list-style: none; margin: 0; padding: 0; }
+.sidebar nav.menu-operator ul li,
+.sidebar nav.menu-operator ul li:hover,
+.sidebar nav.menu-operator ul li.active { padding: 0; margin: 0; background: none; border-left: 0; }
+.sidebar nav.menu-operator .menu-judul {
+    padding: 16px 20px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #8fa3b3;
+}
+.sidebar nav.menu-operator ul li > a,
+.sidebar nav.menu-operator ul li#logoutBtn {
+    box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 20px;
+    color: #cfd8dc; text-decoration: none; font-size: 15px; cursor: pointer;
+    border-left: 4px solid transparent; transition: background-color 0.2s ease, color 0.2s ease;
+}
+.sidebar nav.menu-operator ul li > a:hover,
+.sidebar nav.menu-operator ul li > a:focus-visible,
+.sidebar nav.menu-operator ul li#logoutBtn:hover,
+.sidebar nav.menu-operator ul li#logoutBtn:focus-visible {
+    background: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #3498db; outline: none;
+}
+.sidebar nav.menu-operator ul li.active > a { background: rgba(52, 152, 219, 0.22); color: #fff; border-left-color: #3498db; font-weight: 600; }
+.sidebar nav.menu-operator ul li.menu-logout { margin-top: 16px; }
+.sidebar nav.menu-operator ul li.menu-logout > a,
+.sidebar nav.menu-operator ul li#logoutBtn { background: rgba(231, 76, 60, 0.12); border-left-color: #e74c3c; }
+.sidebar nav.menu-operator ul li.menu-logout > a:hover,
+.sidebar nav.menu-operator ul li#logoutBtn:hover { background: rgba(231, 76, 60, 0.3); border-left-color: #e74c3c; }
+.sidebar nav.menu-operator .menu-ikon { flex: none; opacity: 0.9; }
+
+/* Target sentuh dan ukuran input di area kerja operator (input >= 16px agar HP tidak memperbesar halaman). */
+.main button,
+.main .btn,
+.main .update-btn,
+.main .btn-detail,
+.main select,
+.main input[type="text"],
+.main input[type="search"],
+.main input[type="date"],
+.main input[type="number"],
+.main input[type="file"] { min-height: 44px; }
+.main select,
+.main input[type="text"],
+.main input[type="search"],
+.main input[type="date"],
+.main input[type="number"],
+.main textarea { font-size: 16px; }
+.main a.btn,
+.main a.btn-detail,
+.main .pagination a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.main .pagination a { min-width: 44px; }

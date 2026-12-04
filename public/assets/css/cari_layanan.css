@@ -1,0 +1,55 @@
+/* Kolom cari layanan (Ajukan Permohonan pemohon & petugas desa), diadaptasi dari rancangan Jihan. */
+.cari-layanan { margin: 0 0 18px; }
+.cari-layanan__label { display: block; margin: 0 0 6px; color: #334155; font-size: 14px; font-weight: 600; }
+.cari-layanan__kolom { position: relative; display: flex; align-items: center; max-width: 560px; }
+.cari-layanan__ikon { position: absolute; left: 14px; width: 18px; height: 18px; color: #64748b; pointer-events: none; }
+.cari-layanan__kolom input {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 48px 10px 42px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 16px;
+}
+.cari-layanan__kolom input:focus { outline: 3px solid rgba(10, 120, 133, .25); border-color: #0a7885; }
+.cari-layanan__kolom input::-webkit-search-cancel-button { display: none; }
+.cari-layanan__hapus {
+    position: absolute;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #475569;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+.cari-layanan__hapus:hover, .cari-layanan__hapus:focus-visible { background: #f1f5f9; color: #0f172a; }
+.cari-layanan__info { min-height: 18px; margin: 6px 0 0; color: #475569; font-size: 13px; }
+.service-grid .service-card[hidden] { display: none !important; }
+.cari-layanan__kosong {
+    margin: 8px 0 20px;
+    padding: 24px 18px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 14px;
+    background: #f8fafc;
+    text-align: center;
+}
+.cari-layanan__kosong h3 { margin: 0 0 6px; color: #1e293b; font-size: 17px; font-weight: 700; }
+.cari-layanan__kosong p { margin: 0 0 14px; color: #475569; font-size: 14px; }
+.cari-layanan__kosong button {
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid #0a7885;
+    border-radius: 10px;
+    background: #fff;
+    color: #0a5c66;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cari-layanan__kosong button:hover { background: #e6f4f5; }

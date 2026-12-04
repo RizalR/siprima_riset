@@ -1327,3 +1327,75 @@
     font-weight: 700;
     line-height: 1.3;
 }
+
+/* Detail permohonan operator bergaya kartu putih (diadaptasi dari rancangan Jihan) untuk semua halaman proses:
+   Pengajuan, KIA, Cetak KTP-el, Konsultasi. Diletakkan di akhir agar menimpa gaya lama berspesifisitas sama. */
+.detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.detail-card {
+    min-width: 0;
+    padding: 20px 22px;
+    border: 1px solid #dce5e5;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 10px 30px -10px rgba(17, 79, 87, .1);
+}
+.detail-card h3,
+.dokumen-section > h3,
+.status-form-container > h3,
+.operator-service-comments > h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #dce5e5;
+    color: #114f57;
+    font-size: 16px;
+    font-weight: 700;
+}
+.detail-card h3 i,
+.dokumen-section > h3 i,
+.status-form-container > h3 i,
+.operator-service-comments > h3 i { color: #0a7885; }
+.detail-row { gap: 14px; margin: 0; padding: 8px 0; border-bottom: 1px dashed #e3ecec; }
+.detail-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.detail-label { min-width: 150px; color: #687a7d; font-size: 13px; font-weight: 500; }
+.detail-value { min-width: 0; color: #26383b; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.dokumen-section,
+.status-form-container,
+.operator-service-activity .operator-service-comments {
+    padding: 22px;
+    border: 1px solid #dce5e5;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 10px 30px -10px rgba(17, 79, 87, .1);
+}
+.dokumen-section { margin-top: 20px; }
+.dokumen-card { border-color: #dce5e5; border-radius: 12px; background: #f9fcfc; }
+.dokumen-card:hover { border-color: #0a7885; box-shadow: 0 10px 30px -10px rgba(17, 79, 87, .25); }
+.dokumen-icon { color: #0a7885; }
+.dokumen-icon--gambar { height: 120px; margin: 0 0 10px; overflow: hidden; border-radius: 8px; background: #eef3f3; }
+.dokumen-thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dokumen-actions .btn-download { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
+
+/* Warna status (palet Jihan): Diproses/Proses Cek memakai teal ST PRIMA. Hanya di halaman operator. */
+.operator-service-history .service-timeline-event.is-diproses { --event-color: #0a7885; }
+.operator-service-history .service-timeline-visual .service-timeline-badge.is-diproses { background: #e0f5f4; color: #114f57; }
+.status-select[data-status] { border-left-width: 4px; font-weight: 600; }
+.status-select[data-status="diajukan"] { border-color: #d97706; background: #fef3c7; color: #854d0e; }
+.status-select[data-status="diproses"],
+.status-select[data-status="proses_cek"] { border-color: #0a7885; background: #e0f5f4; color: #114f57; }
+.status-select[data-status="selesai"] { border-color: #15803d; background: #dcfce7; color: #166534; }
+.status-select[data-status="ditolak"] { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+.status-select[data-status] option { background: #fff; color: #26383b; font-weight: 400; }
+
+@media (max-width: 768px) {
+    .detail-grid { grid-template-columns: minmax(0, 1fr); }
+    .detail-card,
+    .dokumen-section,
+    .status-form-container { padding: 18px; }
+}
+@media (max-width: 480px) {
+    .detail-row { flex-direction: column; gap: 4px; }
+    .detail-label { min-width: 0; margin-bottom: 0; }
+}

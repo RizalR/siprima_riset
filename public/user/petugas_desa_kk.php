@@ -521,7 +521,7 @@ function esc($string) {
   <title>Ajukan Kartu Keluarga (Petugas Desa)</title>
   <link rel="stylesheet" href="css/petugas_desa_kk.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
-  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261009-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261204-1">
 </head>
 <body class="petugas-desa-ui tema-form tema-add">
 

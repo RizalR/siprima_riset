@@ -93,7 +93,7 @@ foreach (['http://fcm.googleapis.com/x', 'https://localhost/x', 'https://127.0.0
 
 echo "Kait notifikasi status\n";
 $notif = (string)file_get_contents(__DIR__ . '/../public/functions/notifikasi.php');
-$fungsi = substr($notif, (int)strpos($notif, 'function buatNotifikasiStatusPermohonan'), 3000);
+$fungsi = substr($notif, (int)strpos($notif, 'function buatNotifikasiStatusPermohonan'), 4000);
 cek('push hanya untuk selesai/ditolak, pemohon umum, di dalam try/catch', str_contains($fungsi, "in_array(\$status, ['selesai', 'ditolak'], true)")
     && str_contains($fungsi, 'webpush_pemohon_umum(') && str_contains($fungsi, 'webpush_kirim_ke_user(') && str_contains($fungsi, "error_log('WEBPUSH"));
 cek('isi push tanpa nama/NIK pemohon atau subjek', !preg_match("/'body'\s*=>[^\n]*(nama_pemohon|nama_subjek|nik)/", $fungsi));

@@ -66,6 +66,7 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
         'Pindah Alamat' => ['table' => 'tb_pindah_alamat', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
         'Pindah Masuk' => ['table' => 'tb_pindah_online', 'pk' => 'id', 'judul' => 'nama_kepalaKeluarga', 'nik' => 'nik_pemohon'],
         'Cetak KTP-el' => ['table' => 'tb_cetak_ktp', 'pk' => 'id', 'judul' => 'nama_pemilik', 'nik' => 'nik_pemohon'],
+        'KIA' => ['table' => 'tb_kia', 'pk' => 'id', 'judul' => 'nama_pemohon', 'nik' => 'nik_pemohon', 'anak' => 'data_anak'],
         'SIP PKK' => ['table' => 'tb_laporan_peristiwa', 'pk' => 'id_lapor', 'judul' => 'nama_subjek', 'nik' => 'nik_pelapor'],
     ];
 
@@ -78,6 +79,7 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
     $stmt = $koneksi->prepare("SELECT id_user, status, nama_kecamatan, nama_desa, created_at,
                                       updated_at, `{$config['nik']}` AS nik, alasan, keterangan,
                                       dokumen, `{$config['judul']}` AS judul
+                                      " . (isset($config['anak']) ? ", `{$config['anak']}` AS anak" : '') . "
                                FROM `{$config['table']}` WHERE `{$config['pk']}` = ? LIMIT 1");
     if (!$stmt) {
         echo json_encode(['success' => false, 'message' => 'Detail belum dapat dimuat.']);
@@ -91,6 +93,15 @@ if (isset($_GET['detail_fetch']) && $_GET['detail_fetch'] === '1') {
     if (!$record) {
         echo json_encode(['success' => false, 'message' => 'Data permohonan tidak ditemukan.']);
         exit;
+    }
+
+    // KIA: judul sama dengan tabel laporan, yaitu nama anak pertama (+N anak); nama pemohon bila data anak kosong/rusak.
+    if (isset($config['anak'])) {
+        $anak = json_decode((string)($record['anak'] ?? ''), true);
+        $namaAnak = is_array($anak) && is_array($anak[0] ?? null) ? trim((string)($anak[0]['nama'] ?? '')) : '';
+        if ($namaAnak !== '') {
+            $record['judul'] = $namaAnak . (count($anak) > 1 ? ' (+' . (count($anak) - 1) . ' anak)' : '');
+        }
     }
 
     $detail = [
@@ -172,24 +183,35 @@ foreach ($laporanRepository->statistics($laporanFilter) as $row) {
 }
 $stats_ringkas = [
     'cetak_ktp' => $stats_per_jenis['Cetak KTP-el'],
+    'kia' => $stats_per_jenis['KIA'],
     'sip_pkk' => $stats_per_jenis['SIP PKK'],
     'konsultasi' => $laporanRepository->konsultasiStats($laporanFilter),
 ];
+$pengambilan_ktp = $laporanRepository->cetakKtpPengambilanStats($laporanFilter);
+$stats_ringkas['cetak_ktp']['ambil_kantor'] = $pengambilan_ktp['ambil_kantor']['total'];
+$stats_ringkas['cetak_ktp']['cod'] = $pengambilan_ktp['cod']['total'];
+$pengambilan_kia = $laporanRepository->kiaPengambilanStats($laporanFilter);
+$stats_ringkas['kia']['ambil_kantor'] = $pengambilan_kia['ambil_kantor']['total'];
+$stats_ringkas['kia']['cod'] = $pengambilan_kia['cod']['total'];
+$stats_ringkas['kia']['anak'] = $pengambilan_kia['ambil_kantor']['anak'] + $pengambilan_kia['cod']['anak'];
+// Rincian cara pengambilan per jenis layanan kartu fisik (kunci = label jenis_dokumen).
+$pengambilan_jenis = ['Cetak KTP-el' => $pengambilan_ktp, 'KIA' => $pengambilan_kia];
 $stats_ringkas['dokumen'] = $stats;
 foreach (array_keys(laporanCounter()) as $key) {
-    $stats_ringkas['dokumen'][$key] -= $stats_ringkas['cetak_ktp'][$key] + $stats_ringkas['sip_pkk'][$key];
+    $stats_ringkas['dokumen'][$key] -= $stats_ringkas['cetak_ktp'][$key] + $stats_ringkas['kia'][$key] + $stats_ringkas['sip_pkk'][$key];
 }
 
 // Statistik per kecamatan/desa dipisah per kategori, sama dengan kartu ringkasan:
-// Cetak KTP-el dan SIP PKK berdiri sendiri, Konsultasi Data dari tabelnya sendiri, sisanya Permohonan Dokumen.
+// Cetak KTP-el, KIA, dan SIP PKK berdiri sendiri, Konsultasi Data dari tabelnya sendiri, sisanya Permohonan Dokumen.
 $kategori_lokasi = [
     'dokumen' => ['label' => 'Permohonan Dokumen', 'ikon' => 'fa-file-alt', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
     'cetak_ktp' => ['label' => 'Cetak KTP-el', 'ikon' => 'fa-id-card', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
+    'kia' => ['label' => 'KIA', 'ikon' => 'fa-child', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
     'konsultasi' => ['label' => 'Konsultasi Data', 'ikon' => 'fa-comments', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Proses Cek', 'selesai' => 'Selesai']],
     'sip_pkk' => ['label' => 'SIP PKK', 'ikon' => 'fa-users', 'kolom' => ['diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak']],
 ];
 $kategoriLokasi = static function (string $jenisDokumen): string {
-    return $jenisDokumen === 'Cetak KTP-el' ? 'cetak_ktp' : ($jenisDokumen === 'SIP PKK' ? 'sip_pkk' : 'dokumen');
+    return ['Cetak KTP-el' => 'cetak_ktp', 'KIA' => 'kia', 'SIP PKK' => 'sip_pkk'][$jenisDokumen] ?? 'dokumen';
 };
 
 $kecamatanMaster = [];

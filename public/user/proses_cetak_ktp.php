@@ -461,7 +461,11 @@ $dokumen_kartu = static function (array $file): void {
     $tampil = strlen($nama) > 25 ? substr($nama, 0, 22) . '...' : $nama;
     ?>
     <div class="dokumen-card"<?= $dapat_preview ? ' onclick="previewDokumen(' . esc(json_encode($url)) . ', \'' . esc($ext) . '\')"' : '' ?>>
+        <?php if ($dapat_preview): ?>
+        <div class="dokumen-icon dokumen-icon--gambar"><img class="dokumen-thumbnail" src="<?= esc($url) ?>" alt="Pratinjau <?= esc($nama) ?>" loading="lazy" decoding="async"></div>
+        <?php else: ?>
         <div class="dokumen-icon">🖼️</div>
+        <?php endif; ?>
         <div class="dokumen-name" title="<?= esc($nama) ?>"><?= esc($tampil) ?></div>
         <div class="dokumen-type">
             <?= esc(siprima_cetak_ktp_dokumen_label((string)($file['type'] ?? 'lainnya'))) ?><?= isset($file['size']) ? ' (' . esc(formatFileSize((int)$file['size'])) . ')' : '' ?>
@@ -488,7 +492,7 @@ $dokumen_kartu = static function (array $file): void {
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261204-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20261101-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -527,25 +531,12 @@ $dokumen_kartu = static function (array $file): void {
         .ambil-legenda span { display: inline-flex; align-items: center; gap: 6px; }
         .ambil-legenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #d1d5db; }
     </style>
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 
 <div class="layout">
-    <aside class="sidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_operator.php">Dashboard</a></li>
-                <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li class="active">Cetak KTP-el</li>
-                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
-                <li><a href="riwayat_operator.php">Riwayat</a></li>
-                <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
-                <li id="logoutBtn">Logout</li>
-            </ul>
-        </nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'ktp'; include __DIR__ . '/operator_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
@@ -596,7 +587,7 @@ $dokumen_kartu = static function (array $file): void {
 
                     <div class="detail-grid">
                         <div class="detail-card">
-                            <h3>Informasi Pemohon</h3>
+                            <h3><i class="fa-solid fa-user" aria-hidden="true"></i> Informasi Pemohon</h3>
                             <div class="detail-row"><div class="detail-label">Nama Pemohon</div><div class="detail-value"><?= esc($detail_data['nama_pemohon'] ?? '-') ?></div></div>
                             <?php if ($sumber_badge = sumberPemohonBadge($detail_data['role_pemohon'] ?? null)): ?>
                             <div class="detail-row"><div class="detail-label">Sumber Pengajuan</div><div class="detail-value"><?= $sumber_badge ?></div></div>
@@ -639,13 +630,13 @@ $dokumen_kartu = static function (array $file): void {
                         </div>
 
                         <div class="detail-card">
-                            <h3>Informasi Lokasi</h3>
+                            <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Informasi Lokasi</h3>
                             <div class="detail-row"><div class="detail-label">Kecamatan</div><div class="detail-value"><?= esc($detail_data['nama_kecamatan'] ?? '-') ?></div></div>
                             <div class="detail-row"><div class="detail-label">Desa</div><div class="detail-value"><?= esc($detail_data['nama_desa'] ?? '-') ?></div></div>
                         </div>
 
                         <div class="detail-card">
-                            <h3>Informasi Cetak KTP-el</h3>
+                            <h3><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Informasi Cetak KTP-el</h3>
                             <div class="detail-row">
                                 <div class="detail-label">Jenis Permohonan</div>
                                 <div class="detail-value"><?= esc(siprima_cetak_ktp_jenis_label($detail_data['jenis_permohonan'] ?? null, !empty($detail_data['satu_kk']))) ?></div>
@@ -681,7 +672,7 @@ $dokumen_kartu = static function (array $file): void {
                         <?php if ($syarat_tampil): ?>
                         <?php $syarat_kurang = siprima_cetak_ktp_syarat_cetak_kurang($detail_data); ?>
                         <div class="detail-card">
-                            <h3>Syarat Cetak KTP-el</h3>
+                            <h3><i class="fa-solid fa-list-check" aria-hidden="true"></i> Syarat Cetak KTP-el</h3>
                             <div class="detail-row"><div class="detail-label">Cara Pengambilan</div><div class="detail-value"><?= esc(siprima_cetak_ktp_metode_label($syarat_metode)) ?></div></div>
                             <div class="detail-row"><div class="detail-label">Syarat</div><div class="detail-value"><span class="status-badge <?= $syarat_kurang === null ? 'status-selesai' : 'status-diajukan' ?>"><?= esc(siprima_cetak_ktp_syarat_teks($detail_data)) ?></span></div></div>
                             <?php if ($syarat_metode === 'ambil_kantor'): ?>
@@ -736,7 +727,7 @@ $dokumen_kartu = static function (array $file): void {
                         $ambil_berikut = siprima_cetak_ktp_tahap_berikutnya($ambil_metode, $detail_data['tahap_pengambilan'] ?? null);
                         ?>
                         <div class="detail-card">
-                            <h3>Pengambilan KTP-el</h3>
+                            <h3><i class="fa-solid fa-hand-holding" aria-hidden="true"></i> Pengambilan KTP-el</h3>
                             <div class="detail-row">
                                 <div class="detail-label">Cara Pengambilan</div>
                                 <div class="detail-value"><?= esc((string)$ambil_metode === '' ? 'Pemohon belum memilih' : siprima_cetak_ktp_metode_label($ambil_metode)) ?></div>
@@ -782,19 +773,19 @@ $dokumen_kartu = static function (array $file): void {
 
                         <?php if (!empty($detail_data['keterangan'])): ?>
                         <div class="detail-card">
-                            <h3>Keterangan/Pesan dari Pemohon</h3>
+                            <h3><i class="fa-regular fa-message" aria-hidden="true"></i> Keterangan/Pesan dari Pemohon</h3>
                             <div class="detail-row"><div class="detail-value"><?= nl2br(esc($detail_data['keterangan'])) ?></div></div>
                         </div>
                         <?php endif; ?>
 
                         <div class="detail-card" data-service-current-note style="display:<?= empty($detail_data['alasan']) ? 'none' : 'block' ?>">
-                            <h3>Catatan Status</h3>
+                            <h3><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> Catatan Status</h3>
                             <div class="detail-row"><div class="detail-value" data-service-note-value style="white-space:pre-wrap"><?= esc($detail_data['alasan'] ?? '') ?></div></div>
                         </div>
 
                         <?php if (!empty($detail_alasan_history)): ?>
                         <div class="detail-card">
-                            <h3>Riwayat Alasan Penolakan</h3>
+                            <h3><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Riwayat Alasan Penolakan</h3>
                             <?php foreach ($detail_alasan_history as $history_item): ?>
                             <div class="detail-row">
                                 <div class="detail-value">
@@ -809,7 +800,7 @@ $dokumen_kartu = static function (array $file): void {
 
                     <?php if (isset($kiosk_berkas)): ?>
                     <div class="dokumen-section">
-                        <h3>Periksa Berkas Fisik di Loket</h3>
+                        <h3><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Periksa Berkas Fisik di Loket</h3>
                         <p>Diajukan lewat kiosk kantor tanpa unggahan. Kehadiran pemohon kiosk dikonfirmasi otomatis saat nomor antrian terbit.
                             Cocokkan berkas asli sesuai jenis
                             <strong><?= esc(siprima_cetak_ktp_jenis_label($detail_data['jenis_permohonan'] ?? null, !empty($detail_data['satu_kk']))) ?></strong>
@@ -829,7 +820,7 @@ $dokumen_kartu = static function (array $file): void {
                     <!-- Dokumen: bersama (F-1.07 / foto KK) lalu per pemilik -->
                     <?php if (!empty($grup_dokumen['bersama'])): ?>
                     <div class="dokumen-section">
-                        <h3>Dokumen Bersama</h3>
+                        <h3><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Dokumen Bersama</h3>
                         <div class="dokumen-grid">
                             <?php foreach ($grup_dokumen['bersama'] as $file) $dokumen_kartu($file); ?>
                         </div>
@@ -837,7 +828,7 @@ $dokumen_kartu = static function (array $file): void {
                     <?php endif; ?>
                     <?php foreach ($daftar_pemilik as $i => $pemilik): ?>
                     <div class="dokumen-section">
-                        <h3>Pemilik <?= $i + 1 ?>: <?= esc($pemilik['nama']) ?> <small style="font-weight:400">(NIK: <?= esc($pemilik['nik']) ?>)</small></h3>
+                        <h3><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Pemilik <?= $i + 1 ?>: <?= esc($pemilik['nama']) ?> <small style="font-weight:400">(NIK: <?= esc($pemilik['nik']) ?>)</small></h3>
                         <?php if (empty($grup_dokumen[$i])): ?>
                             <p style="color:#666; font-style:italic;">Tidak ada dokumen untuk pemilik ini.</p>
                         <?php else: ?>
@@ -865,7 +856,7 @@ $dokumen_kartu = static function (array $file): void {
                         include __DIR__ . '/service_tracking_form.php';
                         $tracking_panel_html = ob_get_clean();
                         ?>
-                        <h3>Ubah Status Pengajuan</h3>
+                        <h3><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Ubah Status Pengajuan</h3>
                         <p class="status-ktp-info">Pilih <strong><?= esc(CETAK_KTP_LABEL_SELESAI) ?></strong> bila seluruh KTP-el dalam pengajuan ini sudah dicetak: pemohon akan diberi tahu bahwa KTP-el sudah bisa diambil. Pengajuan dengan cara pengambilan tetap Diajukan sampai syarat cetak terpenuhi (pemohon atau kurir resmi dikonfirmasi hadir di kantor); Ditolak boleh langsung dari Diajukan. Tulis lokasi/jadwal pengambilan di catatan bila perlu.</p>
                         <form method="POST" class="status-form" data-konfirmasi-selesai="Semua KTP-el pada pengajuan ini sudah dicetak? Pemohon akan diberi tahu bahwa KTP-el sudah bisa diambil." data-muat-ulang-status="1">
                             <?= csrf_input(); ?>
@@ -875,13 +866,13 @@ $dokumen_kartu = static function (array $file): void {
                             <input type="hidden" name="table" value="<?= esc(KTP_TABEL) ?>">
                             <input type="hidden" name="id" value="<?= (int)$detail_data['id'] ?>">
                             <label for="status_ktp">Status</label>
-                            <select name="status" id="status_ktp" class="status-select" onchange="toggleAlasan(this)">
+                            <select name="status" id="status_ktp" class="status-select" data-status="<?= esc($detail_data['status'] ?? '') ?>" onchange="toggleAlasan(this)">
                                 <option value="diajukan" <?= ($detail_data['status'] ?? '') === 'diajukan' ? 'selected' : '' ?>>Diajukan</option>
                                 <option value="diproses" <?= ($detail_data['status'] ?? '') === 'diproses' ? 'selected' : '' ?>>Diproses</option>
                                 <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>><?= esc(CETAK_KTP_LABEL_SELESAI) ?></option>
-                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak (wajib isi alasan)</option>
                             </select>
-                            <textarea name="alasan" rows="3" maxlength="255"></textarea>
+                            <textarea name="alasan" rows="3" maxlength="255" placeholder="Tulis alasan penolakan (wajib bila Ditolak) atau catatan untuk pemohon" aria-label="Alasan atau catatan untuk pemohon"></textarea>
                             <button type="submit" class="update-btn">Update Status</button>
                         </form>
                     </div>
@@ -891,7 +882,7 @@ $dokumen_kartu = static function (array $file): void {
                         <?= $tracking_panel_html ?>
                     </div>
                     <div class="dokumen-section operator-service-comments">
-                        <h3>Komentar / Klarifikasi Pemohon</h3>
+                        <h3><i class="fa-regular fa-comments" aria-hidden="true"></i> Komentar / Klarifikasi Pemohon</h3>
                         <div id="operatorKomentarList" style="display:flex; flex-direction:column; gap:10px;">
                             <?php if (!empty($detail_komentar_permohonan)): ?>
                                 <?php foreach ($detail_komentar_permohonan as $komentar): ?>
@@ -1418,6 +1409,7 @@ function previewDokumen(url, ext) {
 
 // Toggle Alasan Function
 function toggleAlasan(select) {
+    select.dataset.status = select.value; // warna dropdown mengikuti status terpilih
     const form = select.closest('form');
     const textarea = form ? form.querySelector('textarea[name="alasan"]') : select.parentElement.querySelector('textarea[name="alasan"]');
     if (textarea) {

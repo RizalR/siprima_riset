@@ -165,122 +165,47 @@ if (isset($koneksi)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#114F57">
     <title>Register - ST PRIMA</title>
-    <link rel="stylesheet" href="assets/css/register.css">
+    <link rel="icon" type="image/png" href="assets/prima1.png">
     <link rel="stylesheet" href="assets/css/password_rules.css?v=20260922-1">
-    <style>
-        .error-message {
-            display: none;
-            color: #dc3545;
-            font-size: 14px;
-            margin-top: 5px;
-            margin-bottom: 10px;
-        }
-
-        .submit-security-error {
-            margin-bottom: 15px;
-            padding: 10px;
-            border: 1px solid #f99;
-            border-radius: 5px;
-            background: #fee;
-            color: #9b1c1c;
-        }
-
-        .submit-security-error[hidden] {
-            display: none;
-        }
-
-        .btn-register:disabled {
-            cursor: wait;
-            opacity: 0.7;
-        }
-        
-        .nik-status {
-            font-size: 14px;
-            margin-top: 5px;
-            margin-bottom: 10px;
-            padding: 5px 10px;
-            border-radius: 4px;
-        }
-        
-        .nik-valid {
-            color: #198754;
-            background-color: #d1e7dd;
-            border: 1px solid #badbcc;
-        }
-        
-        .nik-invalid {
-            color: #842029;
-            background-color: #f8d7da;
-            border: 1px solid #f5c2c7;
-        }
-        
-        .nik-empty {
-            color: #6c757d;
-            background-color: #f8f9fa;
-            border: 1px solid #dee2e6;
-        }
-        
-        input.invalid {
-            border-color: #dc3545;
-            box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
-        }
-        
-        input.valid {
-            border-color: #198754;
-            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25);
-        }
-        
-        .input-hint {
-            font-size: 12px;
-            color: #6c757d;
-            margin-top: 5px;
-        }
-
-        .terms-consent {
-            display: flex;
-            gap: 8px;
-            align-items: flex-start;
-            margin: 12px 0 5px;
-            font-weight: normal;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        .terms-consent input {
-            width: auto;
-            margin-top: 3px;
-        }
-    </style>
+    <link rel="stylesheet" href="assets/css/daftar_akun.css?v=20261203-3">
 </head>
-<body>
+<body class="daftar">
 
-<nav class="top-nav">
-    <div class="nav-brand">
-        <span class="brand-icon">ST PRIMA</span>
-        <span class="brand-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
-    </div>
-    <a href="index.php" class="btn-home">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-        Halaman Utama
+<div class="latar-blob" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+</div>
+
+<header class="daftar-kepala">
+    <a href="index.php" class="pil-beranda" aria-label="Kembali ke halaman utama ST PRIMA">
+        <span class="ikon ikon-home" aria-hidden="true"></span>
+        <span>Beranda</span>
     </a>
-</nav>
+</header>
 
-<div class="register-container">
-    <div class="register-box">
+<main class="daftar-utama">
+    <div class="daftar-merek">
+        <div class="logo-melayang">
+            <img src="assets/prima1.png" alt="Logo ST PRIMA" width="96" height="96">
+            <span class="logo-titik" aria-hidden="true"></span>
+        </div>
+        <h1>ST PRIMA</h1>
+    </div>
 
-        <h2>Daftar Akun Baru</h2>
-        <p class="subtitle">Isi data diri Anda dengan benar</p>
+    <section class="kartu-kaca" aria-labelledby="judulDaftar">
+        <div class="kartu-kepala">
+            <h2 id="judulDaftar"><span aria-hidden="true">📝</span> Daftar Akun Baru</h2>
+            <p>Isi data diri Anda dengan benar untuk mengakses layanan kependudukan.</p>
+        </div>
 
         <?php if (!empty($errors)): ?>
-            <div style="background: #fee; border: 1px solid #f99; padding: 10px; margin-bottom: 15px; border-radius: 5px;">
+            <div class="kotak-error" role="alert">
                 <strong>Perhatian:</strong>
-                <ul style="margin: 5px 0; padding-left: 20px;">
+                <ul>
                     <?php foreach ($errors as $error): ?>
-                        <li><?= htmlspecialchars($error) ?></li>
+                        <li><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></li>
                     <?php endforeach; ?>
                 </ul>
             </div>
@@ -288,61 +213,111 @@ if (isset($koneksi)) {
 
         <div id="submitSecurityError" class="submit-security-error" role="alert" hidden></div>
 
-        <form method="POST" id="registerForm">
+        <form method="POST" id="registerForm" class="form-daftar">
             <?php echo csrf_input(); ?>
-            <label>Nama Lengkap</label>
-            <input type="text" name="nama" value="<?= htmlspecialchars($formData['nama']) ?>" required>
 
-            <label>NIK (Nomor Induk Kependudukan) <span style="color: red;">*</span></label>
-            <input type="text" id="nik" name="nik" value="<?= htmlspecialchars($formData['nik']) ?>" 
-                   required placeholder="Masukkan 16 digit angka" 
-                   maxlength="16" oninput="validateNikRealtime()">
-            <div id="nikError" class="error-message">NIK harus 16 digit angka</div>
-            <div id="nikStatus" class="nik-status"></div>
+            <div class="grup">
+                <label for="nama">Nama Lengkap</label>
+                <div class="kolom">
+                    <span class="ikon ikon-user" aria-hidden="true"></span>
+                    <input type="text" id="nama" name="nama" value="<?= htmlspecialchars($formData['nama'], ENT_QUOTES, 'UTF-8') ?>" placeholder="Masukkan nama sesuai KTP" autocomplete="name" required>
+                </div>
+            </div>
 
-            <label>Email</label>
-            <input type="email" id="email" name="email" value="<?= htmlspecialchars($formData['email']) ?>" required>
-            <div id="emailError" class="error-message">Format email tidak valid</div>
+            <div class="grup">
+                <label for="nik">Nomor Induk Kependudukan (NIK)</label>
+                <div class="kolom kolom--lencana">
+                    <span class="ikon ikon-kartu" aria-hidden="true"></span>
+                    <input type="text" id="nik" name="nik" value="<?= htmlspecialchars($formData['nik'], ENT_QUOTES, 'UTF-8') ?>"
+                           required placeholder="Masukkan 16 digit NIK" inputmode="numeric" autocomplete="off"
+                           maxlength="16" aria-describedby="nikStatus" oninput="validateNikRealtime()">
+                    <span id="nikCounter" class="lencana" aria-hidden="true">0/16</span>
+                </div>
+                <div id="nikError" class="error-message">NIK harus 16 digit angka</div>
+                <div id="nikStatus" class="nik-status" role="status" aria-live="polite"></div>
+            </div>
+
+            <div class="grup">
+                <label for="email">Email</label>
+                <div class="kolom">
+                    <span class="ikon ikon-mail" aria-hidden="true"></span>
+                    <input type="email" id="email" name="email" value="<?= htmlspecialchars($formData['email'], ENT_QUOTES, 'UTF-8') ?>" placeholder="contoh@email.com" autocomplete="email" required>
+                </div>
+                <div id="emailError" class="error-message">Format email tidak valid</div>
+            </div>
 
             <span data-password-rules-config="<?= htmlspecialchars(siprima_password_rules_json(), ENT_QUOTES, 'UTF-8') ?>" hidden></span>
-            <label>Password</label>
-            <div class="password-wrapper">
-                <input type="password" id="password" name="password" required data-password-rules>
-                <span id="togglePassword" class="toggle">👁️</span>
+            <div class="grid-2">
+                <div class="grup">
+                    <label for="password">Password</label>
+                    <div class="kolom kolom--sandi password-wrapper">
+                        <span class="ikon ikon-kunci" aria-hidden="true"></span>
+                        <input type="password" id="password" name="password" placeholder="Password baru" autocomplete="new-password" required data-password-rules>
+                        <button type="button" id="togglePassword" class="tombol-mata" aria-controls="password" aria-label="Tampilkan password" aria-pressed="false">
+                            <span class="ikon ikon-mata" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <div id="passwordError" class="error-message"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
+                </div>
+
+                <div class="grup">
+                    <label for="confirm_password">Konfirmasi Password</label>
+                    <div class="kolom kolom--sandi password-wrapper">
+                        <span class="ikon ikon-cek" aria-hidden="true"></span>
+                        <input type="password" id="confirm_password" name="confirm_password" placeholder="Ulangi password" autocomplete="new-password" required data-password-match="password">
+                        <button type="button" id="toggleConfirmPassword" class="tombol-mata" aria-controls="confirm_password" aria-label="Tampilkan password" aria-pressed="false">
+                            <span class="ikon ikon-mata" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <div id="confirmError" class="error-message">Konfirmasi password tidak cocok</div>
+                </div>
             </div>
-            <div id="passwordError" class="error-message"><?= htmlspecialchars(SIPRIMA_PASSWORD_HELP, ENT_QUOTES, 'UTF-8') ?></div>
 
-            <label>Konfirmasi Password</label>
-            <div class="password-wrapper">
-                <input type="password" id="confirm_password" name="confirm_password" required data-password-match="password">
-                <span id="toggleConfirmPassword" class="toggle">👁️</span>
+            <div class="grup">
+                <label for="no_hp">No. Handphone / WhatsApp</label>
+                <div class="kolom">
+                    <span class="ikon ikon-telepon" aria-hidden="true"></span>
+                    <input type="tel" id="no_hp" name="no_hp" value="<?= htmlspecialchars($formData['no_hp'], ENT_QUOTES, 'UTF-8') ?>" inputmode="numeric" autocomplete="tel" placeholder="Contoh: 08123456789" required>
+                </div>
             </div>
-            <div id="confirmError" class="error-message">Konfirmasi password tidak cocok</div>
 
-            <label>Alamat</label>
-            <textarea name="alamat" required><?= htmlspecialchars($formData['alamat']) ?></textarea>
+            <div class="grup">
+                <label for="alamat">Alamat</label>
+                <div class="kolom">
+                    <span class="ikon ikon-pin" aria-hidden="true"></span>
+                    <textarea id="alamat" name="alamat" rows="2" placeholder="Tempat tinggal Anda saat ini (contoh: Kecamatan, Desa, Dusun)" autocomplete="street-address" required><?= htmlspecialchars($formData['alamat'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                </div>
+            </div>
 
-            <label>No HP</label>
-            <input type="text" name="no_hp" value="<?= htmlspecialchars($formData['no_hp']) ?>" required>
+            <div class="grup">
+                <label class="persetujuan kotak-setuju">
+                    <input type="checkbox" id="agree_privacy" name="agree_privacy" required>
+                    <span>Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.</span>
+                </label>
+                <div id="privacyError" class="error-message">Anda harus menyetujui Syarat &amp; Ketentuan dan Kebijakan Privasi</div>
+            </div>
 
-            <label class="terms-consent">
-                <input type="checkbox" id="agree_privacy" name="agree_privacy" required>
-                <span>Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.</span>
-            </label>
-            <div id="privacyError" class="error-message">Anda harus menyetujui Syarat &amp; Ketentuan dan Kebijakan Privasi</div>
-
-            <button type="submit" class="btn-register" id="registerButton">Daftar</button>
+            <div class="aksi">
+                <button type="submit" class="tombol-utama ikon-tambah-user" id="registerButton">DAFTAR SEKARANG</button>
+            </div>
         </form>
 
-        <p class="footer-text">
-            Sudah punya akun? <a href="login.php">Login</a>
-        </p>
-        <p class="footer-text" style="margin-top: 5px; font-size: 13px;">
-            <a href="https://api.whatsapp.com/send?phone=6281243425557" target="_blank" rel="noopener noreferrer">Ada Kendala Daftar? Hubungi Admin</a>
-        </p>
+        <div class="pemisah" aria-hidden="true">Sudah punya akun?</div>
 
-    </div>
-</div>
+        <a href="login.php" class="tombol-kedua">
+            <span class="ikon ikon-masuk" aria-hidden="true"></span>
+            <span>Masuk Sekarang</span>
+        </a>
+    </section>
+
+    <p class="pil-bantuan">
+        Ada Kendala Daftar?
+        <a href="https://api.whatsapp.com/send?phone=6281243425557" target="_blank" rel="noopener noreferrer">
+            <span class="ikon ikon-pesan" aria-hidden="true"></span>
+            Hubungi Admin
+        </a>
+    </p>
+</main>
 
 <?php if (!empty($duplicateAlertMessage)): ?>
 <script>
@@ -358,6 +333,17 @@ function validateNikRealtime() {
     const nikInput = document.getElementById('nik');
     const nikError = document.getElementById('nikError');
     const nikStatus = document.getElementById('nikStatus');
+    const nikCounter = document.getElementById('nikCounter');
+
+    // Keyboard HP tidak selalu memicu keypress, jadi karakter non-angka dibuang di sini.
+    const nikBersih = nikInput.value.replace(/\D/g, '').slice(0, 16);
+    if (nikInput.value !== nikBersih) {
+        nikInput.value = nikBersih;
+    }
+    if (nikCounter) {
+        nikCounter.textContent = nikBersih.length + '/16';
+        nikCounter.classList.toggle('lencana--ok', nikBersih.length === 16);
+    }
     const nikValue = nikInput.value.trim();
     
     // Reset tampilan
@@ -561,21 +547,18 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleConfirm = document.getElementById('toggleConfirmPassword');
     const confirmInput = document.getElementById('confirm_password');
     
-    if (togglePassword && passwordInput) {
-        togglePassword.addEventListener('click', function() {
-            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-            passwordInput.setAttribute('type', type);
-            this.textContent = type === 'password' ? '👁️' : '🙈';
+    // Ikon mata berganti lewat CSS berdasarkan aria-pressed.
+    const pasangToggle = function(tombol, input) {
+        if (!tombol || !input) return;
+        tombol.addEventListener('click', function() {
+            const tampil = input.getAttribute('type') === 'password';
+            input.setAttribute('type', tampil ? 'text' : 'password');
+            tombol.setAttribute('aria-pressed', tampil ? 'true' : 'false');
+            tombol.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
         });
-    }
-    
-    if (toggleConfirm && confirmInput) {
-        toggleConfirm.addEventListener('click', function() {
-            const type = confirmInput.getAttribute('type') === 'password' ? 'text' : 'password';
-            confirmInput.setAttribute('type', type);
-            this.textContent = type === 'password' ? '👁️' : '🙈';
-        });
-    }
+    };
+    pasangToggle(togglePassword, passwordInput);
+    pasangToggle(toggleConfirm, confirmInput);
     
     // Mencegah input karakter non-angka pada NIK
     if (nikInput) {

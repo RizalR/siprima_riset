@@ -502,3 +502,29 @@
         width: 100%;
       }
     }
+
+/* Banner profil (diadaptasi dari rancangan Jihan): inisial, nama, dan email pemilik akun. */
+.profil-banner .profil-avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--form-primary, #0a7885);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+}
+.profil-banner__info { min-width: 0; }
+.profil-banner__sapa {
+  margin: 0 0 2px;
+  color: var(--form-primary, #0a7885);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.profil-banner .form-title,
+.profil-banner .helper { overflow-wrap: anywhere; }

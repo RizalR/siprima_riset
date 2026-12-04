@@ -1,0 +1,34 @@
+/* Menu sidebar bersama admin (admin_sidebar.php). Selektor diberi .menu-admin agar menang atas gaya
+   sidebar lama tiap halaman tanpa !important; .sidebar dan .logo tetap memakai gaya halaman. */
+.sidebar nav.menu-admin { padding-bottom: 24px; }
+.sidebar nav.menu-admin ul { list-style: none; margin: 0; padding: 0; }
+.sidebar nav.menu-admin ul li,
+.sidebar nav.menu-admin ul li:hover,
+.sidebar nav.menu-admin ul li.active,
+.sidebar nav.menu-admin ul li.logout-item { padding: 0; margin: 0; background: none; border-left: 0; }
+.sidebar nav.menu-admin .menu-judul {
+    padding: 16px 20px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #8fa3b3;
+}
+.sidebar nav.menu-admin ul li > a,
+.sidebar nav.menu-admin ul li > .sidebar-btn {
+    box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 20px;
+    color: #cfd8dc; background: none; border: 0; border-left: 4px solid transparent; border-radius: 0;
+    text-decoration: none; text-align: left; font: inherit; font-size: 15px; line-height: 1.35; cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+.sidebar nav.menu-admin ul li > a:hover,
+.sidebar nav.menu-admin ul li > a:focus-visible,
+.sidebar nav.menu-admin ul li > .sidebar-btn:hover,
+.sidebar nav.menu-admin ul li > .sidebar-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #3498db; padding-left: 20px; outline: none;
+}
+.sidebar nav.menu-admin ul li.active > a { background: rgba(52, 152, 219, 0.22); color: #fff; border-left-color: #3498db; font-weight: 600; }
+.sidebar nav.menu-admin ul li.logout-item { margin-top: 16px; }
+.sidebar nav.menu-admin ul li.logout-item > a,
+.sidebar nav.menu-admin ul li.logout-item > .sidebar-btn { background: rgba(231, 76, 60, 0.12); border-left-color: #e74c3c; }
+.sidebar nav.menu-admin ul li.logout-item > a:hover,
+.sidebar nav.menu-admin ul li.logout-item > .sidebar-btn:hover,
+.sidebar nav.menu-admin ul li.logout-item > a:focus-visible,
+.sidebar nav.menu-admin ul li.logout-item > .sidebar-btn:focus-visible { background: rgba(231, 76, 60, 0.3); border-left-color: #e74c3c; }
+.sidebar nav.menu-admin .menu-ikon { flex: none; opacity: 0.9; }

@@ -29,7 +29,7 @@
     let menggambar = false;
     let adaGoresan = false;
 
-    // Kanvas dipakai pada ukuran internal 600x200 walau tampil melar mengikuti lebar layar.
+    // Kanvas dipakai pada ukuran internal 600x300 walau tampil melar mengikuti lebar layar.
     function titik(e) {
       const r = kanvas.getBoundingClientRect();
       return {

@@ -6,7 +6,7 @@ function serviceTrackingTables(): array
 {
     return ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat',
         'tb_pindah_online', 'tb_akta_kelahiran_rs', 'tb_akta_kematian_rs',
-        'tb_kartukeluarga_kua', 'tb_akta_kelahiran_ahlak', 'tb_cetak_ktp'];
+        'tb_kartukeluarga_kua', 'tb_akta_kelahiran_ahlak', 'tb_cetak_ktp', 'tb_kia'];
 }
 
 // Tabel yang riwayatnya boleh DIBACA. Konsultasi Data mencatat riwayatnya sendiri (functions/konsultasi_data.php),
@@ -81,7 +81,7 @@ function serviceTrackingUpdatedLabel(mysqli $db, string $table, int $id): string
 function serviceTrackingTableForKind(string $kind): string
 {
     return ['kk' => 'tb_kartukeluarga', 'kelahiran' => 'tb_akta_kelahiran', 'kematian' => 'tb_akta_kematian',
-        'pindah' => 'tb_pindah_alamat', 'pindah_online' => 'tb_pindah_online', 'ktp' => 'tb_cetak_ktp', 'Cetak KTP-el' => 'tb_cetak_ktp',
+        'pindah' => 'tb_pindah_alamat', 'pindah_online' => 'tb_pindah_online', 'ktp' => 'tb_cetak_ktp', 'Cetak KTP-el' => 'tb_cetak_ktp', 'kia' => 'tb_kia', 'KIA' => 'tb_kia',
         'Kartu Keluarga' => 'tb_kartukeluarga', 'Cetak Biodata' => 'tb_kartukeluarga', 'Akta Kelahiran' => 'tb_akta_kelahiran',
         'Akta Kematian' => 'tb_akta_kematian', 'Pindah Alamat' => 'tb_pindah_alamat', 'Pindah Masuk' => 'tb_pindah_online',
         'KK KUA (PASUTRI)' => 'tb_kartukeluarga_kua', 'Akta Kelahiran (AHLAK)' => 'tb_akta_kelahiran_ahlak',
@@ -161,7 +161,7 @@ function serviceTrackingTransitionAllowed(string $from, string $to, string $tabl
     return (in_array($from, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) && $from === $to) || ($from === 'diajukan' && $to === 'diproses')
         || ($from === 'diproses' && in_array($to, ['selesai', 'ditolak'], true))
         || (in_array($from, ['selesai', 'ditolak'], true) && in_array($to, ['selesai', 'ditolak'], true))
-        || ($table === 'tb_cetak_ktp' && $from === 'diajukan' && $to === 'ditolak');
+        || (in_array($table, ['tb_cetak_ktp', 'tb_kia'], true) && $from === 'diajukan' && $to === 'ditolak');
 }
 
 /** Peta status => pilihan status yang boleh dipilih di form (sumber sama dengan serviceTrackingTransitionAllowed). */

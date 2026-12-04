@@ -20,6 +20,14 @@ include __DIR__ . '/../../app/middleware/admin_only.php';
 require_once __DIR__ . '/../../app/Monitoring/kapasitas.php';
 // Kartu kuota hosting: hasil hitungan folder situs tersimpan + 1 query ukuran database (tanpa menelusuri file).
 $kapasitas_kuota = kapasitas_kuota(kapasitas_baca(), kapasitas_database($koneksi));
+// Ringkasan survei & tanggapan bulan ini (IKM, bintang aplikasi/pelayanan, 5 tanggapan terbaru).
+require_once __DIR__ . '/survei_rekap.php';
+$ringkasan_survei = survei_rekap_dashboard($koneksi);
+// Tanggal hari ini (WITA) untuk subjudul header dashboard.
+$wita = new DateTimeImmutable('now', new DateTimeZone('Asia/Makassar'));
+$tanggal_wita = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][(int)$wita->format('w')] . ', ' . $wita->format('j') . ' '
+    . ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][(int)$wita->format('n') - 1]
+    . ' ' . $wita->format('Y');
 
 $current_admin_id = (int)($_SESSION['id_user'] ?? ($_SESSION['user_id'] ?? 0));
 $csrf_token_value = function_exists('csrf_token') ? csrf_token() : '';
@@ -294,36 +302,21 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
     <meta name="csrf-token" content="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
     <script>window.CSRF_TOKEN = '<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>';</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Admin - Sistem Pengaduan</title>
+    <title>Dashboard Admin - ST PRIMA</title>
     <link rel="icon" type="image/png" href="../assets/prima1.png">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="dashboard_admin.css">
     <link rel="stylesheet" href="common.css">
+    <link rel="stylesheet" href="css/dashboard_spasial.css">
 </head>
-<body>
+<body class="dash-spasial">
 
 <div class="layout">
     <!-- Sidebar SAMA dengan dashboard_user -->
     <aside class="sidebar">
         <div class="logo">Pelayanan Kependudukan</div>
-        <nav>
-            <ul>
-                <li class="active"><a href="dashboard_admin.php">Dashboard</a></li>
-                <li><a href="manajemen_operator.php">Manajemen Pengguna</a></li>
-                <li><a href="reset_password.php">Reset Password Pengguna</a></li>
-                <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
-                <li><a href="laporan_admin.php">Laporan & Analisis</a></li><li><a href="kinerja_operator.php">Kinerja Operator</a></li>
-                <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li><li><a href="sip_pkk.php">SIP PKK</a></li>
-                <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
-                <li><a href="whistleblowing.php">Whistleblowing</a></li>
-                <li><a href="formulir.php">Formulir Kependudukan</a></li>
-                <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li><li><a href="aktivasi_layanan.php">Aktivasi Layanan</a></li>
-                <li class="logout-item">
-                    <button id="logoutBtn" class="sidebar-btn">Logout</button>
-                </li>
-            </ul>
-        </nav>
+        <?php include __DIR__ . '/admin_sidebar.php'; ?>
     </aside>
 
     <div class="menu-toggle">☰</div>
@@ -332,8 +325,9 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
         <header class="header">
             <div class="left-header">
                 <div class="title">Dashboard Admin</div>
-                <div style="color: #7f8c8d; font-size: 14px;">
-                    <i class="fas fa-users"></i> Manajemen Pengguna
+                <div class="dash-subjudul">
+                    Ringkasan layanan ST PRIMA
+                    <span class="dash-chip"><i class="fas fa-calendar-day" aria-hidden="true"></i> <?= esc($tanggal_wita) ?></span>
                 </div>
             </div>
             <div class="user-info">
@@ -357,38 +351,61 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                 </div>
             <?php endif; ?>
 
-            <!-- Cards Statistik -->
-            <div class="cards">
-                <div class="card">
-                    <h3>Total Pengguna</h3>
-                    <p><?= number_format($stats['total']) ?></p>
-                </div>
-                <div class="card card-admin">
-                    <h3>Administrator</h3>
-                    <p><?= number_format($stats['admin']) ?></p>
-                </div>
-                <div class="card card-operator">
-                    <h3>Operator</h3>
-                    <p><?= number_format($stats['operator']) ?></p>
-                </div>
-                <div class="card card-user">
-                    <h3>User Reguler</h3>
-                    <p><?= number_format($stats['user']) ?></p>
-                </div>
-                <a class="card card-kapasitas kp-<?= esc($kapasitas_kuota['level'] ?? 'aman') ?>" href="kapasitas.php">
-                    <h3>Kuota Hosting</h3>
+            <?php survei_rekap_dashboard_render($ringkasan_survei); ?>
+
+            <?php
+            // Komposisi pengguna per peran (batang bertumpuk). "Peran lain" = total dikurangi tiga peran utama (mis. petugas desa).
+            $komposisi = [
+                ['Administrator', $stats['admin'], 'admin'],
+                ['Operator', $stats['operator'], 'operator'],
+                ['User reguler', $stats['user'], 'user'],
+                ['Peran lain', max(0, $stats['total'] - $stats['admin'] - $stats['operator'] - $stats['user']), 'lain'],
+            ];
+            $persen_peran = static fn(int $n): float => $stats['total'] > 0 ? round($n / $stats['total'] * 100, 1) : 0.0;
+            $angka_id = static fn(float $n, int $desimal = 0): string => number_format($n, $desimal, ',', '.');
+            $level_kuota = $kapasitas_kuota['level'] ?? 'aman';
+            ?>
+            <div class="dash-baris">
+                <section class="dash-kaca dash-pengguna" aria-labelledby="dashPenggunaJudul">
+                    <div class="dash-panel-kepala">
+                        <h2 id="dashPenggunaJudul"><i class="fas fa-users" aria-hidden="true"></i> Komposisi Pengguna</h2>
+                        <span class="dash-chip">+<?= $angka_id($stats['aktif_hari_ini']) ?> pendaftar hari ini</span>
+                    </div>
+                    <p class="dash-angka-besar"><?= $angka_id($stats['total']) ?><small>akun terdaftar</small></p>
+                    <div class="dash-tumpuk" role="img" aria-label="<?= esc(implode(', ', array_map(static fn($k) => $k[0] . ' ' . $k[1], $komposisi))) ?>">
+                        <?php foreach ($komposisi as [$label, $jumlah, $kode]): if ($jumlah > 0): ?><span class="dash-seg dash-seg--<?= $kode ?>" style="--w:<?= sprintf('%.1f', $persen_peran($jumlah)) ?>%"></span><?php endif; endforeach; ?>
+                    </div>
+                    <ul class="dash-legenda">
+                        <?php foreach ($komposisi as [$label, $jumlah, $kode]): ?>
+                        <li><span class="dash-titik dash-seg--<?= $kode ?>" aria-hidden="true"></span><?= esc($label) ?><strong><?= $angka_id($jumlah) ?></strong><small><?= $angka_id($persen_peran($jumlah), 1) ?>%</small></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+                <a class="dash-kaca dash-kuota dash-kuota--<?= esc($level_kuota) ?>" href="kapasitas.php">
+                    <div class="dash-panel-kepala">
+                        <h2><i class="fas fa-hard-drive" aria-hidden="true"></i> Kuota Hosting</h2>
+                        <?php if ($kapasitas_kuota): ?><span class="dash-status"><?= esc(ucfirst($level_kuota)) ?></span><?php endif; ?>
+                    </div>
                     <?php if ($kapasitas_kuota): ?>
-                        <p><?= esc(number_format($kapasitas_kuota['persen'], 1, ',', '.')) ?>%</p>
-                        <span class="kapasitas-info kapasitas-app">Terpakai <?= esc(kapasitas_format_bytes($kapasitas_kuota['terpakai'])) ?> dari <?= esc(kapasitas_format_bytes($kapasitas_kuota['kuota'])) ?></span>
-                        <span class="kapasitas-info">Sisa <?= esc(kapasitas_format_bytes($kapasitas_kuota['sisa'])) ?></span>
+                        <p class="dash-angka-besar"><?= esc($angka_id($kapasitas_kuota['persen'], 1)) ?><small>% terpakai</small></p>
+                        <div class="dash-meter" role="progressbar" aria-label="Kuota hosting terpakai" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= sprintf('%.1f', min(100, $kapasitas_kuota['persen'])) ?>"><span style="--w:<?= sprintf('%.1f', min(100, $kapasitas_kuota['persen'])) ?>%"></span></div>
+                        <p class="dash-ket">Terpakai <?= esc(kapasitas_format_bytes($kapasitas_kuota['terpakai'])) ?> dari <?= esc(kapasitas_format_bytes($kapasitas_kuota['kuota'])) ?> · sisa <?= esc(kapasitas_format_bytes($kapasitas_kuota['sisa'])) ?></p>
                     <?php else: ?>
-                        <p>–</p>
-                        <span class="kapasitas-info">Belum dihitung. Buka detail lalu tekan Hitung ulang.</span>
+                        <p class="dash-angka-besar">–</p>
+                        <p class="dash-ket">Belum dihitung. Buka detail lalu tekan Hitung ulang.</p>
                     <?php endif; ?>
-                    <span class="kapasitas-link">Lihat detail</span>
+                    <span class="dash-tautan">Lihat detail <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
                 </a>
             </div>
 
+            <?php // Data pengguna (NIK, HP) dilipat; otomatis terbuka saat mencari/memfilter/berpindah halaman atau setelah aksi.
+            $kelola_terbuka = $search !== '' || $role_filter !== '' || $current_page > 1 || $flash_success || $flash_error; ?>
+            <details class="dash-kelola dash-kaca"<?= $kelola_terbuka ? ' open' : '' ?>>
+                <summary>
+                    <span class="dash-kelola-judul"><i class="fas fa-user-gear" aria-hidden="true"></i> Kelola Pengguna</span>
+                    <span class="dash-kelola-info"><?= $angka_id($stats['total']) ?> akun <span class="dash-pribadi">berisi data pribadi</span></span>
+                </summary>
+                <div class="dash-kelola-isi">
             <!-- Control Section -->
             <div class="control-section">
                 <div class="search-filter">
@@ -588,6 +605,8 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
+                </div>
+            </details>
         </section>
     </main>
 </div>

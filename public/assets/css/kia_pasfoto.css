@@ -1,0 +1,41 @@
+/* Pratinjau & jendela potong pasfoto KIA (assets/js/kia_pasfoto.js), serta petunjuk warna latar. */
+.pasfoto-pratinjau { display: flex; gap: 12px; align-items: center; margin: 10px 0 0; padding: 10px; border: 1px solid #dce5e5; border-radius: 12px; background: #f9fcfc; }
+.pasfoto-pratinjau[hidden] { display: none; }
+.pasfoto-pratinjau img { flex: none; width: 72px; height: 90px; object-fit: cover; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+.pasfoto-pratinjau p { margin: 0 0 8px; color: #334155; font-size: 13px; line-height: 1.45; }
+.pasfoto-sesuaikan,
+.pasfoto-aksi button {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid #0a7885;
+    border-radius: 10px;
+    background: #fff;
+    color: #0a5c66;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pasfoto-sesuaikan:hover, .pasfoto-aksi button:hover { background: #e6f4f5; }
+.pasfoto-aksi .pasfoto-simpan { background: #0a7885; color: #fff; }
+.pasfoto-aksi .pasfoto-simpan:hover { background: #075f69; }
+.pasfoto-aksi button:disabled { opacity: .6; cursor: progress; }
+
+.pasfoto-jendela { width: min(92vw, 380px); max-height: 92vh; margin: auto; padding: 18px; border: 0; border-radius: 16px; box-shadow: 0 20px 50px rgba(15, 23, 42, .3); }
+.pasfoto-jendela::backdrop { background: rgba(15, 23, 42, .55); }
+.pasfoto-jendela h3 { margin: 0 0 4px; color: #114f57; font-size: 17px; font-weight: 700; }
+.pasfoto-jendela > p { margin: 0 0 12px; color: #475569; font-size: 14px; }
+.pasfoto-area { position: relative; width: min(100%, 240px); margin: 0 auto 12px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: #eef3f3; }
+.pasfoto-area canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.pasfoto-area canvas:active { cursor: grabbing; }
+.pasfoto-oval { position: absolute; top: 12%; left: 22%; width: 56%; height: 58%; border: 2px dashed rgba(255, 255, 255, .95); border-radius: 50%; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .25); pointer-events: none; }
+.pasfoto-zoom { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; color: #334155; font-size: 14px; font-weight: 600; }
+.pasfoto-zoom input { width: 100%; min-height: 44px; accent-color: #0a7885; }
+.pasfoto-aksi { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.pasfoto-latar { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #f1f5f9; color: #334155; font-size: 13px; line-height: 1.45; }
+.pasfoto-latar__warna { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 1px solid rgba(15, 23, 42, .25); border-radius: 4px; }
+.pasfoto-latar--merah { background: #fef2f2; color: #7f1d1d; }
+.pasfoto-latar--merah .pasfoto-latar__warna { background: #dc2626; }
+.pasfoto-latar--biru { background: #eff6ff; color: #1e3a8a; }
+.pasfoto-latar--biru .pasfoto-latar__warna { background: #2563eb; }

@@ -100,6 +100,11 @@ $tables_config = [
         'nama_field' => 'nama_pemilik',
         'jenis' => 'Cetak KTP-el',
         'exclude_rs_puskes' => false
+    ],
+    'tb_kia' => [
+        'nama_field' => 'nama_pemohon',
+        'jenis' => 'KIA',
+        'exclude_rs_puskes' => false
     ]
 ];
 
@@ -397,7 +402,8 @@ $jenis_stats = [
     'Akta Kematian' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Pindah Alamat' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'Pindah Masuk' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
-    'Cetak KTP-el' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
+    'Cetak KTP-el' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
+    'KIA' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
 ];
 
 foreach ($all_riwayat_data as $item) {
@@ -442,25 +448,12 @@ error_log("Current page: $current_page, Total pages: $total_pages");
     <title>Riwayat Aktivitas - Operator</title>
     <link rel="stylesheet" href="../assets/css/admin.css">
     <link rel="stylesheet" href="css/riwayat_operator.css">
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 
 <div class="layout">
-    <aside class="sidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_operator.php">Dashboard</a></li>
-                <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
-                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
-                <li class="active">Riwayat</li>
-                <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
-                <li id="logoutBtn">Logout</li>
-            </ul>
-        </nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'riwayat'; include __DIR__ . '/operator_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
@@ -690,6 +683,7 @@ error_log("Current page: $current_page, Total pages: $total_pages");
                             <option value="Pindah Alamat" <?= $filter_type === 'Pindah Alamat' ? 'selected' : '' ?>>Pindah Alamat</option>
                             <option value="Pindah Masuk" <?= $filter_type === 'Pindah Masuk' ? 'selected' : '' ?>>Pindah Masuk</option>
                             <option value="Cetak KTP-el" <?= $filter_type === 'Cetak KTP-el' ? 'selected' : '' ?>>Cetak KTP-el</option>
+                            <option value="KIA" <?= $filter_type === 'KIA' ? 'selected' : '' ?>>KIA</option>
                         </select>
                     </div>
                     
@@ -781,6 +775,7 @@ error_log("Current page: $current_page, Total pages: $total_pages");
                                     'Pindah Alamat' => 'jenis-pindah-alamat',
                                     'Pindah Masuk' => 'jenis-pindah-masuk',
                                     'Cetak KTP-el' => 'jenis-ktp',
+                                    'KIA' => 'jenis-ktp',
                                     default => ''
                                 };
                             ?>
@@ -937,6 +932,7 @@ error_log("Current page: $current_page, Total pages: $total_pages");
                                 'Pindah Alamat' => 'jenis-pindah-alamat',
                                 'Pindah Masuk' => 'jenis-pindah-masuk',
                                 'Cetak KTP-el' => 'jenis-ktp',
+                                'KIA' => 'jenis-ktp',
                                 default => ''
                             };
                         ?>

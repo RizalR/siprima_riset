@@ -40,22 +40,11 @@ function esc($value) {
             .sidebar.open + .main { margin-left: 0; }
         }
     </style>
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 <div class="layout">
-    <aside class="sidebar" id="operatorSidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav aria-label="Menu operator"><ul>
-            <li><a href="dashboard_operator.php">Dashboard</a></li>
-            <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-            <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
-            <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
-            <li><a href="riwayat_operator.php">Riwayat</a></li>
-            <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-            <li class="active"><a href="formulir_operator.php" aria-current="page">Formulir Kependudukan</a></li>
-            <li><a href="../logout.php">Logout</a></li>
-        </ul></nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'formulir'; $operatorLogoutLangsung = true; $operatorSidebarId = 'operatorSidebar'; include __DIR__ . '/operator_sidebar.php'; ?>
     <button type="button" class="menu-toggle" aria-controls="operatorSidebar" aria-expanded="false" aria-label="Buka menu">☰</button>
     <main class="main">
         <header class="header"><div><h1 class="title">Formulir Kependudukan</h1><p>Unduh formulir untuk pengurusan administrasi kependudukan.</p></div></header>

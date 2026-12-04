@@ -109,7 +109,8 @@ cek('komentar 1001 karakter ditolak', $ditolak(fn () => kd_normalize_pesan(str_r
 cek('komentar 1000 karakter (CRLF) diterima', mb_strlen(kd_normalize_pesan($catatanCrlf)) === 1000);
 cek('label penulis komentar', kd_penulis_label('operator') === 'Operator' && kd_penulis_label('user') === 'Pemohon' && kd_penulis_label('petugas_desa') === 'Petugas Desa');
 $kartu = kd_dokumen_kartu(['id' => 9, 'original_name' => '"><img src=x onerror=alert(1)>.png', 'file_size' => 2048, 'mime_type' => 'image/png', 'jenis' => 'dokumen']);
-cek('kartu berkas meng-escape nama asli', !str_contains($kartu, '<img') && str_contains($kartu, '&quot;&gt;&lt;img'));
+cek('kartu berkas meng-escape nama asli', !str_contains($kartu, '<img src=x') && str_contains($kartu, '&quot;&gt;&lt;img'));
+cek('kartu berkas gambar menampilkan thumbnail', str_contains($kartu, '<img class="dokumen-thumbnail" src="../konsultasi_file.php?id=9&amp;inline=1"'));
 cek('kartu berkas: Preview lewat inline=1, Download tanpa inline', str_contains($kartu, 'konsultasi_file.php?id=9&amp;inline=1') && str_contains($kartu, 'href="../konsultasi_file.php?id=9" class="btn-download"') && str_contains($kartu, 'class="btn-preview"'));
 cek('kartu berkas PDF dapat dipreview', str_contains(kd_dokumen_kartu(['id' => 3, 'original_name' => 'a.pdf', 'file_size' => 10, 'mime_type' => 'application/pdf', 'jenis' => 'dokumen']), "'pdf')"));
 cek('kartu berkas MIME tak dikenal hanya Download', !str_contains(kd_dokumen_kartu(['id' => 4, 'original_name' => 'a.bin', 'file_size' => 10, 'mime_type' => 'text/plain']), 'previewDokumen'));

@@ -114,10 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         UNION ALL SELECT status FROM tb_pindah_online WHERE id_user = ?
                         UNION ALL SELECT status FROM tb_laporan_peristiwa WHERE id_user = ?
                         UNION ALL SELECT status FROM tb_cetak_ktp WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_kia WHERE id_user = ?
                         UNION ALL SELECT status FROM tb_konsultasi_data WHERE id_user = ?
                     ) AS semua WHERE status NOT IN ('selesai', 'ditolak')
                 ");
-                $q->bind_param('iiiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
+                $q->bind_param('iiiiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
                 $q->execute();
                 $activeCount = (int)($q->get_result()->fetch_assoc()['total'] ?? 0);
                 $q->close();
@@ -171,10 +172,11 @@ if (isset($_SESSION['success_message'])) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profil Saya - Pelayanan Layanan Identitas Online (LINE)</title>
   <meta name="csrf-token" content="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
-  <link rel="stylesheet" href="css/profil.css?v=20261108-1">
+  <link rel="stylesheet" href="css/profil.css?v=20261204-1">
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
-  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261204-1">
+  <script src="../assets/js/security_password.js?v=20261204-1" defer></script>
 </head>
 <body class="tema-form tema-line">
 
@@ -204,16 +206,13 @@ if (isset($_SESSION['success_message'])) {
         <?php endif; ?>
 
         <div class="form-card">
-          <div class="form-header">
-            <div class="icon-container">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
-            </div>
-            <div>
-              <h2 class="form-title">Data Profil</h2>
-              <p class="helper">Perbarui email, nomor HP, atau ubah password Anda.</p>
+          <?php $namaProfil = trim((string)($user['nama'] ?? '')); ?>
+          <div class="form-header profil-banner">
+            <div class="profil-avatar" aria-hidden="true"><?= htmlspecialchars($namaProfil !== '' ? mb_strtoupper(mb_substr($namaProfil, 0, 1, 'UTF-8'), 'UTF-8') : 'U', ENT_QUOTES, 'UTF-8') ?></div>
+            <div class="profil-banner__info">
+              <p class="profil-banner__sapa">Data Profil</p>
+              <h2 class="form-title"><?= htmlspecialchars($namaProfil !== '' ? $namaProfil : 'Pengguna', ENT_QUOTES, 'UTF-8') ?></h2>
+              <p class="helper"><?= htmlspecialchars((string)($user['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?><?= !empty($user['email']) ? ' · ' : '' ?>Perbarui email, nomor HP, atau ubah password Anda.</p>
             </div>
           </div>
 
@@ -266,24 +265,19 @@ if (isset($_SESSION['success_message'])) {
             </div>
 
             <div>
-              <label class="field-label">Password Saat Ini</label>
-              <input type="password" name="current_password" id="current_password" autocomplete="current-password" class="input" required>
+              <label class="field-label" for="current_password">Password Saat Ini</label>
+              <div class="password-input"><input type="password" name="current_password" id="current_password" autocomplete="current-password" class="input" required><button type="button" class="password-toggle" data-password-target="current_password" aria-label="Tampilkan password saat ini" aria-pressed="false" hidden>Lihat</button></div>
             </div>
             
             <div class="form-grid-2">
               <div>
-                <label class="field-label">Password Baru</label>
-                <input type="password" name="new_password" id="new_password" autocomplete="new-password" minlength="8" class="input" required>
+                <label class="field-label" for="new_password">Password Baru</label>
+                <div class="password-input"><input type="password" name="new_password" id="new_password" autocomplete="new-password" minlength="8" class="input" required><button type="button" class="password-toggle" data-password-target="new_password" aria-label="Tampilkan password baru" aria-pressed="false" hidden>Lihat</button></div>
               </div>
               <div>
-                <label class="field-label">Konfirmasi Password Baru</label>
-                <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" minlength="8" class="input" required>
+                <label class="field-label" for="confirm_password">Konfirmasi Password Baru</label>
+                <div class="password-input"><input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" minlength="8" class="input" required><button type="button" class="password-toggle" data-password-target="confirm_password" aria-label="Tampilkan konfirmasi password baru" aria-pressed="false" hidden>Lihat</button></div>
               </div>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <input type="checkbox" id="show_pw">
-              <label for="show_pw" class="helper">Tampilkan password</label>
             </div>
 
             <button type="submit" class="btn-primary">Ganti Password</button>
@@ -301,7 +295,7 @@ if (isset($_SESSION['success_message'])) {
                 <div class="form-grid-2">
                   <div>
                     <label class="field-label" for="delete_password">Password Saat Ini</label>
-                    <input type="password" name="delete_password" id="delete_password" autocomplete="current-password" class="input" required>
+                    <div class="password-input"><input type="password" name="delete_password" id="delete_password" autocomplete="current-password" class="input" required><button type="button" class="password-toggle" data-password-target="delete_password" aria-label="Tampilkan password untuk hapus akun" aria-pressed="false" hidden>Lihat</button></div>
                   </div>
                   <div>
                     <label class="field-label" for="delete_confirm">Ketik kata HAPUS (bukan password)</label>
@@ -386,17 +380,6 @@ if (isset($_SESSION['success_message'])) {
       }
     });
     
-    // Show/Hide Password
-    document.getElementById('show_pw')?.addEventListener('change', function(){
-      const currentPw = document.getElementById('current_password');
-      const newPw = document.getElementById('new_password');
-      const confirmPw = document.getElementById('confirm_password');
-      const inputType = this.checked ? 'text' : 'password';
-      currentPw.type = inputType;
-      newPw.type = inputType;
-      confirmPw.type = inputType;
-    });
-
     const deleteConfirm = document.getElementById('delete_confirm');
     deleteConfirm?.addEventListener('input', function() {
       // Huruf besar/kecil dan spasi di ujung diabaikan, sama seperti validasi server.

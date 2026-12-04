@@ -92,6 +92,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Basic validation
     if (!$nama_bayi) $errors[] = 'Nama bayi wajib diisi.';
     if (!$tanggal_lahir) $errors[] = 'Tanggal lahir wajib diisi.';
+    if ($tanggal_lahir) {
+        $tgl = DateTime::createFromFormat('!Y-m-d', $tanggal_lahir);
+        if (!$tgl || $tgl->format('Y-m-d') !== $tanggal_lahir) $errors[] = 'Format tanggal lahir tidak valid.';
+        elseif ($tanggal_lahir > date('Y-m-d')) $errors[] = 'Tanggal lahir tidak boleh lebih dari hari ini.';
+    }
     if (!$jenis_kelamin) $errors[] = 'Jenis kelamin wajib diisi.';
 
     // Formulir F-2.01 dibuat sistem: pernyataan, isian tambahan, dan tanda tangan petugas RS wajib.
@@ -664,7 +669,7 @@ function esc($string) {
               </div>
               <div>
                 <label class="field-label">Tanggal Lahir <span style="color:red">*</span></label>
-                <input type="date" name="tanggal_lahir" value="<?= esc($_POST['tanggal_lahir'] ?? '') ?>" required class="input">
+                <input type="date" name="tanggal_lahir" value="<?= esc($_POST['tanggal_lahir'] ?? '') ?>" required class="input" max="<?= date('Y-m-d') ?>">
               </div>
             </div>
 

@@ -18,6 +18,7 @@ function komentar_permohonan_allowed_source_tables(): array
         'tb_kartukeluarga_kua',
         'tb_akta_kelahiran_ahlak',
         'tb_cetak_ktp',
+        'tb_kia',
     ];
 }
 
@@ -35,6 +36,7 @@ function komentar_permohonan_map_jenis(string $jenis): ?string
         'kk_kua' => 'tb_kartukeluarga_kua',
         'kelahiran_ahlak' => 'tb_akta_kelahiran_ahlak',
         'ktp' => 'tb_cetak_ktp',
+        'kia' => 'tb_kia',
         default => null,
     };
 }

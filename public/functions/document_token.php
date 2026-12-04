@@ -62,11 +62,15 @@ function siprima_document_endpoint(): string
     }
     return '/document.php';
 }
-function siprima_document_token_url(string $baseDirectory, string $relativePath): ?string
+// $namaUnduhan (opsional): nama file saat diunduh, tanpa ekstensi; ekstensi asli file selalu dipakai.
+function siprima_document_token_url(string $baseDirectory, string $relativePath, ?string $namaUnduhan = null): ?string
 {
     if (session_status() !== PHP_SESSION_ACTIVE) return null;
     $resolved = siprima_document_resolve_path($baseDirectory, $relativePath);
     if ($resolved === null) return null;
+    $nama = basename($resolved['file']);
+    $namaBersih = substr(trim((string)preg_replace('/[^A-Za-z0-9_-]+/', '_', (string)$namaUnduhan), '_-'), 0, 80);
+    if ($namaBersih !== '') $nama = $namaBersih . '.' . $resolved['extension'];
 
     $now = time();
     $storedTokens = $_SESSION['document_tokens'] ?? [];
@@ -77,7 +81,7 @@ function siprima_document_token_url(string $baseDirectory, string $relativePath)
     $tokens[$token] = [
         'path' => $resolved['file'],
         'root' => $resolved['root'],
-        'name' => basename($resolved['file']),
+        'name' => $nama,
         'actor' => siprima_document_actor_signature(),
         'expires' => $now + 900,
     ];

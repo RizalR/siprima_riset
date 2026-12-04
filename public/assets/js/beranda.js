@@ -1,55 +1,63 @@
-// Halaman utama ST PRIMA: animasi masuk saat scroll dan modal Portal Petugas.
-// Dimuat di <head> agar kelas "js" terpasang sebelum render; tanpa JS semua konten tetap tampil.
-document.documentElement.classList.add('js');
-
+// Halaman utama ST PRIMA: dropdown Portal Petugas & menu HP (<details>), tautan footer pembuka Portal,
+// dan penanda menu aktif saat menggulir. Tanpa JavaScript, <details> tetap bisa dibuka-tutup.
 document.addEventListener('DOMContentLoaded', function () {
-    var items = document.querySelectorAll('[data-reveal]');
-    if ('IntersectionObserver' in window) {
-        var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (e) {
-                if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-            });
-        }, { rootMargin: '0px 0px -10% 0px', threshold: 0.1 });
-        items.forEach(function (el) { io.observe(el); });
-    } else {
-        items.forEach(function (el) { el.classList.add('is-in'); });
-    }
+    var panel = Array.prototype.slice.call(document.querySelectorAll('details[data-tutup-luar]'));
+    var portal = document.querySelector('details.portal');
+    var menuHp = document.querySelector('details.menu-hp');
 
-    // Riak dari titik sentuh pada tombol dan kartu yang bisa diklik.
-    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-    document.addEventListener('pointerdown', function (e) {
-        if (reduceMotion && reduceMotion.matches) return;
-        var el = e.target.closest && e.target.closest('.btn, .btn-petugas, .info-card, .petugas-list a');
-        if (!el) return;
-        var r = el.getBoundingClientRect();
-        var size = Math.max(r.width, r.height) * 2;
-        var ripple = document.createElement('span');
-        ripple.className = 'ripple';
-        ripple.style.width = ripple.style.height = size + 'px';
-        ripple.style.left = (e.clientX - r.left - size / 2) + 'px';
-        ripple.style.top = (e.clientY - r.top - size / 2) + 'px';
-        ripple.addEventListener('animationend', function () { ripple.remove(); });
-        el.appendChild(ripple);
-    });
-
-    var dialog = document.getElementById('petugas-dialog');
-    if (!dialog || typeof dialog.showModal !== 'function') {
-        document.documentElement.classList.remove('js');
-        return;
-    }
-    document.querySelectorAll('[data-petugas-open]').forEach(function (trigger) {
-        trigger.addEventListener('click', function (e) {
-            e.preventDefault();
-            dialog.showModal();
+    // Membuka satu panel menutup panel lain.
+    panel.forEach(function (d) {
+        d.addEventListener('toggle', function () {
+            if (!d.open) return;
+            panel.forEach(function (lain) { if (lain !== d) lain.open = false; });
         });
     });
-    dialog.querySelectorAll('[data-petugas-close]').forEach(function (btn) {
-        btn.addEventListener('click', function () { dialog.close(); });
+    // Klik di luar panel atau tombol Escape menutup panel yang terbuka.
+    document.addEventListener('click', function (e) {
+        panel.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; });
     });
-    // Klik di backdrop (di luar kotak dialog) menutup; klik pada padding dialog tidak.
-    dialog.addEventListener('click', function (e) {
-        if (e.target !== dialog) return;
-        var r = dialog.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        panel.forEach(function (d) {
+            if (!d.open) return;
+            d.open = false;
+            var s = d.querySelector('summary');
+            if (s) s.focus();
+        });
     });
+    // Menu HP tertutup setelah memilih tujuan.
+    if (menuHp) {
+        menuHp.querySelectorAll('.panel-menu a').forEach(function (a) {
+            a.addEventListener('click', function () { menuHp.open = false; });
+        });
+    }
+
+    // Tautan "Portal Petugas" di footer: gulir ke atas lalu buka dropdown.
+    document.querySelectorAll('[data-portal-open]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            if (!portal) return;
+            e.preventDefault();
+            e.stopPropagation();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            portal.open = true;
+            var s = portal.querySelector('summary');
+            if (s) s.focus({ preventScroll: true });
+        });
+    });
+
+    // Penanda menu aktif sesuai seksi yang sedang terlihat.
+    var tautan = document.querySelectorAll('.nav-link');
+    var seksi = Array.prototype.map.call(tautan, function (a) {
+        return document.getElementById(a.getAttribute('href').slice(1));
+    }).filter(Boolean);
+    if ('IntersectionObserver' in window && seksi.length) {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                var id = '#' + entry.target.id;
+                tautan.forEach(function (a) { a.classList.toggle('is-active', a.getAttribute('href') === id); });
+            });
+        }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+        seksi.forEach(function (s) { io.observe(s); });
+    }
 });

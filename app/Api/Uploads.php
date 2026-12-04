@@ -58,7 +58,9 @@ final class Uploads
         only($input,['service_code','doc_type']); only($files,['file']);
         Catalog::guard($this->db);
         $service=Catalog::get(text($input,'service_code',32),$u['role']);
-        if (!$service['can_create']) fail(403,'ACTION_FORBIDDEN','Kanal ini tidak membuat laporan peristiwa baru.');
+        // Warga tetap boleh mengunggah berkas untuk memperbaiki laporan peristiwa lamanya (seperti edit_lapor_peristiwa.php);
+        // ADD tidak memiliki laporan warga, jadi tidak mengunggah untuk peristiwa.
+        if ($service['code']==='peristiwa' && $u['role']==='petugas_desa') fail(403,'ACTION_FORBIDDEN','Kanal ini tidak membuat laporan peristiwa baru.');
         $type=text($input,'doc_type',64);
         if (!in_array($type,Catalog::documentTypes($service),true)) fail(422,'VALIDATION_ERROR','Jenis dokumen tidak sesuai katalog.',['doc_type'=>'Pilih jenis dokumen layanan.']);
         $f=$files['file']??[]; [$mime,$ext]=self::validateFile($f);

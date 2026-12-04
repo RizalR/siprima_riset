@@ -5387,7 +5387,7 @@
                                 "properties": {
                                     "fields": {
                                         "type": "object",
-                                        "description": "Isian KK Baru seperti POST /applications."
+                                        "description": "Isian seperti POST /applications untuk layanan formulir (f101: KK Baru; f201_kelahiran: kelahiran dengan jenis_permohonan; f201_kematian: kematian)."
                                     },
                                     "digital_form": {
                                         "type": "object",
@@ -5414,7 +5414,7 @@
                         }
                     }
                 },
-                "description": "Pratinjau halaman pertama formulir digital (form_code=f101) tanpa menyimpan apa pun. Hanya bila katalog KK Baru membawa digital_form. Dibatasi 1 per 2 detik dan 60 per jam per akun."
+                "description": "Pratinjau halaman pertama formulir digital (form_code=f101, f201_kelahiran, atau f201_kematian) tanpa menyimpan apa pun. Hanya bila varian katalog yang dipilih membawa digital_form dengan kode yang sama. Dibatasi 1 per 2 detik dan 60 per jam per akun."
             }
         }
     },
@@ -6271,6 +6271,22 @@
                         "type": "integer",
                         "minimum": 1
                     },
+                    "jenis_kelahiran": {
+                        "type": "integer"
+                    },
+                    "penolong_kelahiran": {
+                        "type": "integer"
+                    },
+                    "berat_bayi": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,3}([.,][0-9]{1,3})?$",
+                        "maxLength": 100
+                    },
+                    "panjang_bayi": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,3}([.,][0-9]{1,3})?$",
+                        "maxLength": 100
+                    },
                     "nama_ayah": {
                         "type": "string",
                         "maxLength": 100
@@ -6737,6 +6753,28 @@
                                     "type": "string",
                                     "pattern": "^[a-f0-9]{32}$"
                                 }
+                            },
+                            "digital_form": {
+                                "type": "object",
+                                "properties": {
+                                    "signature": {
+                                        "type": "string",
+                                        "pattern": "^data:image/png;base64,",
+                                        "maxLength": 400000,
+                                        "description": "PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan."
+                                    },
+                                    "agreed": {
+                                        "type": "boolean",
+                                        "enum": [
+                                            true
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "signature",
+                                    "agreed"
+                                ]
                             }
                         },
                         "additionalProperties": false,
@@ -6767,6 +6805,28 @@
                                     "type": "string",
                                     "pattern": "^[a-f0-9]{32}$"
                                 }
+                            },
+                            "digital_form": {
+                                "type": "object",
+                                "properties": {
+                                    "signature": {
+                                        "type": "string",
+                                        "pattern": "^data:image/png;base64,",
+                                        "maxLength": 400000,
+                                        "description": "PNG tanda tangan 50–2000 × 20–1000 piksel dengan goresan."
+                                    },
+                                    "agreed": {
+                                        "type": "boolean",
+                                        "enum": [
+                                            true
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required": [
+                                    "signature",
+                                    "agreed"
+                                ]
                             }
                         },
                         "additionalProperties": false,
@@ -6867,7 +6927,7 @@
                         ]
                     }
                 ],
-                "description": "Katalog GET /services/{service_code} mengembalikan syarat final per persona. ADD tidak membuat peristiwa baru; ADD memproses laporan warga dalam wilayah tugas. id_kecamatan/id_desa berarti wilayah asal untuk pindah dan wilayah tujuan untuk pindah_online. Layanan atau kategori yang dinonaktifkan admin (Aktivasi Layanan) bernilai can_create=false di katalog, baik di tingkat layanan maupun tiap entri categories, dan pengajuan barunya ditolak 403 SERVICE_DISABLED; edit dan ajukan ulang permohonan lama tidak terpengaruh."
+                "description": "Katalog GET /services/{service_code} mengembalikan syarat final per persona. Laporan peristiwa baru tidak dibuat dari aplikasi (dibuat petugas dasawisma di situs); ADD memproses laporan dalam wilayah tugas. id_kecamatan/id_desa berarti wilayah asal untuk pindah dan wilayah tujuan untuk pindah_online. Layanan atau kategori yang dinonaktifkan admin (Aktivasi Layanan) bernilai can_create=false di katalog, baik di tingkat layanan maupun tiap entri categories, dan pengajuan barunya ditolak 403 SERVICE_DISABLED; edit dan ajukan ulang permohonan lama tidak terpengaruh."
             },
             "CreatedApplication": {
                 "type": "object",

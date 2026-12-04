@@ -3,6 +3,16 @@ require_once __DIR__ . '/error_handler.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+// Token diminta ulang tepat sebelum form login dikirim: sesi bisa sudah diganti/dihapus
+// (mis. polling tab lain saat sesi lama berakhir) sejak halaman dimuat. Token tetap terikat
+// pada session cookie yang sama dan tidak bisa dibaca situs lain, jadi CSRF tidak dilemahkan.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['csrf_refresh'] ?? '') === '1') {
+    $freshCsrfToken = csrf_token();
+    session_write_close();
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['csrf_token' => $freshCsrfToken]);
+    exit;
+}
 require_once __DIR__ . '/../app/security/login_security.php';
 require_once __DIR__ . '/../app/config/service_hours.php';
 $error_message = '';
@@ -96,491 +106,56 @@ $show_service_notice = !$service_hours['is_open']
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="<?= $login_theme[1] ?>">
     <title>Login - ST PRIMA</title>
+    <link rel="icon" type="image/png" href="assets/prima1.png">
+    <link rel="stylesheet" href="assets/css/daftar_akun.css?v=20261203-3">
+    <?php if (in_array($login_type, ['kua', 'puskesmas', 'rs', 'dasawisma'], true)): ?>
     <style>
+        /* Portal petugas: tata letak sama, warna mengikuti logo portal ($login_theme, sudah di-escape). */
         :root {
-            --c: <?= $login_theme[0] ?>; --c2: <?= $login_theme[1] ?>; --c-hover: <?= $login_theme[2] ?>;
-            --c-soft: <?= $login_theme[3] ?>; --c-softer: <?= $login_theme[4] ?>; --c-rgb: <?= $login_theme[5] ?>;
-            --bg: <?= $login_theme[6] ?>;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            background: var(--bg);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            color: #333;
-        }
-
-        /* Top Navigation */
-        .top-nav {
-            background: white;
-            padding: 15px 30px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .nav-brand {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .brand-icon {
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--c);
-            background: linear-gradient(135deg, var(--c), var(--c2));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .brand-subtitle {
-            font-size: 12px;
-            color: #6b7280;
-            margin-top: 2px;
-        }
-
-        .btn-home {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: var(--c);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s ease;
-            font-size: 14px;
-        }
-
-        .btn-home:hover {
-            background: var(--c-hover);
-            transform: translateY(-1px);
-        }
-
-        /* Login Container */
-        .login-container {
-            flex: 1;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-
-        .login-box {
-            background: white;
-            border-radius: 16px;
-            padding: 40px;
-            width: 100%;
-            max-width: 420px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-            animation: slideUp 0.5s ease-out;
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .login-logo {
-            text-align: center;
-            margin-bottom: 10px;
-        }
-
-        .login-logo-img {
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            object-fit: cover;
-            margin-bottom: 15px;
-            border: 3px solid var(--c);
-            padding: 5px;
-        }
-
-        h2 {
-            text-align: center;
-            color: #1f2937;
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            background: linear-gradient(135deg, var(--c), var(--c2));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .subtitle {
-            text-align: center;
-            color: #6b7280;
-            margin-bottom: 30px;
-            font-size: 15px;
-        }
-
-        .system-type {
-            text-align: center;
-            color: var(--c);
-            font-weight: 600;
-            margin-bottom: 25px;
-            font-size: 14px;
-            padding: 8px 16px;
-            background: var(--c-soft);
-            border-radius: 8px;
-            display: inline-block;
-            margin: 0 auto 25px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .system-type .icon {
-            font-size: 18px;
-        }
-
-        /* Error Notification */
-        .error-notification {
-            background: #fee2e2;
-            border: 1px solid #fecaca;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 25px;
-            animation: shake 0.5s ease-in-out;
-        }
-
-        .error-notification.error-nik-not-found {
-            background: #fff7ed;
-            border-color: #fed7aa;
-        }
-
-        .error-notification.error-credentials-invalid, .error-notification.error-password-wrong {
-            background: #fef2f2;
-            border-color: #fecaca;
-        }
-
-        .error-notification.service-event-notification {
-            background: #fffbeb;
-            border-color: #fde68a;
-            animation: none;
-        }
-
-        .service-event-notification .error-title {
-            color: #b45309;
-        }
-
-        .error-notification-content {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .error-title {
-            color: #dc2626;
-            font-weight: 700;
-            font-size: 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .error-nik-not-found .error-title {
-            color: #ea580c;
-        }
-
-        .error-credentials-invalid .error-title, .error-password-wrong .error-title {
-            color: #dc2626;
-        }
-
-        .error-message {
-            color: #4b5563;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        .suggestion-box {
-            background: white;
-            border-radius: 8px;
-            padding: 15px;
-            margin-top: 10px;
-            border-left: 4px solid var(--c);
-        }
-
-        .suggestion-box strong {
-            color: #1f2937;
-            display: block;
-            margin-bottom: 8px;
-            font-size: 14px;
-        }
-
-        .suggestion-box ul {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        .suggestion-box li {
-            padding: 4px 0;
-            color: #4b5563;
-            font-size: 13px;
-            position: relative;
-            padding-left: 15px;
-        }
-
-        .suggestion-box li:before {
-            content: "•";
-            position: absolute;
-            left: 0;
-            color: var(--c);
-        }
-
-        .suggestion-box a {
-            color: var(--c);
-            text-decoration: none;
-            font-weight: 500;
-        }
-
-        .suggestion-box a:hover {
-            text-decoration: underline;
-        }
-
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
-            20%, 40%, 60%, 80% { transform: translateX(5px); }
-        }
-
-        /* Form Styles */
-        form {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        label {
-            color: #374151;
-            font-weight: 600;
-            font-size: 14px;
-            margin-bottom: 6px;
-            display: block;
-        }
-
-        input {
-            padding: 14px 16px;
-            border: 2px solid #e5e7eb;
-            border-radius: 10px;
-            font-size: 15px;
-            transition: all 0.3s ease;
-            width: 100%;
-        }
-
-        input:focus {
-            outline: none;
-            border-color: var(--c);
-            box-shadow: 0 0 0 3px rgba(var(--c-rgb), 0.1);
-        }
-
-        input.error {
-            border-color: #dc2626;
-            background-color: #fef2f2;
-            animation: pulseError 0.6s ease;
-        }
-
-        @keyframes pulseError {
-            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.3); }
-            70% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
-        }
-
-        .password-wrapper {
-            position: relative;
-        }
-
-        .toggle {
-            position: absolute;
-            right: 16px;
-            top: 50%;
-            transform: translateY(-50%);
-            cursor: pointer;
-            user-select: none;
-            color: #6b7280;
-            font-size: 18px;
-            transition: color 0.3s ease;
-        }
-
-        .toggle:hover {
-            color: var(--c);
-        }
-
-        .validation-error {
-            color: #dc2626;
-            font-size: 13px;
-            margin-top: 5px;
-            display: none;
-        }
-
-        /* Button Styles */
-        .btn-login {
-            background: linear-gradient(135deg, var(--c), var(--c2));
-            color: white;
-            padding: 16px;
-            border: none;
-            border-radius: 10px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 10px;
-        }
-
-        .btn-login:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(var(--c-rgb), 0.2);
-        }
-
-        .btn-login:active {
-            transform: translateY(0);
-        }
-
-        /* Footer */
-        .footer-text {
-            text-align: center;
-            color: #6b7280;
-            margin-top: 25px;
-            font-size: 14px;
-        }
-
-        .footer-text a {
-            color: var(--c);
-            text-decoration: none;
-            font-weight: 600;
-            transition: color 0.3s ease;
-        }
-
-        .footer-text a:hover {
-            color: var(--c2);
-            text-decoration: underline;
-        }
-
-        /* Login Options */
-        .login-options {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-
-        .btn-login-option {
-            background: white;
-            border: 2px solid #e5e7eb;
-            color: #6b7280;
-            padding: 8px 16px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 500;
-            transition: all 0.3s ease;
-        }
-
-        .btn-login-option:hover {
-            border-color: var(--c);
-            color: var(--c);
-            background: var(--c-softer);
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .login-box {
-                padding: 30px 25px;
-                margin: 20px;
-            }
-            
-            .top-nav {
-                padding: 15px 20px;
-                flex-direction: column;
-                gap: 15px;
-                text-align: center;
-            }
-            
-            h2 {
-                font-size: 24px;
-            }
-            
-            .login-options {
-                flex-direction: column;
-            }
-            
-            .btn-login-option {
-                width: 100%;
-                text-align: center;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .login-box {
-                padding: 25px 20px;
-            }
-            
-            input {
-                padding: 12px 14px;
-            }
-            
-            .btn-login {
-                padding: 14px;
-            }
-            
-            .error-notification {
-                padding: 15px;
-            }
+            --primary: <?= $login_theme[1] ?>; --secondary: <?= $login_theme[0] ?>; --secondary-gelap: <?= $login_theme[2] ?>;
+            --accent: <?= $login_theme[0] ?>; --accent-rgb: <?= $login_theme[5] ?>; --latar: <?= $login_theme[6] ?>;
+            --blob-1: <?= $login_theme[0] ?>; --blob-2: <?= $login_theme[1] ?>;
         }
     </style>
+    <?php endif; ?>
 </head>
-<body>
+<body class="daftar">
 
-<nav class="top-nav">
-    <div class="nav-brand">
-        <span class="brand-icon">ST PRIMA</span>
-        <span class="brand-subtitle"><?= htmlspecialchars($system_name) ?></span>
-    </div>
-    <a href="index.php" class="btn-home">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-        Halaman Utama
+<div class="latar-blob" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+</div>
+
+<header class="daftar-kepala">
+    <a href="index.php" class="pil-beranda" aria-label="Kembali ke halaman utama ST PRIMA">
+        <span class="ikon ikon-home" aria-hidden="true"></span>
+        <span>Beranda</span>
     </a>
-</nav>
+</header>
 
-<div class="login-container">
-    <div class="login-box">
-        <div class="login-logo">
-            <img src="<?= htmlspecialchars($login_logo[0], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($login_logo[1], ENT_QUOTES, 'UTF-8') ?>" class="login-logo-img" onerror="this.style.display='none'">
+<main class="daftar-utama">
+    <div class="daftar-merek">
+        <div class="logo-melayang">
+            <img src="<?= htmlspecialchars($login_logo[0], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($login_logo[1], ENT_QUOTES, 'UTF-8') ?>" width="96" height="96" onerror="this.style.display='none'">
+            <span class="logo-titik" aria-hidden="true"></span>
+        </div>
+        <h1>ST PRIMA</h1>
+        <p><?= htmlspecialchars($system_name, ENT_QUOTES, 'UTF-8') ?></p>
+    </div>
+
+    <section class="kartu-kaca kartu-kaca--sempit" aria-labelledby="judulLogin">
+        <div class="kartu-kepala">
+            <h2 id="judulLogin"><span aria-hidden="true">👋</span> Selamat Datang!</h2>
+            <p><?= $login_type === 'general' ? 'Masuk untuk mengajukan dokumen kependudukan Anda secara online.' : 'Silakan masuk untuk melanjutkan.' ?></p>
         </div>
 
-        <h2>Login</h2>
-        <p class="subtitle">Silakan masuk untuk melanjutkan</p>
-        
         <!-- System Type Indicator -->
         <?php if ($login_type !== 'general'): ?>
             <div class="system-type">
-                <span class="icon">
-                    <?php 
+                <span aria-hidden="true">
+                    <?php
                     if ($login_type === 'kua') echo '🏛️';
                     elseif ($login_type === 'puskesmas') echo '🏥';
                     elseif ($login_type === 'rs') echo '🏨';
@@ -589,7 +164,7 @@ $show_service_notice = !$service_hours['is_open']
                     ?>
                 </span>
                 <span>
-                    <?php 
+                    <?php
                     if ($login_type === 'kua') echo 'Login untuk Pengguna KUA';
                     elseif ($login_type === 'puskesmas') echo 'Login Khusus Petugas AHLAK / Puskesmas';
                     elseif ($login_type === 'rs') echo 'Login untuk Pengguna Rumah Sakit';
@@ -613,11 +188,11 @@ $show_service_notice = !$service_hours['is_open']
             <div class="error-notification <?= $error_type === 'service_event' ? 'service-event-notification' : (in_array($error_type, ['nik_not_found', 'password_wrong', 'credentials_invalid'], true) ? 'error-credentials-invalid' : ($error_type === 'password_wrong' ? 'error-password-wrong' : '')) ?>" role="alert" aria-live="polite">
                 <div class="error-notification-content">
                     <div class="error-title">
-                        <span><?= $error_type === 'service_event' ? '📢' : '⚠️' ?></span>
+                        <span aria-hidden="true"><?= $error_type === 'service_event' ? '📢' : '⚠️' ?></span>
                         <?= htmlspecialchars($error_title) ?>
                     </div>
                     <p class="error-message"><?= htmlspecialchars($error_message) ?></p>
-                    
+
                     <?php if (!empty($suggestion)): ?>
                         <div class="suggestion-box">
                             <?= $suggestion ?>
@@ -629,7 +204,7 @@ $show_service_notice = !$service_hours['is_open']
         <?php if ($throttle_status['is_locked']): ?>
             <div class="error-notification" role="alert" aria-live="polite">
                 <div class="error-notification-content">
-                    <div class="error-title"><span>⏳</span>Terlalu Banyak Percobaan</div>
+                    <div class="error-title"><span aria-hidden="true">⏳</span>Terlalu Banyak Percobaan</div>
                     <p class="error-message">Login dikunci sementara. Coba lagi dalam <?= (int)ceil($throttle_status['remaining_lock_seconds'] / 60) ?> menit.</p>
                 </div>
             </div>
@@ -637,7 +212,7 @@ $show_service_notice = !$service_hours['is_open']
         <?php if ($show_service_event_notice): ?>
             <div class="error-notification service-event-notification" role="status" aria-live="polite">
                 <div class="error-notification-content">
-                    <div class="error-title"><span>📢</span><?= htmlspecialchars($service_event_notice['title']) ?></div>
+                    <div class="error-title"><span aria-hidden="true">📢</span><?= htmlspecialchars($service_event_notice['title']) ?></div>
                     <p class="error-message"><?= htmlspecialchars($service_event_notice['message']) ?></p>
                 </div>
             </div>
@@ -645,68 +220,83 @@ $show_service_notice = !$service_hours['is_open']
         <?php if ($show_service_notice): ?>
             <div class="error-notification" role="alert" aria-live="polite">
                 <div class="error-notification-content">
-                    <div class="error-title"><span>🕒</span>Pengajuan sementara tidak tersedia</div>
+                    <div class="error-title"><span aria-hidden="true">🕒</span>Pengajuan sementara tidak tersedia</div>
                     <p class="error-message"><?= htmlspecialchars(service_hours_closed_message()) ?></p>
                 </div>
             </div>
         <?php endif; ?>
 
-        <form action="proses_login.php<?= in_array($login_type, ['petugas_desa', 'kua', 'puskesmas', 'rs', 'dasawisma'], true) ? '?type=' . htmlspecialchars($login_type, ENT_QUOTES, 'UTF-8') : '' ?>" method="POST" id="loginForm">
+        <form action="proses_login.php<?= in_array($login_type, ['petugas_desa', 'kua', 'puskesmas', 'rs', 'dasawisma'], true) ? '?type=' . htmlspecialchars($login_type, ENT_QUOTES, 'UTF-8') : '' ?>" method="POST" id="loginForm" class="form-daftar">
             <?php echo csrf_input(); ?>
-            <div>
-                <label for="nikInput">NIK</label>
-                <input type="text" 
-                       name="username" 
-                       id="nikInput"
-                       placeholder="Masukkan NIK (16 digit)" 
-                       maxlength="16" 
-                       value="<?= htmlspecialchars($username_value) ?>"
-                       required 
-                       autofocus
-                       <?= in_array($error_type, ['nik_not_found', 'credentials_invalid'], true) ? 'class="error" aria-invalid="true"' : '' ?>>
+            <div class="grup">
+                <label for="nikInput">Nomor Induk Kependudukan (NIK)</label>
+                <div class="kolom kolom--lencana">
+                    <span class="ikon ikon-kartu" aria-hidden="true"></span>
+                    <input type="text"
+                           name="username"
+                           id="nikInput"
+                           placeholder="Masukkan 16 digit NIK"
+                           maxlength="16"
+                           inputmode="numeric"
+                           autocomplete="username"
+                           value="<?= htmlspecialchars($username_value) ?>"
+                           aria-describedby="nikError"
+                           required
+                           autofocus
+                           <?= in_array($error_type, ['nik_not_found', 'credentials_invalid'], true) ? 'class="error" aria-invalid="true"' : '' ?>>
+                    <span id="nikCounter" class="lencana<?= strlen($username_value) === 16 ? ' lencana--ok' : '' ?>" aria-hidden="true"><?= min(16, strlen((string) $username_value)) ?>/16</span>
+                </div>
                 <div id="nikError" class="validation-error">
                     NIK harus 16 digit angka
                 </div>
             </div>
 
-            <div>
+            <div class="grup">
                 <label for="password">Password</label>
-                <div class="password-wrapper">
-                    <input type="password" 
-                           id="password" 
-                           name="password" 
-                           placeholder="Masukkan password" 
+                <div class="kolom kolom--sandi password-wrapper">
+                    <span class="ikon ikon-kunci" aria-hidden="true"></span>
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           placeholder="Masukkan password"
+                           autocomplete="current-password"
+                           aria-describedby="passwordError"
                            required
                            <?= in_array($error_type, ['password_wrong', 'credentials_invalid'], true) ? 'class="error" aria-invalid="true"' : '' ?>>
-                    <span id="togglePassword" class="toggle">👁️</span>
+                    <button type="button" id="togglePassword" class="tombol-mata" aria-controls="password" aria-label="Tampilkan password" aria-pressed="false">
+                        <span class="ikon ikon-mata" aria-hidden="true"></span>
+                    </button>
                 </div>
                 <div id="passwordError" class="validation-error">
                     Password harus diisi
                 </div>
+                <div class="tautan-kanan">
+                    <a href="https://api.whatsapp.com/send?phone=6281243425557" target="_blank" rel="noopener noreferrer">Lupa Password? Hubungi Admin</a>
+                </div>
             </div>
             <?php if ($show_captcha): ?>
-                <div>
+                <div class="grup">
                     <label for="captchaAnswer">Verifikasi CAPTCHA: <?= htmlspecialchars($captcha_question) ?> = ?</label>
-                    <input type="text" name="captcha_answer" id="captchaAnswer" placeholder="Masukkan hasil perhitungan" inputmode="numeric" autocomplete="off" required>
+                    <div class="kolom">
+                        <span class="ikon ikon-cek" aria-hidden="true"></span>
+                        <input type="text" name="captcha_answer" id="captchaAnswer" placeholder="Masukkan hasil perhitungan" inputmode="numeric" autocomplete="off" required>
+                    </div>
                 </div>
             <?php endif; ?>
 
-            <button type="submit" class="btn-login">Login</button>
+            <div class="aksi">
+                <button type="submit" class="tombol-utama btn-login ikon-panah">MASUK SEKARANG</button>
+            </div>
         </form>
 
-        <!-- Login Options (optional) 
-        <div class="login-options">
-            <a href="login.php" class="btn-login-option">Login Umum</a>
-            <a href="login_kua.php" class="btn-login-option">Login KUA</a>
-            <a href="login_ahlak.php" class="btn-login-option">Login AHLAK</a>
-        </div>
-        -->
-        <p class="footer-text">Belum punya akun? <a href="<?= $login_type === 'dasawisma' ? 'register_dasawisma.php' : 'register.php' ?>">Register</a></p>
-        <p class="footer-text" style="margin-top: 5px; font-size: 13px;">
-            <a href="https://api.whatsapp.com/send?phone=6281243425557" target="_blank" rel="noopener noreferrer">Lupa Password? Hubungi Admin</a>
-        </p>
-    </div>
-</div>
+        <div class="pemisah" aria-hidden="true">Belum punya akun?</div>
+
+        <a href="<?= $login_type === 'dasawisma' ? 'register_dasawisma.php' : 'register.php' ?>" class="tombol-kedua">
+            <span class="ikon ikon-tambah-user" aria-hidden="true"></span>
+            <span>Daftar Sekarang</span>
+        </a>
+    </section>
+</main>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -718,13 +308,9 @@ document.addEventListener('DOMContentLoaded', function() {
         togglePassword.addEventListener('click', function() {
             const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
             passwordInput.setAttribute('type', type);
-            this.textContent = type === 'password' ? '👁️' : '🙈';
-            
-            // Add animation
-            this.style.transform = 'translateY(-50%) scale(1.2)';
-            setTimeout(() => {
-                this.style.transform = 'translateY(-50%) scale(1)';
-            }, 200);
+            // Ikon mata berganti lewat CSS berdasarkan aria-pressed.
+            this.setAttribute('aria-pressed', type === 'text' ? 'true' : 'false');
+            this.setAttribute('aria-label', type === 'text' ? 'Sembunyikan password' : 'Tampilkan password');
         });
     }
     
@@ -732,7 +318,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const loginForm = document.getElementById('loginForm');
     const nikInput = document.getElementById('nikInput');
     const nikError = document.getElementById('nikError');
+    const nikCounter = document.getElementById('nikCounter');
     const passwordError = document.getElementById('passwordError');
+    let loginSubmitting = false;
     
     // Real-time NIK validation
     if (nikInput) {
@@ -746,6 +334,10 @@ document.addEventListener('DOMContentLoaded', function() {
             if (this.value.length > 16) {
                 this.value = this.value.slice(0, 16);
             }
+            if (nikCounter) {
+                nikCounter.textContent = this.value.length + '/16';
+                nikCounter.classList.toggle('lencana--ok', this.value.length === 16);
+            }
             
             // Validate and show/hide error
             if (this.value.length === 16) {
@@ -757,8 +349,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 // Remove green border after 1 second
                 setTimeout(() => {
-                    this.style.borderColor = '#e5e7eb';
-                    this.style.boxShadow = 'none';
+                    this.style.borderColor = '';
+                    this.style.boxShadow = '';
                 }, 1000);
             } else if (this.value.length > 0) {
                 nikError.style.display = 'block';
@@ -833,6 +425,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             }, 600);
         } else {
+            event.preventDefault();
+            if (loginSubmitting) return;
+            loginSubmitting = true;
             // Add loading state to button
             const submitBtn = this.querySelector('.btn-login');
             if (submitBtn) {
@@ -840,6 +435,36 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.disabled = true;
                 submitBtn.style.opacity = '0.7';
             }
+            // Ambil token dari sesi yang aktif saat ini; bila gagal, kirim dengan token halaman.
+            if (typeof fetch !== 'function' || typeof URL !== 'function') {
+                loginForm.submit();
+                return;
+            }
+            const csrfUrl = new URL(window.location.href);
+            csrfUrl.search = '';
+            csrfUrl.hash = '';
+            csrfUrl.searchParams.set('csrf_refresh', '1');
+            csrfUrl.searchParams.set('_', Date.now().toString());
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+            fetch(csrfUrl.toString(), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' },
+                signal: controller ? controller.signal : undefined
+            })
+                .then(response => response.ok ? response.json() : null)
+                .then(data => {
+                    const csrfInput = loginForm.querySelector('input[name="csrf_token"]');
+                    if (csrfInput && data && typeof data.csrf_token === 'string' && data.csrf_token !== '') {
+                        csrfInput.value = data.csrf_token;
+                    }
+                })
+                .catch(() => {})
+                .then(() => {
+                    if (timeoutId !== null) clearTimeout(timeoutId);
+                    loginForm.submit();
+                });
         }
     });
     

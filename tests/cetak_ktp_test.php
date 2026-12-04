@@ -434,7 +434,8 @@ cek('info_pengambilan memuat selesai dan tahap, tetap dibatasi id_user',
 foreach (['status_permohonan.php' => 2, 'petugas_desa_status_permohonan.php' => 1] as $hal => $jumlah) {
     $sumberHal = (string)file_get_contents(__DIR__ . '/../public/user/' . $hal);
     cek("$hal: badge memakai tahap, modal memakai ktp_diterima",
-        substr_count($sumberHal, "getStatusBadge(\$row['status'], (string)\$row['jenis'], \$ktp_ambil_map[(int)\$row['id']]['tahap_pengambilan'] ?? null)") === $jumlah
+        substr_count($sumberHal, "getStatusBadge(\$row['status'], (string)\$row['jenis'], \$tahap_ambil(\$row))") === $jumlah
+        && str_contains($sumberHal, "((\$r['jenis'] ?? '') === 'kia' ? \$kia_ambil_map : \$ktp_ambil_map)[(int)\$r['id']]['tahap_pengambilan'] ?? null")
         && str_contains($sumberHal, 'siprima_cetak_ktp_status_label($status, $tahap)') && substr_count($sumberHal, 'data.ktp_diterima') === 3
         && substr_count($sumberHal, 'siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row') === $jumlah
         && str_contains($sumberHal, 'escapeHtml(data.nama_pengambil)'));

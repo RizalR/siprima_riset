@@ -272,7 +272,8 @@ function siprima_pemakaman_dari_post(array $post, string $tanggalMeninggal): arr
     }
 
     if ($data['no_hp_ahli_waris'] !== null) {
-        $data['no_hp_ahli_waris'] = preg_replace('/[\s.-]/', '', $data['no_hp_ahli_waris']);
+        // Buang semua selain angka dan '+': nomor tempelan dari kontak/WA Android sering membawa karakter tak terlihat.
+        $data['no_hp_ahli_waris'] = preg_replace('/[^0-9+]/', '', $data['no_hp_ahli_waris']);
         if (!preg_match('/^(?:\+62|0)8[0-9]{8,11}$/', $data['no_hp_ahli_waris'])) {
             $errors[] = 'No. HP ahli waris harus diawali 08 atau +628, berisi 10–14 digit.';
         }

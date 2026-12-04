@@ -107,7 +107,7 @@ $csrfTokenValue = csrf_token();
     <title>Konsultasi Data - Operator</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261025-3">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261204-1">
     <link rel="stylesheet" href="css/konsultasi_data.css?v=20261025-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
@@ -134,24 +134,11 @@ $csrfTokenValue = csrf_token();
         }
         @media (max-width: 768px) { .header .left-header { padding-left: 56px; text-align: left; } }
     </style>
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 <div class="layout">
-    <aside class="sidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_operator.php">Dashboard</a></li>
-                <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
-                <li class="active">Konsultasi Data</li>
-                <li><a href="riwayat_operator.php">Riwayat</a></li>
-                <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
-                <li id="logoutBtn">Logout</li>
-            </ul>
-        </nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'konsultasi'; include __DIR__ . '/operator_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
@@ -205,7 +192,7 @@ $csrfTokenValue = csrf_token();
 
                 <!-- Dokumen pemohon: Preview (modal) dan Download, seperti Proses Pengajuan -->
                 <div class="dokumen-section">
-                    <h3>Foto Pemohon Memegang KTP &amp; Dokumen</h3>
+                    <h3><i class="fa-solid fa-id-card" aria-hidden="true"></i> Foto Pemohon Memegang KTP &amp; Dokumen</h3>
                     <?php $berkasPemohon = array_values(array_filter($lampiran, static fn (array $f): bool => $f['jawaban_id'] === null)); ?>
                     <?php if (! $berkasPemohon): ?>
                         <p class="kd-empty">Tidak ada berkas.</p>
@@ -223,7 +210,7 @@ $csrfTokenValue = csrf_token();
 
                 <!-- Ubah status + catatan (wajib saat Selesai) -->
                 <div class="status-form-container">
-                    <h3>Ubah Status Konsultasi</h3>
+                    <h3><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Ubah Status Konsultasi</h3>
                     <?php if ($nextStatus !== null): ?>
                         <p class="kd-privasi">Status saat ini <strong><?= kd_h(kd_status_label((string) $detail['status'])) ?></strong>. Status hanya dapat maju berurutan: Diajukan, Proses Cek, lalu Selesai.</p>
                         <form method="POST" class="status-form" onsubmit="return confirm('Ubah status menjadi <?= kd_h(kd_status_label($nextStatus)) ?>?');">
@@ -232,7 +219,7 @@ $csrfTokenValue = csrf_token();
                             <input type="hidden" name="id" value="<?= (int) $detail['id'] ?>">
                             <input type="hidden" name="expected_status" value="<?= kd_h($detail['status']) ?>">
                             <label for="status_kd">Status berikutnya</label>
-                            <select name="status" id="status_kd" class="status-select">
+                            <select name="status" id="status_kd" class="status-select" data-status="<?= kd_h($nextStatus) ?>">
                                 <option value="<?= kd_h($nextStatus) ?>" selected><?= kd_h(kd_status_label($nextStatus)) ?></option>
                             </select>
                             <label for="kdCatatan">Catatan / hasil konsultasi<?= $nextStatus === 'selesai' ? ' <span style="color:#dc2626">*</span>' : ' (opsional)' ?></label>
@@ -250,7 +237,7 @@ $csrfTokenValue = csrf_token();
                         <?= serviceTrackingHtml($riwayat, true, (string) $detail['status']) ?>
                     </div>
                     <div class="dokumen-section operator-service-comments">
-                        <h3>Komentar Pemohon &amp; Operator</h3>
+                        <h3><i class="fa-regular fa-comments" aria-hidden="true"></i> Komentar Pemohon &amp; Operator</h3>
                         <?php if (! $jawabanList): ?>
                             <p class="kd-empty">Belum ada komentar.</p>
                         <?php else: ?>

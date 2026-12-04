@@ -81,6 +81,61 @@ final class LaporanRepository
         return $stats;
     }
 
+    // Judul baris KIA: nama anak pertama, ditambah "(+N anak)" bila lebih dari satu; data_anak rusak jatuh ke nama pemohon.
+    private const KIA_JUDUL = "CASE WHEN JSON_VALID(k.data_anak) AND JSON_LENGTH(k.data_anak) > 0
+            THEN CONCAT(JSON_UNQUOTE(JSON_EXTRACT(k.data_anak, '$[0].nama')),
+                 IF(JSON_LENGTH(k.data_anak) > 1, CONCAT(' (+', JSON_LENGTH(k.data_anak) - 1, ' anak)'), ''))
+            ELSE k.nama_pemohon END";
+
+    // Rincian status per cara pengambilan Cetak KTP-el; filter laporan tetap berlaku.
+    // sudah_diambil = selesai dan tahap final (sama dengan siprima_cetak_ktp_tahap_final()).
+    public function cetakKtpPengambilanStats(LaporanFilter $filter): array
+    {
+        return $this->pengambilanStats($filter, "SELECT created_at, 'Cetak KTP-el' AS jenis_dokumen, status,
+                          nama_pemilik AS judul, nik_pemohon AS nik, metode_pengambilan, tahap_pengambilan, 0 AS anak
+                   FROM tb_cetak_ktp");
+    }
+
+    // Sama untuk KIA, ditambah jumlah anak (satu permohonan bisa memuat beberapa anak).
+    public function kiaPengambilanStats(LaporanFilter $filter): array
+    {
+        return $this->pengambilanStats($filter, "SELECT k.created_at, 'KIA' AS jenis_dokumen, k.status,
+                          " . self::KIA_JUDUL . " AS judul, k.nik_pemohon AS nik, k.metode_pengambilan, k.tahap_pengambilan,
+                          IF(JSON_VALID(k.data_anak), JSON_LENGTH(k.data_anak), 0) AS anak
+                   FROM tb_kia k");
+    }
+
+    private function pengambilanStats(LaporanFilter $filter, string $sumber): array
+    {
+        [$where, $types, $values] = $this->where($filter);
+        $rows = $this->allRows(
+            "SELECT metode_pengambilan AS metode,
+                    COUNT(*) AS total,
+                    COALESCE(SUM(status = 'diajukan'), 0) AS diajukan,
+                    COALESCE(SUM(status = 'diproses'), 0) AS diproses,
+                    COALESCE(SUM(status = 'selesai'), 0) AS selesai,
+                    COALESCE(SUM(status = 'selesai' AND tahap_pengambilan IN ('sudah_diambil', 'diterima')), 0) AS sudah_diambil,
+                    COALESCE(SUM(status = 'ditolak'), 0) AS ditolak,
+                    COALESCE(SUM(anak), 0) AS anak
+             FROM ($sumber) laporan {$where}
+             GROUP BY metode_pengambilan",
+            $types,
+            $values
+        );
+        $kosong = ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'sudah_diambil' => 0, 'ditolak' => 0, 'anak' => 0];
+        $stats = ['ambil_kantor' => $kosong, 'cod' => $kosong];
+        foreach ($rows as $row) {
+            $metode = (string)($row['metode'] ?? '');
+            if (!isset($stats[$metode])) {
+                continue;
+            }
+            foreach (array_keys($kosong) as $key) {
+                $stats[$metode][$key] = (int)($row[$key] ?? 0);
+            }
+        }
+        return $stats;
+    }
+
     public function konsultasiLocationRows(LaporanFilter $filter): array
     {
         [$where, $types, $values] = $this->where($filter);
@@ -297,6 +352,12 @@ final class LaporanRepository
                    u.nama, LOWER(TRIM(COALESCE(u.role, ''))),
                    (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1), u.id_kua
             FROM tb_cetak_ktp ck LEFT JOIN tb_users u ON ck.id_user = u.id
+            UNION ALL
+            SELECT k.id, 'KIA', k.status, k.created_at, k.updated_at,
+                   " . self::KIA_JUDUL . ", k.nik_pemohon, k.nama_kecamatan, k.nama_desa,
+                   u.nama, LOWER(TRIM(COALESCE(u.role, ''))),
+                   (SELECT rs.nama_rs FROM tb_rumahsakit rs WHERE rs.id_rs = u.id_rs LIMIT 1), u.id_kua
+            FROM tb_kia k LEFT JOIN tb_users u ON k.id_user = u.id
             UNION ALL
             SELECT lp.id_lapor, 'SIP PKK', lp.status, lp.created_at, lp.updated_at,
                    lp.nama_subjek, lp.nik_pelapor, lp.nama_kecamatan, lp.nama_desa,

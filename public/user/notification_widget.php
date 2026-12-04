@@ -13,6 +13,9 @@ if ($notificationScope === 'user' && ($_SESSION['role'] ?? '') === 'user'
     && empty($_SESSION['id_kua']) && empty($_SESSION['id_puskes']) && empty($_SESSION['id_rs'])) {
     require_once __DIR__ . '/../functions/web_push.php';
     if (webpush_aktif()) $notificationPush = webpush_b64u(webpush_vapid()['publik']);
+    // Notifikasi WhatsApp: dinyalakan sendiri oleh pemohon, bila WA_* sudah diatur dan kolom wa_notif_at sudah dimigrasi.
+    require_once __DIR__ . '/../functions/whatsapp.php';
+    $notificationWa = wa_aktif() && isset($koneksi) && $koneksi instanceof mysqli ? wa_status_pemohon($koneksi, (int)($_SESSION['id_user'] ?? 0)) : null;
 }
 ?>
 <style>
@@ -35,6 +38,16 @@ if ($notificationScope === 'user' && ($_SESSION['role'] ?? '') === 'user'
              data-endpoint="push_langganan.php" data-sw="../sw_push.js" data-csrf="<?= htmlspecialchars($notificationCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <span data-push-status>Notifikasi di perangkat ini</span>
             <button type="button" data-push-toggle hidden>Aktifkan</button>
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($notificationWa)): ?>
+        <div class="notification-push" data-wa-config data-csrf="<?= htmlspecialchars($notificationCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <span data-wa-status><?= $notificationWa['nomor'] !== null
+                ? 'WhatsApp ke ' . htmlspecialchars(wa_samarkan_nomor($notificationWa['nomor']), ENT_QUOTES, 'UTF-8')
+                : 'Nomor HP di profil tidak valid untuk WhatsApp' ?></span>
+            <?php if ($notificationWa['nomor'] !== null): ?>
+            <button type="button" data-wa-toggle data-aktif="<?= $notificationWa['aktif'] ? '1' : '0' ?>"><?= $notificationWa['aktif'] ? 'Matikan' : 'Aktifkan' ?></button>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
     </div>
@@ -142,4 +155,27 @@ if ($notificationScope === 'user' && ($_SESSION['role'] ?? '') === 'user'
 </script>
 <?php if ($notificationPush !== null): ?>
 <script src="../assets/js/web_push.js?v=20261110-1" defer></script>
+<?php endif; ?>
+<?php if (!empty($notificationWa) && $notificationWa['nomor'] !== null): ?>
+<script>
+(() => {
+  const cfg = document.querySelector('[data-wa-config]');
+  const tombol = cfg && cfg.querySelector('[data-wa-toggle]');
+  if (!tombol) return;
+  tombol.addEventListener('click', () => {
+    const aktif = tombol.dataset.aktif === '1';
+    tombol.disabled = true;
+    fetch('wa_notifikasi.php', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},credentials:'same-origin',
+      body:new URLSearchParams({aksi: aktif ? 'matikan' : 'aktifkan', csrf_token: cfg.dataset.csrf})})
+      .then(r => r.json())
+      .then(data => {
+        if (!data.success) { alert(data.message || 'Pengaturan WhatsApp gagal disimpan.'); return; }
+        tombol.dataset.aktif = data.aktif ? '1' : '0';
+        tombol.textContent = data.aktif ? 'Matikan' : 'Aktifkan';
+      })
+      .catch(() => alert('Pengaturan WhatsApp gagal disimpan.'))
+      .finally(() => { tombol.disabled = false; });
+  });
+})();
+</script>
 <?php endif; ?>

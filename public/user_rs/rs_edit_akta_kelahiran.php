@@ -118,6 +118,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($jenis_kelamin)) $errors[] = "Jenis kelamin wajib dipilih";
     if (empty($tempat_lahir)) $errors[] = "Tempat lahir wajib diisi";
     if (empty($tanggal_lahir)) $errors[] = "Tanggal lahir wajib diisi";
+    if (!empty($tanggal_lahir)) {
+        $tgl = DateTime::createFromFormat('!Y-m-d', $tanggal_lahir);
+        if (!$tgl || $tgl->format('Y-m-d') !== $tanggal_lahir) $errors[] = "Format tanggal lahir tidak valid";
+        elseif ($tanggal_lahir > date('Y-m-d')) $errors[] = "Tanggal lahir tidak boleh lebih dari hari ini";
+    }
     if (empty($waktu_lahir)) $errors[] = "Waktu lahir wajib diisi";
     if (empty($urutan_kelahiran)) $errors[] = "Urutan kelahiran wajib diisi";
     if (empty($nama_ayah)) $errors[] = "Nama ayah wajib diisi";
@@ -759,7 +764,7 @@ $dokumen_tambahan = getDokumenTambahan($dokumen_array);
                         </div>
                         <div>
                             <label class="field-label">Tanggal Lahir <span class="required">*</span></label>
-                            <input type="date" name="tanggal_lahir" value="<?= esc($data['tanggal_lahir']) ?>" required class="input">
+                            <input type="date" name="tanggal_lahir" value="<?= esc($data['tanggal_lahir']) ?>" required class="input" max="<?= date('Y-m-d') ?>">
                         </div>
                         <div>
                             <label class="field-label">Waktu Lahir <span class="required">*</span></label>

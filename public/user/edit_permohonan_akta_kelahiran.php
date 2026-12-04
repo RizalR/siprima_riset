@@ -995,7 +995,7 @@ function formatFileSize($bytes) {
 
                         <label style="display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; cursor: pointer;">
                             <input type="checkbox" id="pernyataanBenar" name="pernyataan_benar" value="1" required
-                                   style="margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0;"
+                                   style="margin-top: 4px; width: 22px; height: 22px; flex-shrink: 0;"
                                    <?= !empty($_POST['pernyataan_benar']) ? 'checked' : '' ?>>
                             <span>
                                 Saya menyatakan bahwa seluruh data yang saya isi di atas adalah benar dan saya
@@ -1007,8 +1007,8 @@ function formatFileSize($bytes) {
                         <div id="areaTtd" style="opacity: .5; pointer-events: none;">
                             <label class="field-label">Tanda Tangan Pemohon <span style="color:red">*</span></label>
                             <p class="helper" style="margin-top: 0;">Tanda tangani di dalam kotak menggunakan jari atau tetikus.</p>
-                            <canvas id="kanvasTtd" width="600" height="200"
-                                    style="width: 100%; max-width: 600px; height: auto; aspect-ratio: 3 / 1; background: #fff; border: 2px dashed #94a3b8; border-radius: 8px; touch-action: none; display: block;"></canvas>
+                            <canvas id="kanvasTtd" width="600" height="300"
+                                    style="width: 100%; max-width: 600px; height: auto; aspect-ratio: 2 / 1; background: #fff; border: 2px dashed #94a3b8; border-radius: 8px; touch-action: none; display: block;"></canvas>
                             <input type="hidden" id="ttdPemohon" name="ttd_pemohon" value="<?= esc($_POST['ttd_pemohon'] ?? '') ?>">
                             <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
                                 <button type="button" id="btnHapusTtd" class="btn-secondary">Hapus Tanda Tangan</button>

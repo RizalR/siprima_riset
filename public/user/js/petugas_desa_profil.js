@@ -91,20 +91,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
-    // === 3. Show/Hide Password ===
-    const showPwCheckbox = document.getElementById('show_pw');
-    
-    if (showPwCheckbox) {
-        showPwCheckbox.addEventListener('change', function() {
-            const currentPw = document.getElementById('current_password');
-            const newPw = document.getElementById('new_password');
-            const confirmPw = document.getElementById('confirm_password');
-            const inputType = this.checked ? 'text' : 'password';
-            currentPw.type = inputType;
-            newPw.type = inputType;
-            confirmPw.type = inputType;
-        });
-    }
+    // === 3. Show/Hide Password: tombol Lihat/Tutup per kolom (assets/js/security_password.js) ===
     
     // === 4. Auto-hide Toast Notifications ===
     const toast = document.querySelector('.toast');

@@ -5,6 +5,7 @@ namespace Siprima\Api;
 require_once __DIR__.'/../config/service_hours.php';
 require_once __DIR__.'/Uploads.php';
 require_once __DIR__.'/../../public/functions/formulir_f101.php';
+require_once __DIR__.'/../../public/functions/formulir_f201.php';
 require_once __DIR__.'/../../public/functions/kk_kategori.php';
 require_once __DIR__.'/../../public/functions/akta_kelahiran_kategori.php';
 require_once __DIR__.'/../config/document_features.php';
@@ -24,6 +25,26 @@ final class Catalog
     /** Sakelar Admin -> Manajemen Formulir Digital per pintu: petugas desa (ADD) terpisah dari pemohon umum. */
     public static function digitalForm(string $role): bool
     { return $role==='petugas_desa' ? \FORMULIR_F101_ADD_AUTO_ENABLED : \FORMULIR_F101_AUTO_ENABLED; }
+
+    // Isian tambahan F-2.01 kelahiran, divalidasi siprima_f201_validate_fields seperti akta_kelahiran.php.
+    // Berat dan panjang diterima dalam kg/cm ("3,2") dan disimpan sebagai berat_bayi_gram/panjang_bayi_mm.
+    private const F201_BIRTH = ['jenis_kelahiran','penolong_kelahiran','berat_bayi','panjang_bayi'];
+
+    /**
+     * Formulir F-2.01 kelahiran/kematian untuk pintu ini, atau null bila sakelar admin pintu itu mati.
+     * Tipe dokumen dan pernyataan sama dengan halaman website pintu tersebut.
+     */
+    private static function f201Form(string $jenis, bool $add): ?array
+    {
+        $on=$jenis==='kelahiran'
+            ? ($add?\FORMULIR_F201_ADD_AUTO_ENABLED:\FORMULIR_F201_AUTO_ENABLED)
+            : ($add?\FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED:\FORMULIR_F201_KEMATIAN_AUTO_ENABLED);
+        if (!$on) return null;
+        return ['code'=>'f201_'.$jenis,'doc_type'=>$jenis==='kelahiran'?($add?'formulir_kelahiran':'formulir'):($add?'formulir_kematian':'formulir_f201'),
+            'title'=>'Formulir F-2.01 '.($jenis==='kelahiran'?'Kelahiran':'Kematian'),
+            'statement'=>'Saya menyatakan bahwa seluruh data yang saya isi di atas adalah benar dan saya bertanggung jawab sepenuhnya atas kebenaran data tersebut.',
+            'preview'=>true];
+    }
 
     public static function all(string $role): array
     {
@@ -55,7 +76,9 @@ final class Catalog
             $out[$code]=['code'=>$code,'table'=>$d[0],'name'=>$d[1],'subject'=>$d[2], 'id_column'=>$code==='peristiwa'?'id_lapor':'id',
                 'fields'=>array_merge(['id_kecamatan','id_desa'],$d[3],['keterangan']), 'required_fields'=>$required,
                 'required_documents'=>$d[5], 'optional_documents'=>$d[6], 'required_document_groups'=>$code==='kelahiran'?[['kk','suket_kehilangan_kk']]:[],
-                'can_create'=>!($add && $code==='peristiwa'), 'max_file_bytes'=>Uploads::MAX_IMAGE_BYTES,
+                // Laporan peristiwa baru dibuat petugas dasawisma lewat web (user_dasawisma), bukan dari aplikasi:
+                // warga hanya memantau/memperbaiki laporan lamanya, ADD menangani laporan di wilayahnya.
+                'can_create'=>$code!=='peristiwa', 'max_file_bytes'=>Uploads::MAX_IMAGE_BYTES,
                 'max_stored_file_bytes'=>Uploads::MAX_STORED_IMAGE_BYTES,
                 'max_image_pixels'=>Uploads::MAX_IMAGE_PIXELS, 'max_image_dimension'=>Uploads::MAX_IMAGE_DIMENSION,
                 'mime_types'=>Uploads::MIME_TYPES];
@@ -79,6 +102,14 @@ final class Catalog
         // Hanya di kategori, bukan tingkat atas: resolve() menggabungkan tingkat atas ke setiap kategori.
         if ($digital) $out['kk']['categories'][\KK_KATEGORI_DEFAULT]['digital_form']=self::F101_FORM;
         $birth=$out['kelahiran']; $proof=$add?'surat_keterangan_lahir':'surat_keterangan';
+        // F-2.01 digital (akta_kelahiran.php): empat isian tambahan wajib dan blanko formulir tidak diunggah lagi.
+        // Kategori hilang menimpa isian dan dokumennya sendiri, jadi tetap tanpa formulir seperti website.
+        $birthForm=self::f201Form('kelahiran',$add);
+        if ($birthForm) {
+            array_splice($birth['fields'],array_search('urutan_kelahiran',$birth['fields'],true)+1,0,self::F201_BIRTH);
+            $birth['required_fields']=array_merge($birth['required_fields'],self::F201_BIRTH);
+            $birth['required_documents']=array_values(array_diff($birth['required_documents'],[$birthForm['doc_type']]));
+        }
         $out['kelahiran']=self::withCategories($birth,'jenis_permohonan',\AKTA_KELAHIRAN_JENIS_DEFAULT,\siprima_akta_kelahiran_jenis_options(),[
             'baru_sudah_nik'=>['add_fields'=>['nik_subjek'],'add_required'=>['nik_subjek']],
             // Akta lama menggantikan surat keterangan lahir sebagai bukti, sama seperti form website.
@@ -87,6 +118,11 @@ final class Catalog
             'hilang'=>['fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','nomor_akta_lama'],'required_fields'=>['nama_bayi','nik_subjek','no_suket_kehilangan','keterangan'],
                 'required_documents'=>['suket_kehilangan_polisi','foto_selfie'],'optional_documents'=>['kk','lainnya'],'required_document_groups'=>[]],
         ]);
+        if ($birthForm) foreach (array_keys($out['kelahiran']['categories']) as $c) if ($c!=='hilang') $out['kelahiran']['categories'][$c]['digital_form']=$birthForm;
+        if ($deathForm=self::f201Form('kematian',$add)) {
+            $out['kematian']['required_documents']=array_values(array_diff($out['kematian']['required_documents'],[$deathForm['doc_type']]));
+            $out['kematian']['digital_form']=$deathForm;
+        }
         // Sakelar Admin -> Aktivasi Layanan, hanya untuk pengajuan baru: metadata() menurunkan can_create untuk klien
         // dan Applications::create menolak dengan SERVICE_DISABLED. Unggahan, edit, dan ajukan ulang tidak membacanya.
         $pintu=$add?'add':'umum';
@@ -149,6 +185,23 @@ final class Catalog
         return array_values(array_unique($fields));
     }
 
+    /** Nama kolom tabel untuk isian API yang namanya berbeda. */
+    public static function column(string $field): string
+    { return ['waktu'=>'Waktu','berat_bayi'=>'berat_bayi_gram','panjang_bayi'=>'panjang_bayi_mm'][$field]??$field; }
+
+    /** Nilai isian API dari baris tabel. Berat/panjang tampil kg/cm seperti edit_permohonan_akta_kelahiran.php. */
+    public static function storedValue(array $row, string $field): mixed
+    {
+        $v=$row[self::column($field)]??null;
+        if ($v===null || $v==='') return $v;
+        return match ($field) {
+            'berat_bayi'=>number_format((int)$v/1000,2,',',''),
+            'panjang_bayi'=>number_format((int)$v/10,1,',',''),
+            'id_kecamatan','id_desa','urutan_kelahiran','anak_ke','jenis_kelahiran','penolong_kelahiran'=>(int)$v,
+            default=>$v,
+        };
+    }
+
     // Jenis dokumen yang boleh diunggah sebelum kategori diketahui; pengecekan per kategori terjadi saat dilampirkan.
     public static function documentTypes(array $s): array
     {
@@ -206,6 +259,10 @@ final class Catalog
             if (in_array($f,['waktu','jam_kematian'],true)) $schema['pattern']='^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$';
             if ($f==='jenis_kelamin') $schema['enum']=['L','P'];
             if ($f==='jenis_peristiwa') $schema['enum']=['lahir','mati','rentan_adminduk'];
+            // Pilihan F-2.01 dengan label website (kode => label), agar klien tidak menyalin teks pilihan.
+            if ($f==='jenis_kelahiran') $schema=['type'=>'integer','required'=>$schema['required'],'options'=>(object)\siprima_f201_jenis_kelahiran_options()];
+            if ($f==='penolong_kelahiran') $schema=['type'=>'integer','required'=>$schema['required'],'options'=>(object)\siprima_f201_penolong_options()];
+            if ($f==='berat_bayi' || $f==='panjang_bayi') $schema+=['pattern'=>'^[0-9]{1,3}([.,][0-9]{1,3})?$','unit'=>$f==='berat_bayi'?'kg':'cm'];
             // Pilihan yang tampil di kk.php; validate() tetap menerima daftar lengkap seperti validator web.
             if ($f==='jenis_permohonan' && $service['code']==='kk') $schema['enum']=\siprima_f101_jenis_permohonan_pilihan();
             if ($f===($service['category_field']??null)) $schema=['type'=>'string','enum'=>array_keys($service['categories']),'required'=>false,'default'=>$service['default_category']];
@@ -234,6 +291,7 @@ final class Catalog
             if ($field===($service['category_field']??null)) { $out[$field]=$service['category']; continue; }
             // Daftar per orang divalidasi setelah keterangan terbaca, memakai validator website.
             if ($field==='anggotaKeluarga' && $people) continue;
+            if (in_array($field,self::F201_BIRTH,true)) continue; // divalidasi bersama oleh birthForm()
             if ($field==='anggotaKeluarga') {
                 $members=$input[$field]??null;
                 if (!is_array($members) || !array_is_list($members) || !$members || count($members)>50) fail(422,'VALIDATION_ERROR','Isi 1–50 anggota keluarga.',[$field=>'Daftar anggota tidak valid.']);
@@ -263,7 +321,31 @@ final class Catalog
                 || ($field==='jenis_permohonan' && $service['code']==='kk' && !in_array($v,\siprima_f101_jenis_permohonan_options(),true))) fail(422,'VALIDATION_ERROR','Pilihan tidak valid.',[$field=>'Pilih nilai dari katalog.']);
             $out[$field]=$v;
         }
+        if (in_array('berat_bayi',$service['fields'],true)) $out=self::birthForm($input,$out);
         return $people?self::people($input,$service,$out):$out;
+    }
+
+    /**
+     * Isian F-2.01 kelahiran memakai validator website. Hasilnya berbentuk kolom tabel
+     * (berat_bayi_gram, panjang_bayi_mm) agar konversi kg/cm hanya terjadi di sini.
+     */
+    private static function birthForm(array $input, array $out): array
+    {
+        $post=[];
+        foreach (self::F201_BIRTH as $f) {
+            $v=$input[$f]??'';
+            if (is_int($v) && in_array($f,['jenis_kelahiran','penolong_kelahiran'],true)) $v=(string)$v;
+            if (!is_string($v)) fail(422,'VALIDATION_ERROR','Periksa isian Anda.',[$f=>'Isian tidak valid.']);
+            $post[$f]=trim($v);
+        }
+        $errors=\siprima_f201_validate_fields($post,$valid);
+        if ($errors) {
+            // Validator mengisi null untuk isian yang gagal, dengan urutan pesan yang sama.
+            $failed=array_keys(array_filter($valid,static fn($v)=>$v===null));
+            $keys=array_map(static fn($k)=>['berat_bayi_gram'=>'berat_bayi','panjang_bayi_mm'=>'panjang_bayi'][$k]??$k,$failed);
+            fail(422,'VALIDATION_ERROR',$errors[0],array_combine($keys,$errors));
+        }
+        return $out+$valid;
     }
 
     // Nilai lama/klien yang hanya beda huruf besar-kecil dipetakan ke pilihan baku website.

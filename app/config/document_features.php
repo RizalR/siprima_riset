@@ -11,7 +11,7 @@ function document_features_defaults(): array
         // menolak kunci tak dikenal dengan 422, sehingga permohonan KK yang dibuat lewat web
         // bisa tidak dapat diperbaiki dari aplikasi Android sampai field per-anggota diterima.
         'formulir_f101' => true,
-        // Pilot browser F-2.01 kelahiran. Klien Android tetap mengunggah `formulir` manual.
+        // Pilot F-2.01 kelahiran. Juga berlaku untuk aplikasi Android (app/Api/Catalog.php).
         'formulir_f201_kelahiran' => true,
         // Pilot browser F-2.01 kematian. Catalog.php sudah mewajibkan nama/nik saksi 1 dan 2
         // untuk layanan 'kematian' di mobile, sehingga aturan web selaras dengan mobile.
@@ -49,16 +49,16 @@ function document_features_catalog(): array
         'formulir_f201_kelahiran' => [
             'constant' => 'FORMULIR_F201_AUTO_ENABLED',
             'label' => 'Formulir F-2.01 otomatis (Akta Kelahiran)',
-            'scope' => 'Web pemohon umum (LINE)',
+            'scope' => 'Web dan aplikasi Android pemohon umum (LINE)',
             'description' => 'ST PRIMA menyusun sendiri formulir F-2.01 kelahiran beserta pratinjaunya, menggantikan unggahan formulir tulis tangan.',
-            'caution' => 'Jika dinonaktifkan, halaman pratinjau formulir ditutup dan unggahan formulir kembali menjadi dokumen wajib.',
+            'caution' => 'Jika dinonaktifkan, halaman pratinjau formulir ditutup dan unggahan formulir kembali menjadi dokumen wajib, juga di aplikasi Android.',
         ],
         'formulir_f201_kematian' => [
             'constant' => 'FORMULIR_F201_KEMATIAN_AUTO_ENABLED',
             'label' => 'Formulir F-2.01 otomatis (Akta Kematian)',
-            'scope' => 'Web pemohon umum (LINE)',
+            'scope' => 'Web dan aplikasi Android pemohon umum (LINE)',
             'description' => 'ST PRIMA menyusun sendiri formulir F-2.01 kematian, termasuk data dua saksi, menggantikan unggahan formulir tulis tangan.',
-            'caution' => 'Jika dinonaktifkan, halaman pratinjau formulir kematian ditutup dan unggahan formulir kembali menjadi dokumen wajib.',
+            'caution' => 'Jika dinonaktifkan, halaman pratinjau formulir kematian ditutup dan unggahan formulir kembali menjadi dokumen wajib, juga di aplikasi Android.',
         ],
         'formulir_f101_add' => [
             'constant' => 'FORMULIR_F101_ADD_AUTO_ENABLED',
@@ -70,14 +70,14 @@ function document_features_catalog(): array
         'formulir_f201_kelahiran_add' => [
             'constant' => 'FORMULIR_F201_ADD_AUTO_ENABLED',
             'label' => 'Formulir F-2.01 otomatis (Akta Kelahiran) — Petugas Desa',
-            'scope' => 'Web petugas desa (ADD)',
+            'scope' => 'Web dan aplikasi Android petugas desa (ADD)',
             'description' => 'Petugas desa tidak lagi mengunggah formulir F-2.01 kelahiran; ST PRIMA menyusunnya dari isian dan tanda tangan petugas.',
             'caution' => 'Terpisah dari sakelar pemohon umum. Jika dinonaktifkan, petugas desa kembali wajib mengunggah formulir F-2.01 kelahiran.',
         ],
         'formulir_f201_kematian_add' => [
             'constant' => 'FORMULIR_F201_KEMATIAN_ADD_AUTO_ENABLED',
             'label' => 'Formulir F-2.01 otomatis (Akta Kematian) — Petugas Desa',
-            'scope' => 'Web petugas desa (ADD)',
+            'scope' => 'Web dan aplikasi Android petugas desa (ADD)',
             'description' => 'Petugas desa tidak lagi mengunggah formulir F-2.01 kematian; ST PRIMA menyusunnya dari isian dan tanda tangan petugas.',
             'caution' => 'Terpisah dari sakelar pemohon umum. Jika dinonaktifkan, petugas desa kembali wajib mengunggah formulir F-2.01 kematian.',
         ],

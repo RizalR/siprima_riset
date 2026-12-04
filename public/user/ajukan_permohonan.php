@@ -21,6 +21,8 @@ if (isset($_SESSION['success_message'])) {
   <link rel="stylesheet" href="css/mobile_bottom_nav.css?v=20260903-1">
   <link rel="stylesheet" href="css/user_sidebar.css?v=20260824-1">
   <link rel="stylesheet" href="../assets/css/layanan-aktif.css?v=20261024-1">
+  <link rel="stylesheet" href="../assets/css/cari_layanan.css?v=20261204-1">
+  <script src="../assets/js/cari_layanan.js?v=20261204-1" defer></script>
 </head>
 <body>
 
@@ -52,7 +54,16 @@ if (isset($_SESSION['success_message'])) {
         <h2 class="text-2xl font-bold text-gray-800 mb-2">Pilih Jenis Permohonan</h2>
         <p class="text-gray-600 mb-8">Silakan pilih jenis permohonan yang ingin Anda ajukan:</p>
 
-        <div class="service-grid">
+        <div class="cari-layanan" data-cari-layanan="serviceGrid" hidden>
+          <label class="cari-layanan__label" for="cariLayanan">Cari layanan</label>
+          <div class="cari-layanan__kolom">
+            <svg class="cari-layanan__ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="cariLayanan" placeholder="Misal: KK, akta, KTP, KIA" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="cari-layanan__hapus" aria-label="Hapus pencarian" hidden>&times;</button>
+          </div>
+          <p class="cari-layanan__info" aria-live="polite"></p>
+        </div>
+        <div class="service-grid" id="serviceGrid">
 
           <!-- Kartu Keluarga -->
           <?= layanan_aktif_kartu_buka($aktif['kk'], 'kk_pilih_jenis.php') ?>
@@ -69,6 +80,14 @@ if (isset($_SESSION['success_message'])) {
             <p>Cetak ulang KTP-el yang hilang atau rusak, milik sendiri atau milik orang lain (dengan surat kuasa).</p>
             <button class="btn-select">Ajukan Sekarang</button>
           <?= layanan_aktif_kartu_tutup($aktif['cetak_ktp']) ?>
+
+          <!-- KIA -->
+          <?= layanan_aktif_kartu_buka($aktif['kia'], 'kia.php') ?>
+            <div class="icon">🧒</div>
+            <h3>Kartu Identitas Anak (KIA)</h3>
+            <p>Ajukan KIA untuk anak di bawah 17 tahun. Bisa untuk beberapa anak dalam satu permohonan; ambil di kantor atau COD.</p>
+            <button class="btn-select">Ajukan Sekarang</button>
+          <?= layanan_aktif_kartu_tutup($aktif['kia']) ?>
 
           <!-- Pindah Alamat -->
           <?= layanan_aktif_kartu_buka($aktif['pindah_alamat'], 'pindah_alamat.php') ?>
@@ -111,6 +130,11 @@ if (isset($_SESSION['success_message'])) {
           <?= layanan_aktif_kartu_tutup($aktif['konsultasi_data']) ?>
         </div>
 
+        <div class="cari-layanan__kosong" id="cariLayananKosong" role="status" hidden>
+          <h3>Layanan tidak ditemukan</h3>
+          <p>Coba kata lain seperti “KK”, “Akta”, atau “KIA”.</p>
+          <button type="button">Reset pencarian</button>
+        </div>
         <!-- Info Box -->
         <div class="mt-10 p-6 bg-blue-50 border border-blue-200 rounded-lg">
           <h3 class="text-lg font-semibold text-blue-800 mb-2">📋 Informasi Penting</h3>

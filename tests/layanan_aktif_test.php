@@ -98,6 +98,7 @@ $guard = [
     'public/user/kk.php' => "'umum', 'kk', 'kk_baru'",
     'public/user/kk_layanan.php' => "'umum', 'kk', \$kategori",
     'public/user/cetak_ktp.php' => "'umum', 'cetak_ktp', \$jenis",
+    'public/user/kia.php' => "'umum', 'kia'",
     'public/user/pindah_alamat.php' => "'umum', 'pindah_alamat'",
     'public/user/pindah_online.php' => "'umum', 'pindah_online'",
     'public/user/akta_kelahiran.php' => "'umum', 'akta_kelahiran', \$jenis_permohonan",
@@ -109,6 +110,7 @@ $guard = [
     'public/user/petugas_desa_kk.php' => "'add', 'kk', 'kk_baru'",
     'public/user/petugas_desa_kk_layanan.php' => "'add', 'kk', \$kategori",
     'public/user/petugas_desa_cetak_ktp.php' => "'add', 'cetak_ktp'",
+    'public/user/petugas_desa_kia.php' => "'add', 'kia'",
     'public/user/petugas_desa_pindah_alamat.php' => "'add', 'pindah_alamat'",
     'public/user/petugas_desa_pindah_online.php' => "'add', 'pindah_online'",
     'public/user/petugas_desa_akta_kelahiran.php' => "'add', 'akta_kelahiran', \$jenis_permohonan",
@@ -177,8 +179,9 @@ cek('Halaman admin: hanya prepared statement untuk tulis', strpos($admin, '$db->
     && !preg_match('/->query\([^)]*\$/', $admin));
 $menu = ['dashboard_admin', 'formulir', 'laporan_admin', 'kinerja_operator', 'reset_password', 'manajemen_operator', 'verifikasi_pendaftaran',
     'manajemen_formulir_digital', 'pengaturan_layanan', 'dokumen_belum_diterima', 'whistleblowing', 'sip_pkk', 'tanggapan_pemohon', 'aktivasi_layanan'];
-$tanpaMenu = array_filter($menu, static fn($f) => strpos(sumber("public/admin/$f.php"), 'href="aktivasi_layanan.php"') === false);
-cek('14 halaman admin memuat menu Aktivasi Layanan', !$tanpaMenu, implode(',', $tanpaMenu));
+// Menu admin kini satu sumber di admin_sidebar.php; tiap halaman wajib meng-include-nya.
+$tanpaMenu = array_filter($menu, static fn($f) => strpos(sumber("public/admin/$f.php"), "include __DIR__ . '/admin_sidebar.php'") === false);
+cek('14 halaman admin memuat menu Aktivasi Layanan', !$tanpaMenu && strpos(sumber('public/admin/admin_sidebar.php'), "'aktivasi_layanan.php'") !== false, implode(',', $tanpaMenu));
 
 echo "Migrasi\n";
 $sql = sumber('sql/20261024_layanan_aktif.sql');

@@ -5,15 +5,29 @@ namespace Siprima\Api;
 require_once __DIR__.'/Catalog.php';
 require_once __DIR__.'/Uploads.php';
 require_once __DIR__.'/../../public/functions/formulir_f101.php';
+require_once __DIR__.'/../../public/functions/formulir_f201.php';
+require_once __DIR__.'/../../public/functions/formulir_f201_kematian.php';
 
 /**
- * Formulir digital F-1.01 untuk aplikasi: validasi tanda tangan, gambar halaman, dan pratinjau.
- * Seluruh validasi dan gambar memakai fungsi website (formulir_render.php, formulir_f101.php),
- * sehingga formulir dari aplikasi identik dengan yang disusun kk.php.
+ * Formulir digital untuk aplikasi (F-1.01 KK, F-2.01 kelahiran dan kematian): validasi tanda tangan,
+ * gambar halaman, dan pratinjau. Seluruh validasi dan gambar memakai fungsi website (formulir_render.php,
+ * formulir_f101.php, formulir_f201*.php), sehingga formulir dari aplikasi identik dengan yang disusun website.
  */
 final class Forms
 {
+    /** Kode formulir => layanan katalog. */
+    private const SERVICES = ['f101'=>'kk','f201_kelahiran'=>'kelahiran','f201_kematian'=>'kematian'];
+
+    // Tipe dokumen formulir lama (unggahan manual maupun hasil sistem dari pintu mana pun) yang diganti
+    // halaman baru saat perbaikan ditandatangani ulang, seperti normalizeAktaDocType() di edit website.
+    private const REPLACED = ['f101'=>['formulir_f101'],
+        'f201_kelahiran'=>['formulir','formulir_kelahiran','formulir_f201','formulir_f201_kelahiran'],
+        'f201_kematian'=>['formulir_f201','formulir_kematian']];
+
     public function __construct(private \mysqli $db) {}
+
+    public static function replaced(array $s): array
+    { return self::REPLACED[$s['digital_form']['code']??'']??[]; }
 
     /**
      * Tanda tangan untuk layanan yang sudah di-resolve: PNG bila layanan memakai formulir digital,
@@ -34,14 +48,21 @@ final class Forms
         return $png;
     }
 
-    /** Halaman F-1.01 (JPEG) dari isian yang sudah divalidasi, dengan susunan data yang sama seperti kk.php. */
-    public static function render(array $fields, array $u, array $region, string $png, string $at): array
+    /** Halaman formulir (JPEG) dari isian yang sudah divalidasi, dengan susunan data yang sama seperti website. */
+    public static function render(array $s, array $fields, array $u, array $region, string $png, string $at): array
     {
+        $code=$s['digital_form']['code'];
+        $kecamatan=(string)$region['nama_kecamatan'];$desa=(string)$region['nama_desa'];
         try {
-            return \siprima_f101_render(\siprima_f101_data_kartu_keluarga($fields,['jenis_permohonan'=>$fields['jenis_permohonan']??''],
-                (array)($fields['anggotaKeluarga']??[]),$u,(string)$region['nama_kecamatan'],(string)$region['nama_desa'],$at),$png);
+            return match ($code) {
+                'f101'=>\siprima_f101_render(\siprima_f101_data_kartu_keluarga($fields,['jenis_permohonan'=>$fields['jenis_permohonan']??''],
+                    (array)($fields['anggotaKeluarga']??[]),$u,$kecamatan,$desa,$at),$png),
+                // $fields sudah memuat jenis/penolong/berat_bayi_gram/panjang_bayi_mm hasil Catalog::validate().
+                'f201_kelahiran'=>[\siprima_f201_render(\siprima_f201_data_akta_kelahiran($fields,$fields,$u,$kecamatan,$desa,$at),$png)],
+                'f201_kematian'=>[\siprima_f201_kematian_render(\siprima_f201_kematian_data($fields,$u,$kecamatan,$desa,$at),$png)],
+            };
         } catch (\Throwable $e) {
-            error_log('Formulir F-1.01 mobile render error: '.$e->getMessage());
+            error_log('Formulir '.$code.' mobile render error: '.$e->getMessage());
             fail(422,'FORM_RENDER_FAILED','Formulir belum dapat dibuat. Silakan ulangi tanda tangan Anda lalu coba lagi.');
         }
     }
@@ -50,16 +71,17 @@ final class Forms
      * Menulis halaman ke folder unggahan mobile dan mengembalikan entri dokumen bertanda `generated`.
      * Path yang sudah ditulis dicatat di $written agar pemanggil dapat menghapusnya bila transaksi gagal.
      */
-    public static function store(array $pages, string $at, array &$written): array
+    public static function store(array $s, array $pages, string $at, array &$written): array
     {
+        $form=$s['digital_form'];
         Uploads::directory(Uploads::root());
         $docs=[];$total=count($pages);
         foreach ($pages as $i=>$jpeg) {
-            $name='formulir_f101_h'.($i+1).'_'.time().'_'.bin2hex(random_bytes(8)).'.jpg';
+            $name='formulir_'.$form['code'].'_h'.($i+1).'_'.time().'_'.bin2hex(random_bytes(8)).'.jpg';
             $path=Uploads::root().'/'.$name;
             if (file_put_contents($path,$jpeg,LOCK_EX)!==strlen($jpeg)) throw new \RuntimeException('Form page write failed');
             $written[]=$path;
-            $docs[]=['path'=>'uploads/mobile/'.$name,'type'=>'formulir_f101','original_name'=>'Formulir F-1.01 Biodata Keluarga — Halaman '.($i+1).' dari '.$total.' (dibuat sistem)',
+            $docs[]=['path'=>'uploads/mobile/'.$name,'type'=>$form['doc_type'],'original_name'=>$form['title'].' — Halaman '.($i+1).' dari '.$total.' (dibuat sistem)',
                 'uploaded_name'=>$name,'size'=>strlen($jpeg),'uploaded_at'=>$at,'generated'=>true];
         }
         return $docs;
@@ -70,25 +92,27 @@ final class Forms
     { foreach ($written as $path) if (is_file($path)) @unlink($path); }
 
     /**
-     * Pratinjau halaman pertama tanpa menulis ke disk maupun database, seperti pratinjau_formulir_kk.php.
-     * Isian divalidasi persis seperti pengajuan KK Baru, termasuk wilayah penugasan petugas desa.
+     * Pratinjau halaman pertama tanpa menulis ke disk maupun database, seperti pratinjau_formulir*.php.
+     * Isian divalidasi persis seperti pengajuan, termasuk kategori dan wilayah penugasan petugas desa.
      */
     public function preview(array $u, string $code, array $input): array
     {
-        if ($code!=='f101') fail(404,'NOT_FOUND','Formulir tidak ditemukan.');
-        $s=Catalog::resolve(Catalog::get('kk',$u['role']),\KK_KATEGORI_DEFAULT);
-        if (empty($s['digital_form'])) fail(404,'NOT_FOUND','Pratinjau formulir belum tersedia.');
+        $service=self::SERVICES[$code]??fail(404,'NOT_FOUND','Formulir tidak ditemukan.');
+        $base=Catalog::get($service,$u['role']);
         only($input,['fields','digital_form']);
         if (!is_array($input['fields']??null)) fail(422,'VALIDATION_ERROR','fields diperlukan.');
+        // F-1.01 hanya untuk KK Baru; F-2.01 kelahiran mengikuti kategori yang dikirim.
+        $s=Catalog::resolve($base,$code==='f101'?\KK_KATEGORI_DEFAULT:Catalog::categoryOf($base,$input['fields']));
+        if (($s['digital_form']['code']??null)!==$code) fail(404,'NOT_FOUND','Pratinjau formulir belum tersedia.');
         Catalog::guard($this->db); // Jam layanan berlaku seperti pratinjau web (service_hours_guard_submission).
         // Rendering costs ~28 MB per page, so the website's own limits apply: one per 2 s, 60 per hour.
         rateLimit($this->db,'form-preview-burst',(string)$u['id'],1,2);
         rateLimit($this->db,'form-preview',(string)$u['id'],60,3600);
-        $fields=Catalog::validate($input['fields']+[$s['category_field']=>\KK_KATEGORI_DEFAULT],$s);
+        $fields=Catalog::validate($code==='f101'?$input['fields']+[$s['category_field']=>\KK_KATEGORI_DEFAULT]:$input['fields'],$s);
         // Pratinjau hanya butuh tanda tangan; persetujuan pernyataan diminta saat mengirim.
         $form=is_array($input['digital_form']??null)?$input['digital_form']:[];
         $png=self::signature($s,['digital_form'=>['agreed'=>true]+$form]);
-        $pages=self::render($fields,$u,Catalog::region($this->db,$fields,$u),(string)$png,date('Y-m-d H:i:s'));
+        $pages=self::render($s,$fields,$u,Catalog::region($this->db,$fields,$u),(string)$png,date('Y-m-d H:i:s'));
         return ['image'=>'data:image/jpeg;base64,'.base64_encode($pages[0]),'pages'=>count($pages)];
     }
 }

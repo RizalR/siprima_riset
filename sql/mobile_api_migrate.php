@@ -22,7 +22,9 @@ try {
         'tb_service_settings'=>['id','payload'], 'tb_notifikasi'=>['user_id','target_url','source_table','permohonan_id'],
     ];
     foreach(Siprima\Api\Catalog::all('user') as $s) {
-        $required[$s['table']]=array_values(array_unique(array_merge([$s['id_column'],'id_user','dokumen','nama_folder','status','alasan','created_at','updated_at','resubmitted_at'],array_map(static fn($f)=>$f==='waktu'?'Waktu':$f,Siprima\Api\Catalog::storedFields($s)))));
+        // Formulir digital (F-1.01/F-2.01) mencatat waktu penyusunan di formulir_dibuat_at.
+        $form=array_filter(Siprima\Api\Catalog::variants($s),static fn($v)=>!empty($v['digital_form']))?['formulir_dibuat_at']:[];
+        $required[$s['table']]=array_values(array_unique(array_merge([$s['id_column'],'id_user','dokumen','nama_folder','status','alasan','created_at','updated_at','resubmitted_at'],$form,array_map([Siprima\Api\Catalog::class,'column'],Siprima\Api\Catalog::storedFields($s)))));
     }
     $problems=[];
     foreach($required as $table=>$columns) {

@@ -95,7 +95,7 @@ function worker(command,input) {
   const accessExpired=await login(10);fixture('expire-session',{id:accessExpired.session_id,type:'access'});await denied('/me',{token:accessExpired.access_token},401);await ok('/auth/refresh',{method:'POST',body:{refresh_token:accessExpired.refresh_token}});
   console.log('PASS simultaneous refresh replay, absolute deadline, and refresh after access expiry');
   const png=Buffer.from(fixture('image').base64,'base64');
-  // F-1.01 digital is on for citizens and off for ADD by default (document_features_defaults()).
+  // F-1.01 and F-2.01 digital forms are on for citizens and off for ADD by default (document_features_defaults()).
   const signature=fixture('signature').data_url;const digital={signature,agreed:true};
   const withForm=(meta,p)=>meta.digital_form?{...p,digital_form:digital}:p;
   async function upload(code,type,token,bytes=png,name='fixture.png') {
@@ -117,7 +117,7 @@ function worker(command,input) {
   function fields(meta) {
     const f={};for(const [name,schema] of Object.entries(meta.field_schema)) {
       if(!schema.required)continue;
-      f[name]=schema.type==='integer'?1:schema.type==='array'?[member(schema)]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'||name==='jam_kematian'?'10:00':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
+      f[name]=schema.type==='integer'?1:schema.type==='array'?[member(schema)]:schema.enum?schema.enum[0]:schema.format==='date'?'2020-01-01':name==='waktu'||name==='jam_kematian'?'10:00':name==='berat_bayi'?'3,2':name==='panjang_bayi'?'49,5':name.startsWith('nik_')||name==='no_kk'?'0000000000000099':'Synthetic';
     }return f;
   }
   async function uploadTypes(code,types,token) {
@@ -187,10 +187,12 @@ function worker(command,input) {
   console.log('PASS WITA closure gates writes but preserves reads/downloads, resubmit retry and bounded pagination');
   fixture('settings-missing');await denied('/uploads',{method:'POST',token:citizen.access_token,body:{}},415);assert.equal((await ok('/service-availability')).closed_reason,'unavailable');
   assert.equal((await upload('kk','foto_selfie',citizen.access_token)).status,503);await ok('/me',{token:citizen.access_token});fixture('closed',{closed:false});
-  for(const [account,codes] of [[citizen,['kelahiran','kematian','pindah','pindah_online','peristiwa']],[add,['kk','kelahiran','kematian','pindah','pindah_online']]]) {
+  for(const [account,codes] of [[citizen,['kelahiran','kematian','pindah','pindah_online']],[add,['kk','kelahiran','kematian','pindah','pindah_online']]]) {
     fixture('clear-rate');
     for(const code of codes) {
-      const meta=await ok('/services/'+code,{token:account.access_token});const p={service_code:code,fields:fields(meta),uploads:await uploads(code,account.access_token)};
+      const meta=await ok('/services/'+code,{token:account.access_token});
+      // A service with categories carries its digital form on the default category, like KK Baru.
+      const p=withForm(meta.categories?meta.categories[meta.default_category]:meta,{service_code:code,fields:fields(meta),uploads:await uploads(code,account.access_token)});
       const made=await ok('/applications',{method:'POST',token:account.access_token,body:p,headers:{'Idempotency-Key':'all-services-'+account.user.id+'-'+code+'-00001'}},201);
       const detail=await ok('/applications/'+made.application_ref,{token:account.access_token});
       if(code==='kematian') {
@@ -200,14 +202,26 @@ function worker(command,input) {
           await denied('/applications',{method:'POST',token:account.access_token,body:{...p,fields:{...p.fields,...salah}},headers:{'Idempotency-Key':'kematian-wajib-'+account.user.id+'-'+(++n)+'-00001'}},422);
         }
       }
-      if(code==='peristiwa') {
-        await denied('/applications/'+made.application_ref,{token:otherAdd.access_token},404);
-        const regional=await ok('/applications/'+made.application_ref,{token:add.access_token});assert.equal(regional.capabilities.can_process_event,true);
-        await ok('/applications/'+made.application_ref+'/status',{method:'PATCH',token:add.access_token,headers:{'If-Match':regional.revision},body:{status:'diproses',reason:''}});
-      }
     }
   }
-  console.log('PASS all six citizen services and five ADD services, plus ADD regional event processing');
+  {
+    // Event reports are made by petugas dasawisma on the website, never from the app; old citizen reports stay readable.
+    fixture('clear-rate');
+    for(const account of [citizen,add]) {
+      const meta=await ok('/services/peristiwa',{token:account.access_token});assert.equal(meta.can_create,false);
+      const refused=await denied('/applications',{method:'POST',token:account.access_token,body:{service_code:'peristiwa',fields:fields(meta),uploads:[]},
+        headers:{'Idempotency-Key':'peristiwa-closed-'+account.user.id+'-00001'}},403);
+      assert.equal(refused.code,'ACTION_FORBIDDEN');assert.match(refused.message,/dasawisma/);
+    }
+    assert.equal((await upload('peristiwa','foto_selfie',add.access_token)).status,403);
+    assert.equal((await upload('peristiwa','foto_selfie',citizen.access_token)).status,201,'a citizen may still fix an old report');
+    const old=fixture('event-report').ref;
+    assert.equal((await ok('/applications/'+old,{token:citizen.access_token})).capabilities.can_process_event,false);
+    await denied('/applications/'+old,{token:otherAdd.access_token},404);
+    const regional=await ok('/applications/'+old,{token:add.access_token});assert.equal(regional.capabilities.can_process_event,true);
+    await ok('/applications/'+old+'/status',{method:'PATCH',token:add.access_token,headers:{'If-Match':regional.revision},body:{status:'diproses',reason:''}});
+  }
+  console.log('PASS five citizen and five ADD services, no new event reports from the app, ADD regional event processing');
   {const kk=await ok('/services/kk',{token:citizen.access_token});const change=kk.categories.perubahan_data.field_schema.anggotaKeluarga.item_labels;
    assert.equal(change.gol_darah,'Golongan Darah');assert.equal(change.nama_ayah,'Nama Ayah');assert.equal(kk.field_schema.anggotaKeluarga.item_labels.hubungan,'Hubungan Keluarga');
    assert.deepEqual(Object.keys(kk.categories.cetak_biodata.field_schema.anggotaKeluarga.item_labels),['nama','nik']);}
@@ -279,6 +293,52 @@ function worker(command,input) {
     await denied('/forms/f201/preview',{method:'POST',token:citizen.access_token,body:previewBody},404);
   }
   console.log('PASS digital F-1.01: catalog per persona, signature rules, generated pages, re-signed edit, preview without writes and rate limit');
+  fixture('clear-rate');
+  {
+    const birth=await ok('/services/kelahiran',{token:citizen.access_token}),death=await ok('/services/kematian',{token:citizen.access_token});
+    for(const category of ['baru_belum_nik','baru_sudah_nik','pembaruan']) {
+      const v=birth.categories[category];
+      assert.equal(v.digital_form.code,'f201_kelahiran');assert.equal(v.digital_form.doc_type,'formulir');assert.ok(!v.required_documents.includes('formulir'));
+      assert.equal(v.field_schema.berat_bayi.unit,'kg');assert.equal(v.field_schema.panjang_bayi.unit,'cm');assert.equal(v.field_schema.berat_bayi.required,true);
+      assert.equal(v.field_schema.jenis_kelahiran.options['1'],'Tunggal');assert.equal(v.field_schema.penolong_kelahiran.options['2'],'Bidan/Perawat');
+    }
+    assert.ok(!birth.categories.hilang.digital_form);assert.ok(!('berat_bayi' in birth.categories.hilang.field_schema));
+    assert.equal(death.digital_form.code,'f201_kematian');assert.equal(death.digital_form.doc_type,'formulir_f201');assert.ok(!death.required_documents.includes('formulir_f201'));
+    const addBirth=await ok('/services/kelahiran',{token:add.access_token}),addDeath=await ok('/services/kematian',{token:add.access_token});
+    assert.ok(!addBirth.categories.baru_belum_nik.digital_form);assert.ok(addBirth.categories.baru_belum_nik.required_documents.includes('formulir_kelahiran'));
+    assert.ok(!('berat_bayi' in addBirth.field_schema));assert.ok(!addDeath.digital_form);assert.ok(addDeath.required_documents.includes('formulir_kematian'));
+    assert.equal((await upload('kelahiran','formulir',citizen.access_token)).status,422); // drawn by the server, like akta_kelahiran.php
+    const birthBad=async(change,key)=>{const p=await categoryPayload(birth,'baru_belum_nik',citizen.access_token);change(p);return denied('/applications',{method:'POST',token:citizen.access_token,body:p,headers:{'Idempotency-Key':key}},422);};
+    await birthBad(p=>{delete p.digital_form;},'f201-missing-00000001');
+    assert.ok((await birthBad(p=>{p.fields.berat_bayi='12';},'f201-berat-000000001')).fields.berat_bayi);
+    assert.ok((await birthBad(p=>{p.fields.jenis_kelahiran=9;},'f201-jenis-000000001')).fields.jenis_kelahiran);
+    const move=await ok('/services/pindah',{token:citizen.access_token});
+    assert.equal((await denied('/applications',{method:'POST',token:citizen.access_token,body:{service_code:'pindah',fields:fields(move),uploads:await uploads('pindah',citizen.access_token),digital_form:digital},headers:{'Idempotency-Key':'f201-pindah-00000001'}},422)).code,'UNKNOWN_FIELDS');
+    for(const [meta,category,docType] of [[birth,'baru_belum_nik','formulir'],[death,null,'formulir_f201']]) {
+      fixture('clear-rate');
+      const p=category?await categoryPayload(meta,category,citizen.access_token):withForm(meta,{service_code:meta.code,fields:fields(meta),uploads:await uploads(meta.code,citizen.access_token)});
+      const made=await ok('/applications',{method:'POST',token:citizen.access_token,body:p,headers:{'Idempotency-Key':'f201-create-'+meta.code+'-0001'}},201);
+      const saved=await ok('/applications/'+made.application_ref,{token:citizen.access_token});
+      assert.equal(saved.attachments[0].doc_type,docType);assert.ok(saved.attachments[0].name.includes('dibuat sistem'));
+      assert.equal((await request('/documents/'+saved.attachments[0].document_ref+'/download',{token:citizen.access_token})).status,200);
+      if(category) {assert.equal(saved.fields.berat_bayi,'3,20');assert.equal(saved.fields.panjang_bayi,'49,5');assert.equal(saved.fields.jenis_kelahiran,1);}
+      // A correction is signed again and replaces the form page, as in edit_permohonan_akta_*.php.
+      await denied('/applications/'+made.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':saved.revision},body:{fields:{}}},422);
+      const edited=await ok('/applications/'+made.application_ref,{method:'PATCH',token:citizen.access_token,headers:{'If-Match':saved.revision},body:{fields:category?{berat_bayi:'3.4'}:{tempat:'Synthetic again'},digital_form:digital}});
+      const formPages=edited.attachments.filter(a=>a.doc_type===docType);
+      assert.equal(formPages.length,1);assert.notEqual(formPages[0].document_ref,saved.attachments[0].document_ref);
+      if(category) assert.equal(edited.fields.berat_bayi,'3,40');
+    }
+    fixture('clear-rate');
+    const birthPreview=await ok('/forms/f201_kelahiran/preview',{method:'POST',token:citizen.access_token,body:{fields:{...fields(birth.categories.pembaruan),jenis_permohonan:'pembaruan'},digital_form:{signature}}});
+    assert.match(birthPreview.image,/^data:image\/jpeg;base64,/);assert.equal(birthPreview.pages,1);
+    fixture('clear-rate');
+    assert.equal((await ok('/forms/f201_kematian/preview',{method:'POST',token:citizen.access_token,body:{fields:fields(death),digital_form:{signature}}})).pages,1);
+    fixture('clear-rate');
+    await denied('/forms/f201_kelahiran/preview',{method:'POST',token:citizen.access_token,body:{fields:{...fields(birth.categories.hilang),jenis_permohonan:'hilang'},digital_form:{signature}}},404);
+    await denied('/forms/f201_kematian/preview',{method:'POST',token:add.access_token,body:{fields:fields(death),digital_form:{signature}}},404);
+  }
+  console.log('PASS digital F-2.01 birth/death: catalog per persona and category, size rules, generated page, re-signed edit, previews');
   fixture('clear-rate');
   const c=await ok('/applications/'+ref+'/comments',{method:'POST',token:citizen.access_token,body:{message:'Synthetic clarification'}},201);
   await denied('/applications/'+ref+'/comments',{method:'POST',token:other.access_token,body:{message:'No access'}},404);

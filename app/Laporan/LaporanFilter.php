@@ -14,6 +14,7 @@ final class LaporanFilter
         'Pindah Alamat',
         'Pindah Masuk',
         'Cetak KTP-el',
+        'KIA',
         'SIP PKK',
     ];
 

@@ -744,3 +744,39 @@
                 font-size: 1.8rem;
             }
         }
+/* Ringkasan Survei & Tanggapan bulan ini (survei_rekap_dashboard_render di survei_rekap.php) */
+.sv-dash { background: #fff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 22px; margin-bottom: 30px; }
+.sv-dash-kepala { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+.sv-dash-kepala h2 { margin: 0; font-size: 1.15rem; color: #0f766e; }
+.sv-dash-periode { color: #64748b; font-size: 0.9rem; }
+.sv-dash .sv-dash-cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.sv-dash .card { padding: 18px 14px; box-shadow: none; border: 1px solid #e2e8f0; border-top-width: 4px; }
+.sv-dash .card:hover { transform: none; box-shadow: none; }
+.sv-dash .card p { font-size: 1.6rem; }
+.sv-dash-info { display: block; margin-top: 6px; font-size: 0.85rem; color: #475569; }
+.sv-dash .sv-dash-ikm { border-top-color: #0f766e; background: #f0fdfa; }
+.sv-dash .sv-dash-spkp { border-top-color: #0284c7; background: #f0f9ff; }
+.sv-dash .sv-dash-spak { border-top-color: #7c3aed; background: #f5f3ff; }
+.sv-dash .sv-dash-app, .sv-dash .sv-dash-layan { border-top-color: #d97706; background: #fffbeb; }
+.sv-dash-daftar h3 { margin: 0 0 10px; font-size: 1rem; color: #1f2937; }
+.sv-dash-daftar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sv-dash-daftar li { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+.sv-dash-daftar li p { margin: 6px 0 0; color: #334155; overflow-wrap: anywhere; }
+.sv-dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 0.9rem; color: #475569; }
+.sv-dash-meta strong { color: #1f2937; }
+.sv-dash-meta time { margin-left: auto; font-size: 0.85rem; }
+.sv-dash-aduan { background: #fee2e2; color: #991b1b; border-radius: 999px; padding: 1px 8px; font-weight: 600; font-size: 0.8rem; }
+.sv-dash-nilai { margin-top: 4px; font-size: 0.9rem; color: #92400e; font-weight: 600; }
+.sv-dash-kosong { color: #64748b; margin: 0; }
+.sv-dash-tautan { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.sv-dash-tautan a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #0f766e; color: #fff; font-weight: 600; text-decoration: none; }
+.sv-dash-tautan a + a { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
+@media (max-width: 600px) {
+    .sv-dash { padding: 16px; }
+    .sv-dash .sv-dash-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sv-dash .card { padding: 14px 8px; }
+    .sv-dash .card h3 { font-size: 0.95rem; }
+    .sv-dash .card p { font-size: 1.25rem; }
+    .sv-dash .sv-dash-ikm { grid-column: 1 / -1; }
+    .sv-dash-meta time { margin-left: 0; width: 100%; }
+}

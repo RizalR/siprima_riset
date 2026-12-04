@@ -60,9 +60,10 @@ $stats = [
     'selesai' => 0,
     'ditolak' => 0
 ];
-// Cetak KTP-el dihitung di blok sendiri, tidak masuk kartu utama permohonan dokumen
+// Cetak KTP-el dan KIA dihitung di blok sendiri, tidak masuk kartu utama permohonan dokumen
 // (daftar "Pengajuan Terbaru" tetap memuatnya).
 $stats_ktp = $stats;
+$stats_kia = $stats;
 
 
 // Daftar tabel dan field yang akan diproses - DITAMBAHKAN TABEL LAPORAN PERISTIWA
@@ -101,6 +102,12 @@ $tables = [
         'nama_field' => 'nama_pemilik',
         'jenis' => 'Cetak KTP-el',
         'nama_field_display' => 'nama_pemilik',
+        'exclude_rs_puskes' => false
+    ],
+    'tb_kia' => [
+        'nama_field' => 'nama_pemohon',
+        'jenis' => 'KIA',
+        'nama_field_display' => 'nama_pemohon',
         'exclude_rs_puskes' => false
     ]
 ];
@@ -162,6 +169,8 @@ foreach ($tables as $tbl => $info) {
                     $hitung = array_map('intval', array_intersect_key($row, $stats));
                     if ($tbl === 'tb_cetak_ktp') {
                         $stats_ktp = array_merge($stats_ktp, $hitung);
+                    } elseif ($tbl === 'tb_kia') {
+                        $stats_kia = array_merge($stats_kia, $hitung);
                     } else {
                         foreach ($hitung as $kunci => $jumlah) $stats[$kunci] += $jumlah;
                     }
@@ -1064,25 +1073,12 @@ if (empty($allowed_kecamatan_names)) {
             }
         }
     </style>
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 
 <div class="layout">
-    <aside class="sidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav>
-            <ul>
-                <li class="active">Dashboard</li>            
-                <li><a href="proses_pengajuan.php">Proses Pengajuan</a></li>
-                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
-                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
-                <li><a href="riwayat_operator.php">Riwayat</a></li>     
-                <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
-                <li id="logoutBtn">Logout</li>
-            </ul>
-        </nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'dashboard'; include __DIR__ . '/operator_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
@@ -1138,7 +1134,7 @@ if (empty($allowed_kecamatan_names)) {
                     <div class="metric total">
                         <div class="metric-label">Total</div>
                         <div class="metric-value"><?= $stats['total'] ?></div>
-                        <div class="metric-note"><?= count(array_diff_key($tables, ['tb_cetak_ktp' => true])) ?> jenis layanan</div>
+                        <div class="metric-note"><?= count(array_diff_key($tables, ['tb_cetak_ktp' => true, 'tb_kia' => true])) ?> jenis layanan</div>
                     </div>
                     <div class="metric diajukan">
                         <div class="metric-label">Diajukan</div>
@@ -1159,8 +1155,8 @@ if (empty($allowed_kecamatan_names)) {
                 </div>
             </div>
 
-            <!-- Cetak KTP-el (dihitung terpisah) dan Konsultasi Data (hanya operator kecamatan) -->
-            <div class="panel-grid<?= $stats_konsultasi === null ? ' single' : '' ?>">
+            <!-- Cetak KTP-el dan KIA (dihitung terpisah) serta Konsultasi Data (hanya operator kecamatan) -->
+            <div class="panel-grid">
                 <div class="panel">
                     <div class="panel-head">
                         <h2>Cetak KTP-el</h2>
@@ -1172,6 +1168,20 @@ if (empty($allowed_kecamatan_names)) {
                         <div class="metric diproses"><div class="metric-label">Diproses</div><div class="metric-value"><?= (int)$stats_ktp['diproses'] ?></div></div>
                         <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_ktp['selesai'] ?></div><div class="metric-note">Siap diambil</div></div>
                         <div class="metric ditolak"><div class="metric-label">Ditolak</div><div class="metric-value"><?= (int)$stats_ktp['ditolak'] ?></div></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>KIA</h2>
+                        <a href="proses_kia.php" class="link-buka">Buka &rarr;</a>
+                    </div>
+                    <div class="metrics" style="--kolom:5">
+                        <div class="metric total"><div class="metric-label">Total</div><div class="metric-value"><?= (int)$stats_kia['total'] ?></div></div>
+                        <div class="metric diajukan"><div class="metric-label">Diajukan</div><div class="metric-value"><?= (int)$stats_kia['diajukan'] ?></div></div>
+                        <div class="metric diproses"><div class="metric-label">Diproses</div><div class="metric-value"><?= (int)$stats_kia['diproses'] ?></div></div>
+                        <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_kia['selesai'] ?></div><div class="metric-note">Siap diambil</div></div>
+                        <div class="metric ditolak"><div class="metric-label">Ditolak</div><div class="metric-value"><?= (int)$stats_kia['ditolak'] ?></div></div>
                     </div>
                 </div>
 
@@ -1194,7 +1204,7 @@ if (empty($allowed_kecamatan_names)) {
             <!-- Grafik: tren 6 bulan dan komposisi jenis layanan -->
             <?php
             $donut_warna = ['Kartu Keluarga' => '#3b82f6', 'Akta Kelahiran' => '#8b5cf6', 'Akta Kematian' => '#f59e0b',
-                'Pindah Alamat' => '#14b8a6', 'Pindah Masuk' => '#ec4899', 'Cetak KTP-el' => '#64748b'];
+                'Pindah Alamat' => '#14b8a6', 'Pindah Masuk' => '#ec4899', 'Cetak KTP-el' => '#64748b', 'KIA' => '#0e7490'];
             $donut_total = array_sum($per_jenis);
             $tren_puncak = max(array_column($tren, 'jumlah'));
             $tren_atas = max(2, (int)(ceil($tren_puncak / 2) * 2));
@@ -1310,6 +1320,7 @@ if (empty($allowed_kecamatan_names)) {
                                         $jenis_class = 'jenis-pindah-masuk';
                                         break;
                                     case 'Cetak KTP-el':
+                                    case 'KIA':
                                         $jenis_class = 'jenis-ktp';
                                         break;
                                 }
@@ -1327,7 +1338,8 @@ if (empty($allowed_kecamatan_names)) {
                                         <?php // Langsung ke detail permohonan; halaman detail memeriksa tabel dan kecamatan tugas operator.
                                         $url_detail = $r['table_name'] === 'tb_cetak_ktp'
                                             ? 'proses_cetak_ktp.php?' . http_build_query(['detail_id' => (int)$r['id']])
-                                            : 'proses_pengajuan.php?' . http_build_query(['detail_id' => (int)$r['id'], 'table' => $r['table_name']]); ?>
+                                            : ($r['table_name'] === 'tb_kia' ? 'proses_kia.php?' . http_build_query(['detail_id' => (int)$r['id']])
+                                            : 'proses_pengajuan.php?' . http_build_query(['detail_id' => (int)$r['id'], 'table' => $r['table_name']])); ?>
                                         <a href="<?= esc($url_detail) ?>"
                                            class="btn-proses">
                                             Proses

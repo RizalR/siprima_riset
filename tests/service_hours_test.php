@@ -81,6 +81,12 @@ $during=service_hours_notice_for($e,service_hours_datetime('2026-09-07T13:30'),$
 check($before['version']===$during['version'],'Popup version stable across upcoming/active transition');
 $edited=$e; $edited['message']='Updated announcement';
 check(service_hours_notice_for($edited,service_hours_datetime('2026-09-07T12:57'),$s)['version']!==$before['version'],'Changed announcement has new popup version');
+$k=service_hours_defaults(); service_hours_validate($k); check(true,'Payload without cetak_kia stays valid');
+$k['cetak_kia']=['blangko'=>false,'tinta'=>true,'catatan'=>'Blangko tiba minggu depan']; service_hours_validate($k); check(true,'cetak_kia valid');
+$b=$k; $b['cetak_kia']['blangko']='habis'; invalid($b,'cetak_kia non-boolean rejected');
+$b=$k; unset($b['cetak_kia']['tinta']); invalid($b,'cetak_kia missing key rejected');
+$b=$k; $b['cetak_kia']['catatan']='<b>x</b>'; invalid($b,'cetak_kia tag rejected');
+$b=$k; $b['cetak_kia']['catatan']=str_repeat('a',301); invalid($b,'cetak_kia catatan too long rejected');
 echo "Rule tests passed: $count\n";
 
 if (!in_array('--integration',$argv,true)) exit;
@@ -153,8 +159,9 @@ try {
             check($r['code']===403 && $r['session_active'] && json_decode($r['body'],true)['error']==='submission_closed','Guard '.$method.' '.$name);
         }
     }
-    // 33 form/edit lama + 4 halaman Cetak KTP-el (pemohon umum & petugas desa).
-    check($guardCount===37,'All 37 form guards exercised');
+    // 33 form/edit lama + 4 halaman Cetak KTP-el + 1 Konsultasi Data (pemohon umum & petugas desa = 38 halaman sebelumnya)
+    // + 4 halaman KIA (kia, edit_kia, petugas_desa_kia, petugas_desa_edit_kia).
+    check($guardCount===42,'All 42 form guards exercised');
     $r=requestTest(['target'=>'home']);
     check(strpos($r['body'],'<dialog id="service-announcement-dialog"')!==false,'Homepage closure renders dialog');
     check(strpos($r['body'],'id="service-home-notice"')!==false,'Homepage retains banner');
@@ -200,6 +207,18 @@ try {
     check(!in_array($id,array_column($after['events'],'id'),true),'Deleted event removed from settings');
     $last=$db->query('SELECT action,before_payload,after_payload FROM tb_service_settings_audit ORDER BY id DESC LIMIT 1')->fetch_assoc();
     check($last['action']==='delete' && strpos($last['before_payload'],$id)!==false && strpos($last['after_payload'],$id)===false,'Delete audited with before and after');
+    $kia=['action'=>'cetak_kia','revision'=>revision(),'blangko'=>'habis','tinta'=>'tersedia','catatan'=>' Blangko tiba Senin ','csrf_token'=>'fixture-csrf'];
+    $bad=$kia; $bad['csrf_token']='wrong';
+    $r=requestTest(['method'=>'POST','post'=>$bad]); check(!$r['saved'] && revision()===$kia['revision'],'cetak_kia rejects invalid CSRF');
+    $bad=$kia; $bad['catatan']='<script>x</script>';
+    $r=requestTest(['method'=>'POST','post'=>$bad]); check(!$r['saved'] && revision()===$kia['revision'],'cetak_kia rejects tags');
+    $r=requestTest(['method'=>'POST','post'=>$kia,'role'=>'user']); check(!$r['saved'] && revision()===$kia['revision'],'cetak_kia rejects nonadmin');
+    $r=requestTest(['method'=>'POST','post'=>$kia]); check($r['saved'],'cetak_kia saved');
+    $after=json_decode($db->query('SELECT payload FROM tb_service_settings WHERE id=1')->fetch_assoc()['payload'],true);
+    check(($after['cetak_kia'] ?? null)===['blangko'=>false,'tinta'=>true,'catatan'=>'Blangko tiba Senin'],'cetak_kia stored trimmed');
+    $last=$db->query('SELECT action FROM tb_service_settings_audit ORDER BY id DESC LIMIT 1')->fetch_assoc();
+    check($last['action']==='cetak_kia','cetak_kia audited');
+    $r=requestTest([]); check(strpos($r['body'],'Bahan cetak kartu fisik KIA')!==false && strpos($r['body'],'Ditahan')!==false,'cetak_kia shown on admin page');
     echo "All rule and integration checks passed: $count\n";
 } finally {
     // Only the random database created by this test may be removed.

@@ -104,7 +104,8 @@ $csrf_token_value = function_exists('csrf_token') ? csrf_token() : '';
   <!-- CSS eksternal -->
   <link rel="stylesheet" href="css/petugas_desa_profil.css">
   <link rel="stylesheet" href="css/petugas_desa_shell.css?v=20260825-1">
-  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20260922-1">
+  <link rel="stylesheet" href="../assets/css/form-kit.css?v=20261204-1">
+  <script src="../assets/js/security_password.js?v=20261204-1" defer></script>
 </head>
 <body class="petugas-desa-ui tema-form tema-add">
 
@@ -210,24 +211,19 @@ $csrf_token_value = function_exists('csrf_token') ? csrf_token() : '';
             </div>
             
             <div>
-              <label class="field-label">Password Saat Ini</label>
-              <input type="password" name="current_password" id="current_password" autocomplete="current-password" class="input" required>
+              <label class="field-label" for="current_password">Password Saat Ini</label>
+              <div class="password-input"><input type="password" name="current_password" id="current_password" autocomplete="current-password" class="input" required><button type="button" class="password-toggle" data-password-target="current_password" aria-label="Tampilkan password saat ini" aria-pressed="false" hidden>Lihat</button></div>
             </div>
             
             <div class="form-grid-2">
               <div>
-                <label class="field-label">Password Baru</label>
-                <input type="password" name="new_password" id="new_password" autocomplete="new-password" minlength="8" class="input" required>
+                <label class="field-label" for="new_password">Password Baru</label>
+                <div class="password-input"><input type="password" name="new_password" id="new_password" autocomplete="new-password" minlength="8" class="input" required><button type="button" class="password-toggle" data-password-target="new_password" aria-label="Tampilkan password baru" aria-pressed="false" hidden>Lihat</button></div>
               </div>
               <div>
-                <label class="field-label">Konfirmasi Password Baru</label>
-                <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" minlength="8" class="input" required>
+                <label class="field-label" for="confirm_password">Konfirmasi Password Baru</label>
+                <div class="password-input"><input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" minlength="8" class="input" required><button type="button" class="password-toggle" data-password-target="confirm_password" aria-label="Tampilkan konfirmasi password baru" aria-pressed="false" hidden>Lihat</button></div>
               </div>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <input type="checkbox" id="show_pw">
-              <label for="show_pw" class="helper">Tampilkan password</label>
             </div>
 
             <button type="submit" class="btn-primary">Ganti Password</button>

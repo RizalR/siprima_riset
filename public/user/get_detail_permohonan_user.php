@@ -9,6 +9,7 @@ require_once __DIR__ . '/../functions/komentar_permohonan.php';
 require_once __DIR__ . '/../functions/formulir_f101.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/kia.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/document_token.php';
 
@@ -30,7 +31,7 @@ $user_id = (int)$_SESSION['id_user'];
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $jenis = isset($_GET['jenis']) ? $_GET['jenis'] : '';
 
-if (!$id || !in_array($jenis, ['kelahiran', 'kematian', 'kk', 'pindah', 'pindah_online', 'laporan', 'ktp'])) {
+if (!$id || !in_array($jenis, ['kelahiran', 'kematian', 'kk', 'pindah', 'pindah_online', 'laporan', 'ktp', 'kia'])) {
     header('Content-Type: application/json');
     echo json_encode(['error' => 'Invalid parameters']);
     exit;
@@ -45,6 +46,7 @@ function mapJenisToSourceTable(string $jenis): ?string {
         'pindah_online' => 'tb_pindah_online',
         'laporan' => 'tb_laporan_peristiwa',
         'ktp' => 'tb_cetak_ktp',
+        'kia' => 'tb_kia',
         default => null
     };
 }
@@ -153,6 +155,20 @@ elseif ($jenis == 'ktp') {
         WHERE c.id = ? AND c.id_user = ?
     ");
 }
+elseif ($jenis == 'kia') {
+    $query = $koneksi->prepare("
+        SELECT
+            c.*,
+            u.nama as nama_pemohon_full,
+            u.nik as nik_pemohon_full,
+            u.no_hp as no_hp_pemohon,
+            u.email as email_pemohon,
+            DATE_FORMAT(c.created_at, '%d-%m-%Y %H:%i') as tanggal_diajukan
+        FROM tb_kia c
+        LEFT JOIN tb_users u ON c.id_user = u.id
+        WHERE c.id = ? AND c.id_user = ?
+    ");
+}
 
 // Cek apakah query berhasil dipersiapkan
 if (!$query) {
@@ -183,6 +199,23 @@ if ($jenis === 'ktp') {
     $data['dokumen_hasil_enabled'] = false;
     // Foto bukti pengambilan hanya untuk operator.
     unset($data['bukti_pengambilan']);
+}
+if ($jenis === 'kia') {
+    // KIA: kartu fisik + PDF KIA lewat email. Daftar anak dari JSON data_anak.
+    $data['daftar_anak'] = array_map(static fn(array $a): array => $a + [
+        'tanggal_lahir_label' => ($a['tanggal_lahir'] ?? '') !== '' ? date('d-m-Y', strtotime((string)$a['tanggal_lahir'])) : '-',
+        // Usia saat ini dan syarat pasfoto (wajib untuk usia KIA_USIA_PASFOTO tahun ke atas).
+        'usia' => siprima_kia_usia((string)($a['tanggal_lahir'] ?? '')),
+        'wajib_pasfoto' => (siprima_kia_usia((string)($a['tanggal_lahir'] ?? '')) ?? -1) >= KIA_USIA_PASFOTO,
+    ], siprima_kia_daftar_dari_baris($data));
+    $data['metode_pengambilan_label'] = siprima_cetak_ktp_metode_label($data['metode_pengambilan'] ?? null);
+    $data['status_label'] = siprima_kia_status_label($data['status'] ?? '', $data['tahap_pengambilan'] ?? null);
+    $data['kia_diterima'] = siprima_cetak_ktp_tahap_final($data['tahap_pengambilan'] ?? null);
+    $data['label_pengambil'] = siprima_cetak_ktp_label_pengambil($data['metode_pengambilan'] ?? null);
+    // Path bukti kurir/terima tidak dikirim ke browser; foto bukti terima hanya untuk operator.
+    // PDF hasil KIA: tautan token per anak (hanya setelah Selesai); JSON mentah berisi path tidak dikirim.
+    $data['hasil_kia_unduh'] = siprima_kia_hasil_unduh($data, __DIR__);
+    unset($data['bukti_pengambilan'], $data['bukti_kurir'], $data['hasil_kia']);
 }
 $source_table = mapJenisToSourceTable($jenis);
 if ($source_table !== null) {

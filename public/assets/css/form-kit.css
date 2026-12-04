@@ -116,7 +116,7 @@
 /* Sel yang tidak berisi kontrol (pembungkus kosong atau cabang kondisional)
    tidak perlu tampil sebagai kartu. Peramban lama tanpa :has() hanya
    mengabaikan aturan ini — kartunya tetap muncul, tidak rusak. */
-.tema-form .form-grid-2 > div:not(:has(> .input, > .select, > textarea)) {
+.tema-form .form-grid-2 > div:not(:has(> .input, > .select, > textarea, > .password-input)) {
   padding: 0;
   border: 0;
   background: none;
@@ -156,6 +156,8 @@
 .tema-form .form-grid-2 > div > .input,
 .tema-form .form-grid-2 > div > .select,
 .tema-form .form-grid-2 > div > textarea,
+.tema-form .form-grid-2 > div > .password-input,
+.tema-form form div:not([class]):has(> .field-label) > .password-input,
 .tema-form .f-field > .input,
 .tema-form .f-field > .select,
 .tema-form .f-field > textarea,
@@ -163,6 +165,38 @@
 .tema-form form div:not([class]):has(> .field-label) > .select,
 .tema-form form div:not([class]):has(> .field-label) > textarea {
   order: 3;
+}
+
+/* --- Kolom password + tombol Lihat/Tutup (assets/js/security_password.js) --- */
+.tema-form .password-input {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.tema-form .password-input > .input {
+  flex: 1;
+  min-width: 0;
+}
+.tema-form .password-toggle {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--form-border-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--form-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tema-form .password-toggle:hover,
+.tema-form .password-toggle[aria-pressed="true"] {
+  background: var(--form-soft);
+}
+.tema-form .password-toggle[hidden] {
+  display: none;
 }
 
 /* --- Judul kolom --------------------------------------------------------- */
@@ -581,6 +615,27 @@
 @media (min-width: 992px) {
   .tema-form .anggota-kartu .anggota-ubah .form-grid-2 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Pilihan "centang data": 2 kolom di HP, 5 kolom di layar lebar (5-5 rapi). */
+.tema-form .anggota-kartu .centang-pilihan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 992px) {
+  .tema-form .anggota-kartu .centang-pilihan {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Di HP isian data yang dicentang memakai lebar penuh, bukan 2 kolom sempit. */
+@media (max-width: 767px) {
+  .tema-form .anggota-kartu .anggota-ubah .form-grid-2 {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -11,6 +11,9 @@ function sh_history_summary(string $payload): string {
     $days = array_map(function ($d) use ($names) { return $names[$d] ?? '-'; }, $s['days']);
     $html = '<p><strong>Jadwal rutin:</strong> ' . ($s['enabled'] ? 'Aktif' : 'Nonaktif') . '<br>'
         . sh_escape(implode(', ', $days).' • '.$s['open'].'–'.$s['close'].' WITA') . '</p>';
+    $cetak = $s['cetak_kia'] ?? ['blangko' => true, 'tinta' => true, 'catatan' => ''];
+    $html .= '<p><strong>Bahan cetak KIA:</strong> Blangko ' . ($cetak['blangko'] ? 'tersedia' : 'habis') . ', tinta ' . ($cetak['tinta'] ? 'tersedia' : 'habis')
+        . ($cetak['catatan'] !== '' ? '<br>' . sh_escape($cetak['catatan']) : '') . '</p>';
     if (!$s['events']) return $html . '<p>Belum ada event.</p>';
     foreach ($s['events'] as $event) {
         $html .= '<p><strong>'.sh_escape($event['title']).'</strong> • '.($event['enabled']?'Aktif':'Nonaktif')
@@ -61,6 +64,9 @@ try {
             $next['events'] = array_values(array_filter($next['events'], function ($event) use ($id) {
                 return $event['id'] !== $id;
             }));
+        } elseif ($action === 'cetak_kia') {
+            $next['cetak_kia'] = ['blangko' => ($_POST['blangko'] ?? '') === 'tersedia', 'tinta' => ($_POST['tinta'] ?? '') === 'tersedia',
+                'catatan' => trim((string)($_POST['catatan'] ?? ''))];
         } elseif ($action === 'cancel') {
             $found = false;
             foreach ($next['events'] as &$event) {
@@ -145,24 +151,7 @@ $revision = (int)($row['revision'] ?? 0);
 <div class="layout">
 <aside class="sidebar">
         <div class="logo">Pelayanan Kependudukan</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_admin.php">Dashboard</a></li>
-                <li><a href="manajemen_operator.php">Manajemen Pengguna</a></li>                
-                <li><a href="reset_password.php">Reset Password Pengguna</a></li>
-                <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
-                <li><a href="laporan_admin.php">Laporan & Analisis</a></li><li><a href="kinerja_operator.php">Kinerja Operator</a></li>
-                <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li><li><a href="sip_pkk.php">SIP PKK</a></li>
-                <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
-                <li><a href="whistleblowing.php">Whistleblowing</a></li>
-                <li><a href="formulir.php">Formulir Kependudukan</a></li>
-                <li class="active"><a href="pengaturan_layanan.php" aria-current="page">Pengaturan Layanan</a></li>
-                <li><a href="aktivasi_layanan.php">Aktivasi Layanan</a></li>
-                <li class="logout-item">
-                    <button id="logoutBtn" class="sidebar-btn">Logout</button>
-                </li>
-            </ul>
-        </nav>
+        <?php include __DIR__ . '/admin_sidebar.php'; ?>
     </aside>
 <button type="button" class="menu-toggle" aria-label="Buka atau tutup menu admin">☰</button>
 <main class="main">
@@ -186,7 +175,7 @@ $revision = (int)($row['revision'] ?? 0);
 <?php if ($nextChange): ?><p><strong>Perubahan berikutnya:</strong> Pengajuan <?=$nextChange['is_open']?'aktif':'dibatasi'?> pada <?=sh_escape($nextChange['at'])?>.</p><?php endif; ?>
 <p class="muted">Login, status permohonan, dan unduh dokumen tetap tersedia. KUA/PASUTRI, AHLAK, ST SEHATI, admin, dan operator tetap dapat bekerja.</p>
 </section>
-<nav class="tabs" aria-label="Bagian pengaturan"><a href="#jadwal">Jam rutin</a><a href="#event">Event & pemberitahuan</a><a href="#riwayat">Riwayat</a></nav>
+<nav class="tabs" aria-label="Bagian pengaturan"><a href="#jadwal">Jam rutin</a><a href="#event">Event & pemberitahuan</a><a href="#cetak-kia">Bahan cetak KIA</a><a href="#riwayat">Riwayat</a></nav>
 <section class="panel" id="jadwal">
 <h2>Jam layanan rutin</h2>
 <form method="post">
@@ -231,9 +220,20 @@ $label=!$event['enabled']?'Nonaktif':($stamp >= $event['end']?'Selesai':($stamp 
 </td></tr>
 <?php endforeach; ?></tbody></table></div><?php endif; ?>
 </section>
+<?php $cetakKia = $settings['cetak_kia'] ?? ['blangko' => true, 'tinta' => true, 'catatan' => '']; ?>
+<section class="panel" id="cetak-kia">
+<h2>Bahan cetak kartu fisik KIA <span class="badge <?=$cetakKia['blangko'] && $cetakKia['tinta']?'open':'closed'?>"><?=$cetakKia['blangko'] && $cetakKia['tinta']?'Tersedia':'Ditahan'?></span></h2>
+<p class="muted">Bila blangko atau tinta habis, PDF KIA tetap terbit dan dapat diunduh. Pemohon diminta belum datang ke kantor atau memesan kurir; operator tidak dapat Konfirmasi Hadir dan membuat nomor antrian KIA sampai bahan kembali tersedia.</p>
+<form method="post">
+<?=csrf_input()?><input type="hidden" name="revision" value="<?=$revision?>"><input type="hidden" name="action" value="cetak_kia">
+<div class="grid"><?php foreach (['blangko'=>'Blangko KIA','tinta'=>'Tinta / ribbon printer'] as $key=>$label): ?><label><?=$label?><select name="<?=$key?>"><option value="tersedia" <?=$cetakKia[$key]?'selected':''?>>Tersedia</option><option value="habis" <?=$cetakKia[$key]?'':'selected'?>>Habis</option></select></label><?php endforeach; ?></div>
+<label>Catatan untuk pemohon (opsional)<textarea name="catatan" maxlength="300" rows="2" placeholder="Contoh: Blangko dijadwalkan tiba minggu depan."><?=sh_escape($cetakKia['catatan'])?></textarea></label>
+<button <?=$row?'':'disabled'?>>Simpan bahan cetak</button>
+</form>
+</section>
 <section class="panel" id="riwayat"><h2>Riwayat perubahan</h2><p class="muted">30 perubahan terakhir. Riwayat lengkap tetap tersimpan.</p>
 <?php if (!$audit): ?><p>Belum ada perubahan.</p><?php endif; ?>
-<?php foreach ($audit as $item): ?><details><summary><?=sh_escape($item['changed_at'])?> WITA • Admin #<?=(int)$item['admin_id']?> • <?=sh_escape(['schedule'=>'Jadwal rutin','event'=>'Simpan event','cancel'=>'Nonaktifkan event','delete'=>'Hapus event'][$item['action']] ?? $item['action'])?></summary><div class="grid"><div><h4>Sebelum</h4><div class="history-snapshot"><?=sh_history_summary($item['before_payload'])?></div></div><div><h4>Sesudah</h4><div class="history-snapshot"><?=sh_history_summary($item['after_payload'])?></div></div></div></details><?php endforeach; ?>
+<?php foreach ($audit as $item): ?><details><summary><?=sh_escape($item['changed_at'])?> WITA • Admin #<?=(int)$item['admin_id']?> • <?=sh_escape(['schedule'=>'Jadwal rutin','event'=>'Simpan event','cancel'=>'Nonaktifkan event','delete'=>'Hapus event','cetak_kia'=>'Bahan cetak KIA'][$item['action']] ?? $item['action'])?></summary><div class="grid"><div><h4>Sebelum</h4><div class="history-snapshot"><?=sh_history_summary($item['before_payload'])?></div></div><div><h4>Sesudah</h4><div class="history-snapshot"><?=sh_history_summary($item['after_payload'])?></div></div></div></details><?php endforeach; ?>
 </section>
     </div>
 </main>

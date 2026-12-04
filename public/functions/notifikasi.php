@@ -86,6 +86,7 @@ function notifikasiLayananMap(): array {
         'tb_akta_kematian_rs' => ['layanan' => 'Akta Kematian RS', 'jenis' => 'rs_kematian', 'subjek' => 'nama_meninggal'],
         'tb_akta_kelahiran_ahlak' => ['layanan' => 'Akta Kelahiran AHLAK', 'jenis' => 'ahlak_kelahiran', 'subjek' => 'nama_bayi'],
         'tb_cetak_ktp' => ['layanan' => 'Cetak KTP-el', 'jenis' => 'ktp', 'subjek' => 'nama_pemilik'],
+        'tb_kia' => ['layanan' => 'KIA', 'jenis' => 'kia', 'subjek' => 'data_anak'],
     ];
 }
 
@@ -107,10 +108,11 @@ function notifikasiTautanPenerima(string $role, ?string $sourceTable, int $permo
     }
     $jenis = rawurlencode($map[$sourceTable]['jenis']);
     return match ($role) {
-        // Cetak KTP-el diproses di menu operator tersendiri.
+        // Cetak KTP-el dan KIA diproses di menu operator tersendiri.
         'operator' => $sourceTable === 'tb_cetak_ktp'
             ? '../user/proses_cetak_ktp.php?detail_id=' . $permohonanId
-            : '../user/proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . $table,
+            : ($sourceTable === 'tb_kia' ? '../user/proses_kia.php?detail_id=' . $permohonanId
+            : '../user/proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . $table),
         'petugas_desa' => '../user/petugas_desa_status_permohonan.php?detail_id=' . $permohonanId . '&jenis=' . $jenis,
         'user' => '../user/status_permohonan.php?detail_id=' . $permohonanId . '&jenis=' . $jenis,
         default => null,
@@ -149,7 +151,10 @@ function notifikasiPermohonanContext($koneksi, string $sourceTable, int $permoho
         'layanan' => $config['layanan'],
         'jenis' => $config['jenis'],
         'nama_pemohon' => trim((string)($row['nama_pemohon'] ?? '-')),
-        'nama_subjek' => trim((string)($row[$config['subjek']] ?? '-')),
+        // KIA: subjek = nama anak-anak dari kolom JSON data_anak.
+        'nama_subjek' => $config['subjek'] === 'data_anak'
+            ? (implode(', ', array_filter(array_column((array)(json_decode((string)($row['data_anak'] ?? ''), true) ?: []), 'nama'))) ?: '-')
+            : trim((string)($row[$config['subjek']] ?? '-')),
         'id_desa' => (int)($row['id_desa'] ?? 0),
         'id_kua' => (int)($row['id_kua'] ?? 0),
         'id_rs' => (int)($row['id_rs'] ?? 0),
@@ -218,6 +223,11 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
         $statusLabel = 'Selesai – KTP-el siap diambil';
         $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Pemilik: ' . $context['nama_subjek'] . '. KTP-el Anda sudah dicetak dan dapat diambil. Lihat cara pengambilan (ambil di kantor atau COD) di Status Permohonan.';
     }
+    // KIA: PDF KIA per anak sudah dapat diunduh; kartu fisik dicetak saat pemohon/kurir hadir di kantor.
+    if ($sourceTable === 'tb_kia' && $status === 'selesai') {
+        $statusLabel = 'Selesai – PDF tersedia';
+        $pesan = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Anak: ' . $context['nama_subjek'] . '. PDF KIA sudah dapat diunduh di halaman Pengambilan KIA (menu Status Permohonan). Kartu fisik dicetak saat Anda atau kurir datang ke kantor; caranya ada di halaman yang sama.';
+    }
     if ($alasan !== '') $pesan .= ' Catatan: ' . $alasan;
     $tipe = $status === 'ditolak' ? 'danger' : ($status === 'selesai' ? 'success' : 'info');
 
@@ -240,6 +250,13 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
             }
         } catch (Throwable $e) {
             error_log('WEBPUSH status permohonan: ' . $e->getMessage());
+        }
+        // WhatsApp (Cloud API resmi) hanya bila pemohon umum menyalakannya sendiri; isi tanpa nama/NIK. Gagal kirim tidak memengaruhi status.
+        try {
+            require_once __DIR__ . '/whatsapp.php';
+            if (wa_aktif()) wa_kirim_status($koneksi, $userId, $status, $context['layanan']);
+        } catch (Throwable $e) {
+            error_log('WA status permohonan: ' . $e->getMessage());
         }
     }
     return $dibuat;
@@ -288,7 +305,7 @@ function buatNotifikasiOperatorPermohonan(
     string $pesan,
     string $tipe = 'info'
 ): int {
-    $allowedTables = ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online', 'tb_cetak_ktp'];
+    $allowedTables = ['tb_kartukeluarga', 'tb_akta_kelahiran', 'tb_akta_kematian', 'tb_pindah_alamat', 'tb_pindah_online', 'tb_cetak_ktp', 'tb_kia'];
     if ($permohonanId <= 0 || !in_array($sourceTable, $allowedTables, true)) return 0;
 
     $context = notifikasiPermohonanContext($koneksi, $sourceTable, $permohonanId);
@@ -316,7 +333,8 @@ function buatNotifikasiOperatorPermohonan(
     $richMessage = 'Jenis: ' . $context['layanan'] . ' | Pemohon: ' . $context['nama_pemohon'] . ' | Subjek: ' . $context['nama_subjek'] . '. ' . $pesan;
     $targetUrl = $sourceTable === 'tb_cetak_ktp'
         ? 'proses_cetak_ktp.php?detail_id=' . $permohonanId
-        : 'proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . rawurlencode($sourceTable);
+        : ($sourceTable === 'tb_kia' ? 'proses_kia.php?detail_id=' . $permohonanId
+        : 'proses_pengajuan.php?detail_id=' . $permohonanId . '&table=' . rawurlencode($sourceTable));
     while ($operator = $result->fetch_assoc()) {
         if (buatNotifikasi($koneksi, (int)$operator['id'], $judul, $richMessage, $tipe, $targetUrl, $sourceTable, $permohonanId)) $sent++;
     }

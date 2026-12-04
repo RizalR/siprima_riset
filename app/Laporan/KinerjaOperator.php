@@ -8,11 +8,17 @@ function kinerjaServices(): array {
         'tb_pindah_alamat'=>['Pindah Alamat','Dukcapil'],
         'tb_pindah_online'=>['Pindah Masuk','Dukcapil'],
         'tb_cetak_ktp'=>['Cetak KTP-el','Dukcapil'],
+        'tb_kia'=>['KIA','Dukcapil'],
         'tb_kartukeluarga_kua'=>['KK KUA (PASUTRI)','KUA'],
         'tb_akta_kelahiran_ahlak'=>['Akta Kelahiran (AHLAK)','Puskesmas'],
         'tb_akta_kelahiran_rs'=>['Akta Kelahiran RS','Rumah Sakit'],
         'tb_akta_kematian_rs'=>['Akta Kematian RS','Rumah Sakit'],
     ];
+}
+/** Subjek KIA tersimpan sebagai JSON data_anak; tampilkan nama anak dipisah koma. */
+function kinerjaNamaAnak(?string $json): string {
+    $anak = json_decode((string)$json, true);
+    return is_array($anak) ? implode(', ', array_filter(array_map(static fn($a) => is_array($a) ? trim((string)($a['nama'] ?? '')) : '', $anak))) : '';
 }
 function kinerjaDate(string $value): ?DateTimeImmutable {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) return null;
@@ -154,6 +160,7 @@ function kinerjaLoad(mysqli $db, int $from, int $until, string $service, string 
             'tb_akta_kematian', 'tb_akta_kematian_rs' => 'nama_meninggal',
             'tb_laporan_peristiwa' => 'nama_subjek',
             'tb_cetak_ktp' => 'nama_pemilik',
+            'tb_kia' => 'data_anak',
             default => 'nama_kepalaKeluarga',
         };
         $stmt = $db->prepare("SELECT h.permohonan_id,h.status,h.actor_id,h.actor_role,h.event_type,h.alasan,
@@ -171,7 +178,7 @@ function kinerjaLoad(mysqli $db, int $from, int $until, string $service, string 
                 $row += ['id'=>$id,'table'=>$table,'service'=>$label,'unit'=>$group];
                 $latest = end($events);
                 $row['applicant_name'] = $latest['applicant_name'];
-                $row['subject_name'] = $latest['subject_name'];
+                $row['subject_name'] = $table === 'tb_kia' ? kinerjaNamaAnak($latest['subject_name']) : $latest['subject_name'];
                 if ($index === count($cycles) - 1 && !empty($latest['record_epoch'])
                     && $latest['record_epoch'] < $until && $latest['record_status'] !== $row['status']) {
                     $row['operator'] = null;

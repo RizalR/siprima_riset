@@ -6,6 +6,8 @@ include '../../app/config/koneksi.php';
 require_once __DIR__ . '/../functions/email_delivery.php';
 require_once __DIR__ . '/../functions/kk_kategori.php';
 require_once __DIR__ . '/../functions/cetak_ktp.php';
+require_once __DIR__ . '/../functions/kia.php';
+require_once __DIR__ . '/../functions/document_token.php';
 require_once __DIR__ . '/../functions/antrian_permohonan.php';
 require_once __DIR__ . '/../functions/kiosk_qsystem.php';
 
@@ -86,6 +88,8 @@ $countQuery = "SELECT COUNT(*) as total FROM (
     SELECT id, 'pindah_online' as jenis, nama_kepalakeluarga as nama, nama_kecamatan, nama_desa, status, {$pindah_online_created_expr} as created_at FROM tb_pindah_online WHERE {$userScope}
     UNION ALL
     SELECT id, 'ktp' as jenis, nama_pemilik as nama, nama_kecamatan, nama_desa, status, {$ktp_created_expr} as created_at FROM tb_cetak_ktp WHERE {$userScope}
+    UNION ALL
+    SELECT id, 'kia' as jenis, data_anak as nama, nama_kecamatan, nama_desa, status, {$ktp_created_expr} as created_at FROM tb_kia WHERE {$userScope}
 ) as combined";
 
 $params = [
@@ -94,9 +98,10 @@ $params = [
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
+    $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user
 ];
-$types = str_repeat('iiiss', 6);
+$types = str_repeat('iiiss', 7);
 
 // Tambahkan filter jika ada
 if ($filter_status) {
@@ -112,6 +117,8 @@ if ($filter_status) {
         SELECT id, 'pindah_online' as jenis, nama_kepalakeluarga as nama, nama_kecamatan, nama_desa, {$pindah_online_created_expr} as created_at, status FROM tb_pindah_online WHERE {$userScope} AND status = ?
         UNION ALL
         SELECT id, 'ktp' as jenis, nama_pemilik as nama, nama_kecamatan, nama_desa, {$ktp_created_expr} as created_at, status FROM tb_cetak_ktp WHERE {$userScope} AND status = ?
+        UNION ALL
+        SELECT id, 'kia' as jenis, data_anak as nama, nama_kecamatan, nama_desa, {$ktp_created_expr} as created_at, status FROM tb_kia WHERE {$userScope} AND status = ?
     ) as combined";
     
     $params = [
@@ -120,9 +127,10 @@ if ($filter_status) {
         $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user, $filter_status,
         $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user, $filter_status,
         $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user, $filter_status,
+        $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user, $filter_status,
         $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user, $filter_status
     ];
-    $types = str_repeat('iiisss', 6);
+    $types = str_repeat('iiisss', 7);
 }
 
 if ($filter_jenis) {
@@ -271,6 +279,26 @@ $query = "
             id_user
         FROM tb_cetak_ktp
         WHERE {$userScope}
+
+        UNION ALL
+
+        SELECT
+            id,
+            'kia' as jenis,
+            data_anak as nama,
+            nama_kecamatan,
+            nama_desa,
+            status,
+            alasan,
+            keterangan,
+            DATE_FORMAT({$ktp_created_expr}, '%d-%m-%Y %H:%i') as tanggal_diajukan,
+            DATE_FORMAT(updated_at, '%d-%m-%Y %H:%i') as tanggal_update,
+            nama_folder,
+            {$ktp_created_expr} as created_at,
+            dokumen,
+            id_user
+        FROM tb_kia
+        WHERE {$userScope}
     ) as combined
     WHERE 1=1
 ";
@@ -281,10 +309,11 @@ $queryParams = [
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
+    $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user
 ];
 
-$types = str_repeat('iiiss', 6);
+$types = str_repeat('iiiss', 7);
 
 if ($filter_status) {
     $query .= " AND status = ?";
@@ -321,6 +350,8 @@ $result = $stmt->get_result();
 
 $permohonan = [];
 while ($row = $result->fetch_assoc()) {
+    // KIA: kolom nama berisi JSON data_anak (agar pencarian nama anak tetap jalan); tampilkan nama anak-anaknya.
+    if ($row['jenis'] === 'kia') $row['nama'] = siprima_kia_nama_anak(['data_anak' => $row['nama']]);
     $permohonan[] = $row;
 }
 $stmt->close();
@@ -352,12 +383,23 @@ $ktp_ids = array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] 
 $ktp_nomor_map = kiosk_nomor_permohonan($koneksi, 'ktp', $ktp_ids);
 // Nomor hari sebelumnya yang sudah direset: pemohon diminta datang lagi ke front office.
 $ktp_nomor_lama_map = kiosk_nomor_sebelumnya($koneksi, 'ktp', $ktp_ids);
+// KIA: info pengambilan dan nomor loket KIA dipetakan terpisah karena id tb_kia bisa sama dengan id tb_cetak_ktp.
+$kia_ambil_map = siprima_kia_info_pengambilan($koneksi, $permohonan, $user_id);
+$kia_ids = array_column(array_filter($permohonan, static fn($r) => ($r['jenis'] ?? '') === 'kia'), 'id');
+$kia_nomor_map = kiosk_nomor_permohonan($koneksi, 'kia', $kia_ids);
+$kia_nomor_lama_map = kiosk_nomor_sebelumnya($koneksi, 'kia', $kia_ids);
+$nomor_map = static fn(array $r): array => ($r['jenis'] ?? '') === 'kia' ? $kia_nomor_map : $ktp_nomor_map;
+$nomor_lama_map = static fn(array $r): array => ($r['jenis'] ?? '') === 'kia' ? $kia_nomor_lama_map : $ktp_nomor_lama_map;
+$tahap_ambil = static fn(array $r): ?string => (($r['jenis'] ?? '') === 'kia' ? $kia_ambil_map : $ktp_ambil_map)[(int)$r['id']]['tahap_pengambilan'] ?? null;
 
 // Function to get status badge color
 function getStatusBadge($status, $jenis = '', $tahap = null) {
     // Cetak KTP-el: selesai berarti kartu sudah dicetak dan siap diambil, lalu sudah diterima setelah operator menandainya.
     if ($jenis === 'ktp' && $status === 'selesai') {
         return '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . htmlspecialchars(siprima_cetak_ktp_status_label($status, $tahap), ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+    if ($jenis === 'kia' && $status === 'selesai') {
+        return '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">' . htmlspecialchars(siprima_kia_status_label($status, $tahap), ENT_QUOTES, 'UTF-8') . '</span>';
     }
     switch ($status) {
         case 'diajukan':
@@ -388,6 +430,8 @@ function getJenisBadge($jenis) {
             return '<span class="bg-teal-100 text-teal-800 text-xs font-medium px-2.5 py-0.5 rounded border border-teal-300">Pindah Masuk</span>';
         case 'ktp':
             return '<span class="bg-pink-100 text-pink-800 text-xs font-medium px-2.5 py-0.5 rounded border border-pink-300">Cetak KTP-el</span>';
+        case 'kia':
+            return '<span class="bg-sky-100 text-sky-800 text-xs font-medium px-2.5 py-0.5 rounded border border-sky-300">KIA</span>';
         default:
             return '<span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded border border-gray-300">' . $jenis . '</span>';
     }
@@ -514,6 +558,8 @@ $statsQuery = $koneksi->prepare("
         SELECT 'pindah_online' as jenis, status FROM tb_pindah_online WHERE {$userScope}
         UNION ALL
         SELECT 'ktp' as jenis, status FROM tb_cetak_ktp WHERE {$userScope}
+        UNION ALL
+        SELECT 'kia' as jenis, status FROM tb_kia WHERE {$userScope}
     ) as combined
     GROUP BY jenis
 ");
@@ -529,9 +575,10 @@ $statsParams = [
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
+    $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user,
     $user_id, $user_kecamatan_id, $user_desa_id, $nama_kecamatan_user, $nama_desa_user
 ];
-$statsTypes = str_repeat('iiiss', 6);
+$statsTypes = str_repeat('iiiss', 7);
 $statsQuery->bind_param($statsTypes, ...$statsParams);
 $statsQuery->execute();
 $statsResult = $statsQuery->get_result();
@@ -542,7 +589,8 @@ $stats = [
     'kk' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'pindah' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
     'pindah_online' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
-    'ktp' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
+    'ktp' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0],
+    'kia' => ['total' => 0, 'diajukan' => 0, 'diproses' => 0, 'selesai' => 0, 'ditolak' => 0]
 ];
 
 while ($row = $statsResult->fetch_assoc()) {
@@ -701,6 +749,21 @@ $statsQuery->close();
               <div class="number"><?= $stats['ktp']['total'] ?></div>
             </div>
           </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" style="background: #e0f2fe; color: #0369a1;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
+                <circle cx="8" cy="11" r="2"></circle>
+                <path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2"></path>
+                <line x1="14" y1="10" x2="18" y2="10"></line>
+              </svg>
+            </div>
+            <div class="stat-info">
+              <h3>KIA</h3>
+              <div class="number"><?= $stats['kia']['total'] ?></div>
+            </div>
+          </div>
           
           <div class="stat-card">
             <div class="stat-icon" style="background: #f0f9ff; color: #3498db;">
@@ -729,6 +792,7 @@ $statsQuery->close();
                 <option value="pindah" <?= $filter_jenis == 'pindah' ? 'selected' : '' ?>>Pindah Alamat</option>
                 <option value="pindah_online" <?= $filter_jenis == 'pindah_online' ? 'selected' : '' ?>>Pindah Masuk</option>
                 <option value="ktp" <?= $filter_jenis == 'ktp' ? 'selected' : '' ?>>Cetak KTP-el</option>
+                <option value="kia" <?= $filter_jenis == 'kia' ? 'selected' : '' ?>>KIA</option>
               </select>
             </div>
             
@@ -781,7 +845,7 @@ $statsQuery->close();
               foreach ($permohonan as $row):
                 $delivery_table = (string)($row['_delivery_table'] ?? '');
                 $delivery_status = is_array($row['_delivery_status'] ?? null) ? $row['_delivery_status'] : ['available' => false];
-                $delivery_html = renderPetugasDeliveryActions($delivery_status, $delivery_table, (int)$row['id'], (string)$row['jenis']);
+                $delivery_html = renderPetugasDeliveryActions($delivery_status, $delivery_table, (int)$row['id'], (string)$row['jenis']) . siprima_kia_kartu_pdf($kia_ambil_map, $row, __DIR__);
                 $location_parts = array_filter([(string)($row['nama_desa'] ?? ''), (string)($row['nama_kecamatan'] ?? '')]);
                 $submitted_time = !empty($row['tanggal_diajukan']) && strtotime((string)$row['tanggal_diajukan']) !== false
                   ? date('d-m-Y H:i', strtotime((string)$row['tanggal_diajukan'])) . ' WITA'
@@ -795,9 +859,9 @@ $statsQuery->close();
                     <div class="petugas-permohonan-card__identity">
                       <span class="petugas-permohonan-card__number">No. <?= $counter++ ?></span>
                       <?= getJenisBadge($row['jenis']) ?>
-                      <?= antrianPermohonanBadge($antrian_map, $row) . kiosk_badge_nomor_antrian($ktp_nomor_map, $row) ?>
+                      <?= antrianPermohonanBadge($antrian_map, $row) . kiosk_badge_nomor_antrian($nomor_map($row), $row) ?>
                     </div>
-                    <?= getStatusBadge($row['status'], (string)$row['jenis'], $ktp_ambil_map[(int)$row['id']]['tahap_pengambilan'] ?? null) ?>
+                    <?= getStatusBadge($row['status'], (string)$row['jenis'], $tahap_ambil($row)) ?>
                   </header>
 
                   <div class="petugas-permohonan-card__body">
@@ -818,11 +882,12 @@ $statsQuery->close();
 
                       <?= siprima_cetak_ktp_pesan_front_office($ktp_ambil_map, $row, 'petugas-permohonan-card__reason', true) ?>
                       <?= siprima_cetak_ktp_pesan_diterima($ktp_ambil_map, $row, 'petugas-permohonan-card__reason') ?>
-                      <?= kiosk_pesan_nomor_antrian($ktp_nomor_map, $row, 'petugas-permohonan-card__reason') . kiosk_pesan_nomor_hangus($ktp_nomor_map, $ktp_nomor_lama_map, $row, 'petugas-permohonan-card__reason', true) ?>
+                      <?= siprima_kia_pesan_front_office($kia_ambil_map, $row, 'petugas-permohonan-card__reason', true) . siprima_kia_pesan_diterima($kia_ambil_map, $row, 'petugas-permohonan-card__reason') ?>
+                      <?= kiosk_pesan_nomor_antrian($nomor_map($row), $row + ['tahap_pengambilan' => $tahap_ambil($row)], 'petugas-permohonan-card__reason') . kiosk_pesan_nomor_hangus($nomor_map($row), $nomor_lama_map($row), $row + ['tahap_pengambilan' => $tahap_ambil($row)], 'petugas-permohonan-card__reason', true) ?>
 
                       <?php if (!empty($row['alasan'])): ?>
-                        <?php $ambil_ktp = $row['jenis'] === 'ktp' && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el = info pengambilan ?>
-                        <div class="petugas-permohonan-card__reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan KTP-el:' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
+                        <?php $ambil_ktp = in_array($row['jenis'], ['ktp', 'kia'], true) && $row['status'] === 'selesai'; // catatan selesai Cetak KTP-el/KIA = info pengambilan ?>
+                        <div class="petugas-permohonan-card__reason"<?= $ambil_ktp ? ' style="background:#dcfce7;border-left-color:#16a34a;color:#14532d"' : '' ?>><strong><?= $ambil_ktp ? 'Info pengambilan ' . ($row['jenis'] === 'kia' ? 'KIA' : 'KTP-el') . ':' : 'Alasan / catatan:' ?></strong> <?= nl2br(esc($row['alasan'])) ?></div>
                       <?php endif; ?>
                     </div>
 
@@ -835,6 +900,9 @@ $statsQuery->close();
                         <button type="button" class="btn-view" onclick="showDetail(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Lihat Detail</button>
                         <?php if ($row['jenis'] === 'ktp' && $row['status'] !== 'ditolak'): // diajukan/diproses: syarat hadir/kurir; selesai: tahap pengambilan ?>
                           <a class="btn-view" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-align:center;text-decoration:none" href="petugas_desa_cetak_ktp_pengambilan.php?id=<?= (int)$row['id'] ?>"><?= $row['status'] === 'selesai' ? 'Cara Pengambilan KTP-el' : 'Konfirmasi Pengambilan KTP-el' ?></a>
+                        <?php endif; ?>
+                        <?php if ($row['jenis'] === 'kia' && $row['status'] !== 'ditolak'): // diajukan/diproses: konfirmasi hadir/kurir; selesai: tahap pengambilan ?>
+                          <a class="btn-view" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-align:center;text-decoration:none" href="petugas_desa_kia_pengambilan.php?id=<?= (int)$row['id'] ?>"><?= $row['status'] === 'selesai' ? 'Cara Pengambilan KIA' : 'Konfirmasi Pengambilan KIA' ?></a>
                         <?php endif; ?>
                         <?php if (in_array(strtolower((string)$row['status']), ['diajukan', 'ditolak'], true)): ?>
                           <button type="button" class="btn-edit" onclick="editPermohonan(<?= (int)$row['id'] ?>, '<?= esc($row['jenis']) ?>')">Edit &amp; Ajukan Kembali</button>
@@ -1021,6 +1089,9 @@ $statsQuery->close();
       case 'ktp':
         editUrl = `petugas_desa_edit_cetak_ktp.php?id=${id}`;
         break;
+      case 'kia':
+        editUrl = `petugas_desa_edit_kia.php?id=${id}`;
+        break;
       default:
         alert('Jenis permohonan tidak dikenali');
         return;
@@ -1078,7 +1149,7 @@ $statsQuery->close();
             break;
           case 'selesai':
             statusClass = 'bg-green-100 text-green-800 border-green-300';
-            statusText = jenis === 'ktp' ? (data.status_label || 'Selesai') : 'Selesai';
+            statusText = (jenis === 'ktp' || jenis === 'kia') ? (data.status_label || 'Selesai') : 'Selesai';
             break;
           case 'ditolak':
             statusClass = 'bg-red-100 text-red-800 border-red-300';
@@ -1440,6 +1511,37 @@ $statsQuery->close();
               <a href="petugas_desa_cetak_ktp_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">${data.ktp_diterima ? 'Lihat detail pengambilan' : 'Pilih/lihat cara pengambilan (Ambil di Kantor atau COD)'}</a>
             </div>` : ''}
           `;
+        } else if (jenis === 'kia') {
+          const daftarAnak = Array.isArray(data.daftar_anak) ? data.daftar_anak : [];
+          content += `
+            <div class="section-header">Data Anak</div>
+            <div class="detail-grid">
+              ${daftarAnak.length ? daftarAnak.map((anak, i) => `
+              <div class="detail-group">
+                <label class="detail-label">Anak ${i + 1}</label>
+                <div class="detail-value">${escapeHtml(anak.nama || '-')}<br><small>NIK: ${escapeHtml(anak.nik || '-')} &middot; Lahir: ${escapeHtml(anak.tanggal_lahir_label || '-')}<br>Usia: ${Number.isInteger(anak.usia) && anak.usia >= 0 ? anak.usia + ' tahun' : '-'} &middot; Pasfoto: ${anak.wajib_pasfoto ? 'wajib' : 'tidak wajib'}</small></div>
+              </div>`).join('') : '<div class="detail-group"><div class="detail-value">-</div></div>'}
+              <div class="detail-group">
+                <label class="detail-label">Cara Pengambilan</label>
+                <div class="detail-value">${escapeHtml(data.metode_pengambilan_label || '-')}</div>
+              </div>
+              ${data.metode_pengambilan === 'cod' ? `
+              <div class="detail-group">
+                <label class="detail-label">Alamat Pengiriman</label>
+                <div class="detail-value" style="white-space:pre-line">${escapeHtml(data.alamat_pengiriman || '-')}</div>
+              </div>
+              <div class="detail-group">
+                <label class="detail-label">No. HP Penerima</label>
+                <div class="detail-value">${escapeHtml(data.no_hp_penerima || '-')}</div>
+              </div>` : ''}
+            </div>
+            ${data.status === 'selesai' ? `<div class="text-green-800 text-sm mt-2" style="background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:10px 12px;">
+              <strong>${data.kia_diterima ? 'KIA sudah diterima.' : 'PDF KIA sudah tersedia dan dapat diunduh di bawah. Kartu fisik dicetak saat orang tua/wali atau kurir datang ke kantor.'}</strong>${data.alasan ? ' ' + escapeHtml(data.alasan) : ''}
+              ${data.kia_diterima && data.nama_pengambil ? '<div><strong>' + escapeHtml(data.label_pengambil) + ':</strong> ' + escapeHtml(data.nama_pengambil) + '</div>' : ''}
+              ${Array.isArray(data.hasil_kia_unduh) && data.hasil_kia_unduh.length ? '<div style="margin-top:6px"><strong>PDF KIA:</strong>' + data.hasil_kia_unduh.map(f => '<a href="' + escapeHtml(f.url + '&download=1') + '" style="display:flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">Unduh PDF KIA ' + escapeHtml(f.nama || '') + '</a>').join('') + '</div>' : ''}
+              <a href="petugas_desa_kia_pengambilan.php?id=${encodeURIComponent(id)}" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#166534;text-decoration:underline">Lihat detail pengambilan KIA</a>
+            </div>` : ''}
+          `;
         } else if (jenis === 'pindah_online') {
           content += `
             <div class="section-header">Data Pindah Masuk</div>
@@ -1733,7 +1835,8 @@ $statsQuery->close();
       'kk': 'Kartu Keluarga',
       'pindah': 'Pindah Alamat',
       'pindah_online': 'Pindah Masuk',
-      'ktp': 'Cetak KTP-el'
+      'ktp': 'Cetak KTP-el',
+      'kia': 'KIA'
     };
     return jenisMap[jenis] || jenis;
   }
@@ -1746,7 +1849,8 @@ $statsQuery->close();
       'kk': '<span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-300">Kartu Keluarga</span>',
       'pindah': '<span class="bg-orange-100 text-orange-800 text-xs font-medium px-2.5 py-0.5 rounded border border-orange-300">Pindah Alamat</span>',
       'pindah_online': '<span class="bg-teal-100 text-teal-800 text-xs font-medium px-2.5 py-0.5 rounded border border-teal-300">Pindah Masuk</span>',
-      'ktp': '<span class="bg-pink-100 text-pink-800 text-xs font-medium px-2.5 py-0.5 rounded border border-pink-300">Cetak KTP-el</span>'
+      'ktp': '<span class="bg-pink-100 text-pink-800 text-xs font-medium px-2.5 py-0.5 rounded border border-pink-300">Cetak KTP-el</span>',
+      'kia': '<span class="bg-sky-100 text-sky-800 text-xs font-medium px-2.5 py-0.5 rounded border border-sky-300">KIA</span>'
     };
     return badgeMap[jenis] || '<span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded border border-gray-300">' + jenis + '</span>';
   }
@@ -1779,6 +1883,8 @@ $statsQuery->close();
       'selfie_pemohon_kk': 'Selfie Pemohon Memegang KK / Suket Hilang',
       'foto_selfie': 'Foto Selfie',
       'surat_nikah': 'Surat Nikah',
+      'pasfoto': 'Pasfoto Anak',
+      'kk_terbaru': 'Foto Kartu Keluarga Terbaru',
       'lainnya': 'Dokumen Lainnya'
     };
     return types[type] || type.replace(/_/g, ' ');

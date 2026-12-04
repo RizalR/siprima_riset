@@ -30,7 +30,8 @@ if ($command==='setup') {
     foreach(['20260907_service_tracking.sql','2026-07-16_create_permohonan_komentar.sql','2026-07-16_create_permohonan_dokumen_hasil.sql',
         '2026-07-20_create_email_delivery_confirmation.sql','2026-07-21_add_tindak_lanjut_dokumen_email.sql','2026-08-21_create_permohonan_feedback.sql',
         '20260910_feedback_service_rating.sql','2026-07-20_add_notifikasi_permohonan_target.sql','20260906_service_settings.sql',
-        '20260921_kategori_permohonan_akta_kelahiran.sql','20260927_kategori_layanan_kartu_keluarga.sql','20260920_formulir_f101_kartu_keluarga.sql'] as $file) migration($db,file_get_contents(__DIR__.'/../sql/'.$file));
+        '20260921_kategori_permohonan_akta_kelahiran.sql','20260927_kategori_layanan_kartu_keluarga.sql','20260920_formulir_f101_kartu_keluarga.sql',
+        '20260919_formulir_f201_akta_kelahiran.sql','20260920_formulir_f201_akta_kematian.sql'] as $file) migration($db,file_get_contents(__DIR__.'/../sql/'.$file));
     $hash=password_hash('Fixture9!Secret',PASSWORD_BCRYPT,['cost'=>4]);
     foreach([1=>'user',2=>'user',3=>'petugas_desa',4=>'petugas_desa',5=>'operator',6=>'admin',7=>'user',8=>'user',9=>'user',10=>'user',11=>'user',12=>'user'] as $id=>$role) {
         Siprima\Api\insert($db,'tb_users',['id'=>$id,'nama'=>'Synthetic '.$id,'nik'=>str_pad((string)$id,16,'0',STR_PAD_LEFT),'email'=>'user'.$id.'@example.invalid','no_hp'=>'081234567890','alamat'=>'Synthetic address','password'=>$hash,'role'=>$role,'is_active'=>$id===8?0:1,'id_kecamatan'=>1,'id_desa'=>$id===4?2:1,'id_rs'=>$id===7?1:null]);
@@ -67,6 +68,14 @@ switch($command) {
         try { result((new Siprima\Api\Router($db))->dispatch($input['method'],$input['path'],$input['body']??[],[],[],$input['headers']??[])); }
         catch(Siprima\Api\ApiError $e) { result(['status'=>$e->status,'error'=>$e->errorCode]); }
     case 'clear-rate': $db->query('DELETE FROM tb_mobile_rate_limits');result(true);
+    case 'event-report':
+        // Laporan peristiwa lama milik warga (sebelum pembuatan dipindah ke petugas dasawisma), di desa ADD 3.
+        $id=Siprima\Api\insert($db,'tb_laporan_peristiwa',['id_user'=>1,'id_kecamatan'=>1,'id_desa'=>1,'nama_pelapor'=>'Synthetic 1',
+            'nik_pelapor'=>'0000000000000001','no_hp'=>'081234567890','email'=>'user1@example.invalid','nama_kecamatan'=>'Synthetic District',
+            'nama_desa'=>'Synthetic Village','jenis_peristiwa'=>'lahir','nama_subjek'=>'Synthetic Event','tempat_lahir_mati'=>'Synthetic',
+            'tanggal_lahir_mati'=>'2020-01-01','nama_ayah'=>'Synthetic','nama_ibu'=>'Synthetic','status'=>'diajukan','alasan'=>'',
+            'dokumen'=>'[]','nama_folder'=>'mobile']);
+        result(['ref'=>'peristiwa-'.$id]);
     case 'state':
         result(['applications'=>(int)$db->query('SELECT COUNT(*) n FROM tb_kartukeluarga')->fetch_assoc()['n'],
             'temporary_uploads'=>(int)$db->query('SELECT COUNT(*) n FROM tb_mobile_uploads WHERE application_ref IS NULL')->fetch_assoc()['n'],

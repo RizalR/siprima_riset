@@ -134,6 +134,10 @@ function siprima_formulir_draw_signature(\GdImage $page, string $binaryPng, int 
     if (!$sign) throw new RuntimeException('Tanda tangan tidak dapat diproses.');
 
     try {
+        // Buang tepi kanvas yang kosong supaya goresan mengisi kotak, apa pun ukuran kanvasnya.
+        $potong = @imagecropauto($sign, IMG_CROP_SIDES);
+        if ($potong) $sign = $potong;
+
         $srcW = imagesx($sign);
         $srcH = imagesy($sign);
         if ($srcW < 1 || $srcH < 1) throw new RuntimeException('Tanda tangan tidak dapat diproses.');

@@ -25,7 +25,7 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../assets/vendor/chart.js/chart.umd.min.js"></script>
     <link rel="stylesheet" href="css/laporan_admin.css?v=<?= urlencode((string)filemtime(__DIR__ . '/css/laporan_admin.css')) ?>">
 </head>
 <body>
@@ -34,23 +34,7 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
     <!-- Sidebar -->
     <aside class="sidebar">
         <div class="logo">Pelayanan Kependudukan</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_admin.php">Dashboard</a></li>
-                <li><a href="manajemen_operator.php">Manajemen Pengguna</a></li>                
-                <li><a href="reset_password.php">Reset Password Pengguna</a></li>
-                <li><a href="verifikasi_pendaftaran.php">Verifikasi Pendaftaran</a></li>
-                <li class="active"><a href="laporan_admin.php">Laporan & Analisis</a></li><li><a href="kinerja_operator.php">Kinerja Operator</a></li>
-                <li><a href="dokumen_belum_diterima.php">Dokumen Belum Diterima</a></li><li><a href="sip_pkk.php">SIP PKK</a></li>
-                <li><a href="tanggapan_pemohon.php">Tanggapan Pemohon</a></li>
-                <li><a href="whistleblowing.php">Whistleblowing</a></li>
-                <li><a href="formulir.php">Formulir Kependudukan</a></li>
-                <li><a href="manajemen_formulir_digital.php">Manajemen Formulir Digital</a></li><li><a href="pengaturan_layanan.php">Pengaturan Layanan</a></li><li><a href="aktivasi_layanan.php">Aktivasi Layanan</a></li>
-                <li class="logout-item">
-                    <button id="logoutBtn" class="sidebar-btn">Logout</button>
-                </li>
-            </ul>
-        </nav>
+        <?php include __DIR__ . '/admin_sidebar.php'; ?>
     </aside>
 
     <div class="menu-toggle">☰</div>
@@ -219,7 +203,7 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                     }
                     ?>
                 </h4>
-                <p>Data mencakup semua jenis layanan: Kartu Keluarga, Cetak Biodata, Kartu Keluarga KUA (PASUTRI), Akta Kelahiran, Akta Kelahiran (AHLAK), Akta Kelahiran RS (ST SEHATI), Akta Kematian, Akta Kematian RS (ST SEHATI), Pindah Alamat, Pindah Masuk, Cetak KTP-el, dan SIP PKK.</p>
+                <p>Data mencakup semua jenis layanan: Kartu Keluarga, Cetak Biodata, Kartu Keluarga KUA (PASUTRI), Akta Kelahiran, Akta Kelahiran (AHLAK), Akta Kelahiran RS (ST SEHATI), Akta Kematian, Akta Kematian RS (ST SEHATI), Pindah Alamat, Pindah Masuk, Cetak KTP-el, KIA, dan SIP PKK.</p>
             </div>
 
             <!-- Statistik Total Cards -->
@@ -228,7 +212,8 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                 $rincianUmum = ['diajukan' => 'Diajukan', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'];
                 $kartuRingkas = [
                     ['dokumen', 'total', 'fa-file-alt', 'Permintaan Dokumen', 'layanan dokumen', $rincianUmum],
-                    ['cetak_ktp', 'ktp', 'fa-id-card', 'Cetak KTP-el', 'permohonan cetak', $rincianUmum],
+                    ['cetak_ktp', 'ktp', 'fa-id-card', 'Cetak KTP-el', 'permohonan cetak', $rincianUmum + ['ambil_kantor' => 'Ambil di Kantor', 'cod' => 'COD']],
+                    ['kia', 'kia', 'fa-child', 'KIA', 'permohonan KIA', $rincianUmum + ['ambil_kantor' => 'Ambil di Kantor', 'cod' => 'COD', 'anak' => 'Jumlah Anak']],
                     ['konsultasi', 'konsultasi', 'fa-comments', 'Konsultasi Data', 'konsultasi', ['diajukan' => 'Diajukan', 'proses_cek' => 'Proses Cek', 'selesai' => 'Selesai']],
                     ['sip_pkk', 'sippkk', 'fa-users', 'SIP PKK', 'laporan peristiwa', $rincianUmum],
                 ];
@@ -298,6 +283,29 @@ require __DIR__ . '/../../app/Laporan/laporan_admin_data.php';
                             <div class="value"><?= $jenis['diajukan'] ?></div>
                         </div>
                     </div>
+                    <?php if (isset($pengambilan_jenis[$key])): ?>
+                    <div class="pengambilan-ktp">
+                        <table>
+                            <caption>Rincian cara pengambilan</caption>
+                            <thead>
+                                <tr><th>Cara</th><th>Total</th><th>Diajukan</th><th>Diproses</th><th>Selesai</th><th>Diambil/ Diterima</th><th>Ditolak</th></tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach (['ambil_kantor' => 'Ambil di Kantor', 'cod' => 'COD'] as $metode => $label_metode): $p = $pengambilan_jenis[$key][$metode]; ?>
+                                <tr>
+                                    <td><?= esc($label_metode) ?></td>
+                                    <td><?= (int)$p['total'] ?></td>
+                                    <td><?= (int)$p['diajukan'] ?></td>
+                                    <td><?= (int)$p['diproses'] ?></td>
+                                    <td><?= (int)$p['selesai'] ?></td>
+                                    <td><?= (int)$p['sudah_diambil'] ?></td>
+                                    <td><?= (int)$p['ditolak'] ?></td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>

@@ -548,7 +548,9 @@ function kd_dokumen_kartu(array $file, string $fileUrl = '../konsultasi_file.php
     $preview = $ext !== '' ? 'previewDokumen('.kd_h(json_encode($url.'&inline=1')).', \''.$ext.'\')' : '';
 
     return '<div class="dokumen-card"'.($preview !== '' ? ' onclick="'.$preview.'"' : '').'>'
-        .'<div class="dokumen-icon">'.($ext === 'pdf' ? '📄' : '🖼️').'</div>'
+        .($ext === 'jpg' || $ext === 'png'
+            ? '<div class="dokumen-icon dokumen-icon--gambar"><img class="dokumen-thumbnail" src="'.kd_h($url.'&inline=1').'" alt="Pratinjau '.kd_h($jenis).'" loading="lazy" decoding="async"></div>'
+            : '<div class="dokumen-icon">'.($ext === 'pdf' ? '📄' : '🖼️').'</div>')
         .'<div class="dokumen-name" title="'.kd_h($nama).'">'.kd_h($tampil).'</div>'
         .'<div class="dokumen-type">'.kd_h($jenis).' ('.kd_h(number_format(((int) $file['file_size']) / 1024, 0, ',', '.')).' KB)</div>'
         .'<div class="dokumen-actions">'

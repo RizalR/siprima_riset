@@ -155,12 +155,14 @@ cek('Buat Ulang Nomor: cek akses wilayah dan syarat sudah hadir',
 foreach (['status_permohonan.php', 'petugas_desa_status_permohonan.php'] as $hal) {
     $isi = (string)file_get_contents(__DIR__ . '/../public/user/' . $hal);
     cek("$hal: nomor hanya dari baris KTP akun ini", str_contains($isi, "array_filter(\$permohonan, static fn(\$r) => (\$r['jenis'] ?? '') === 'ktp')")
-        && str_contains($isi, 'kiosk_pesan_nomor_antrian($ktp_nomor_map, $row'));
-    cek("$hal: badge KTP memakai nomor loket EKTP", str_contains($isi, 'kiosk_badge_nomor_antrian($ktp_nomor_map, $row)'));
+        && str_contains($isi, 'kiosk_pesan_nomor_antrian($nomor_map($row), $row'));
+    // Peta nomor dipilih per jenis karena id tb_kia bisa sama dengan id tb_cetak_ktp.
+    cek("$hal: badge KTP memakai nomor loket EKTP", str_contains($isi, 'kiosk_badge_nomor_antrian($nomor_map($row), $row)')
+        && str_contains($isi, "\$nomor_map = static fn(array \$r): array => (\$r['jenis'] ?? '') === 'kia' ? \$kia_nomor_map : \$ktp_nomor_map;"));
 }
 foreach (['status_permohonan.php' => 2, 'petugas_desa_status_permohonan.php' => 1] as $hal => $jumlah) {
     $isi = (string)file_get_contents(__DIR__ . '/../public/user/' . $hal);
-    cek("$hal: pemberitahuan nomor hangus di setiap kartu", substr_count($isi, 'kiosk_pesan_nomor_hangus($ktp_nomor_map, $ktp_nomor_lama_map, $row') === $jumlah
+    cek("$hal: pemberitahuan nomor hangus di setiap kartu", substr_count($isi, 'kiosk_pesan_nomor_hangus($nomor_map($row), $nomor_lama_map($row), $row') === $jumlah
         && str_contains($isi, "\$ktp_nomor_lama_map = kiosk_nomor_sebelumnya(\$koneksi, 'ktp', \$ktp_ids);"));
 }
 cek('detail operator: Buat Nomor minta konfirmasi pemohon hadir hari ini', str_contains($proses, "confirm('Pemohon sudah hadir di kantor hari ini?')"));

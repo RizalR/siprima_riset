@@ -56,6 +56,14 @@ function service_hours_validate(array $settings): void
     if ($settings['open'] >= $settings['close']) throw new InvalidArgumentException('Jam tutup harus setelah jam buka.');
     if (!$settings['days'] || array_diff($settings['days'], [1,2,3,4,5,6,7])) throw new InvalidArgumentException('Pilih hari layanan yang valid.');
     if (count($settings['events']) > 500) throw new InvalidArgumentException('Maksimal 500 event.');
+    // Ketersediaan bahan cetak kartu fisik KIA (opsional; tidak ada = tersedia).
+    if (array_key_exists('cetak_kia', $settings)) {
+        $cetak = $settings['cetak_kia'];
+        if (!is_array($cetak) || !is_bool($cetak['blangko'] ?? null) || !is_bool($cetak['tinta'] ?? null)
+            || !is_string($cetak['catatan'] ?? null) || mb_strlen($cetak['catatan']) > 300 || $cetak['catatan'] !== strip_tags($cetak['catatan'])) {
+            throw new InvalidArgumentException('Pengaturan bahan cetak KIA tidak valid (catatan maksimal 300 karakter, tanpa tag).');
+        }
+    }
     $ids = [];
     foreach ($settings['events'] as $event) {
         if (!is_array($event)) throw new InvalidArgumentException('Event tidak valid.');

@@ -46,7 +46,7 @@ Base URL: `{public_url}/api/v1`. Nilai `public_url` bisa berada di root domain a
 | POST | `/applications/{application_ref}/feedback` | Rating aplikasi, rating pelayanan, dan pesan |
 | GET | `/notifications` | Notifikasi akun dengan pagination, ditambah `unread_count` (seluruh notifikasi belum dibaca) untuk badge |
 | PATCH | `/notifications/{notification_ref}` | Menandai dibaca dengan `{"read":true}` |
-| POST | `/forms/{form_code}/preview` | Pratinjau halaman pertama formulir digital (`f101`) tanpa menyimpan apa pun |
+| POST | `/forms/{form_code}/preview` | Pratinjau halaman pertama formulir digital (`f101`, `f201_kelahiran`, `f201_kematian`) tanpa menyimpan apa pun |
 
 Endpoint `whistleblowing-publications.php` yang sudah ada tidak diubah dan tetap memakai kontraknya sendiri. Kanal RS/KUA/AHLAK, operator, admin mobile, push notification, ASPRIMA, dan nama bayi di luar rilis API ini.
 
@@ -59,9 +59,11 @@ Endpoint `whistleblowing-publications.php` yang sudah ada tidak diubah dan tetap
 | `kematian` | tb_akta_kematian | Sama | Sama |
 | `pindah` | tb_pindah_alamat | Sama; kecamatan/desa adalah asal | Sama; wilayah sesuai penugasan |
 | `pindah_online` | tb_pindah_online | Sama; kecamatan/desa adalah tujuan | Sama; wilayah sesuai penugasan |
-| `peristiwa` | tb_laporan_peristiwa | Buat dan kelola laporan milik sendiri | Baca/proses laporan warga berdasarkan ID kecamatan dan desa tugas |
+| `peristiwa` | tb_laporan_peristiwa | Pantau dan perbaiki laporan lama milik sendiri; **tidak membuat laporan baru** | Baca/proses laporan warga berdasarkan ID kecamatan dan desa tugas |
 
-Temuan kode website: halaman ADD laporan peristiwa merupakan halaman penanganan laporan warga, bukan formulir pembuatan laporan baru. Karena itu katalog ADD mengembalikan `can_create=false` untuk peristiwa; endpoint `/status` menyediakan tindakan tersebut. ADD tidak mendapat akses semua permohonan warga untuk lima layanan lainnya.
+Temuan kode website: halaman ADD laporan peristiwa merupakan halaman penanganan laporan warga, bukan formulir pembuatan laporan baru; endpoint `/status` menyediakan tindakan tersebut. ADD tidak mendapat akses semua permohonan warga untuk lima layanan lainnya.
+
+**Sejak 26 November 2026 laporan peristiwa baru dibuat oleh akun petugas dasawisma di situs** (`user_dasawisma/`), mengikuti website yang sudah menghapus formulir laporan untuk pemohon umum. Karena itu katalog mengembalikan `can_create=false` untuk peristiwa bagi **semua** persona mobile, dan `POST /applications` dengan `service_code=peristiwa` ditolak 403 `ACTION_FORBIDDEN`. Laporan lama milik warga tetap dapat dibaca, dikomentari, dan diperbaiki (unggahan berkas untuk perbaikan tetap diterima). Peran `petugas_dasawisma` tidak dapat login ke API mobile.
 
 Admin -> Aktivasi Layanan dapat menonaktifkan pengajuan baru per pintu (masyarakat/ADD) sampai kategori. Layanan atau kategori nonaktif bernilai `can_create=false` di katalog (tingkat layanan dan tiap entri `categories`), dan `POST /applications` untuknya ditolak `403 SERVICE_DISABLED`. Unggahan, edit, dan ajukan ulang permohonan lama tetap berjalan.
 
@@ -91,8 +93,17 @@ Layanan `kk` dan `kelahiran` mempunyai kategori seperti di website. Semua katego
   - mewajibkan `"digital_form":{"signature":"data:image/png;base64,…","agreed":true}` pada `POST /applications` dan `PATCH` perbaikan. Tanda tangan divalidasi dengan validator website (PNG 50–2000 × 20–1000 piksel, harus ada goresan); jaga di bawah ±150 KB karena body JSON dibatasi 256 KB.
   - Server menyusun halaman F-1.01 dengan fungsi website yang sama seperti `kk.php`, menyimpannya sebagai dokumen `formulir_f101` (`generated`) di depan daftar dokumen, dan mengisi `formulir_dibuat_at`. Perbaikan menandatangani ulang dan mengganti halaman lama.
   - `POST /forms/f101/preview` dengan `{"fields":{…},"digital_form":{"signature":"…"}}` mengembalikan `{"image":"data:image/jpeg;base64,…","pages":N}` untuk halaman pertama; dibatasi 1 per 2 detik dan 60 per jam per akun, dan 404 bila fitur nonaktif.
-  - `digital_form` untuk kategori/layanan lain ditolak (422 `UNKNOWN_FIELDS`). F-2.01 kelahiran/kematian masih diunggah sebagai foto dari Android.
+  - `digital_form` untuk kategori/layanan yang tidak membawanya ditolak (422 `UNKNOWN_FIELDS`), misalnya `pindah`, `pindah_online`, dan kategori KK selain `kk_baru`.
   - Prasyarat: migrasi website `20260920_formulir_f101_kartu_keluarga.sql` (kolom `jenis_permohonan`, `formulir_dibuat_at`) dan font `app/data/fonts` di server.
+- **Formulir digital F-2.01 kelahiran dan kematian (24 November 2026).** Aturannya sama dengan F-1.01: tanda tangan, pernyataan, halaman disusun server di depan dokumen, perbaikan menandatangani ulang. Sakelar per persona: `formulir_f201_kelahiran`/`formulir_f201_kematian` untuk masyarakat dan `..._add` untuk ADD.
+  - `kelahiran`: `digital_form` ada pada kategori `baru_belum_nik`, `baru_sudah_nik`, dan `pembaruan`, tetapi tidak pada `hilang`, sama seperti website. Bila aktif:
+    - empat isian wajib ditambahkan: `jenis_kelahiran` dan `penolong_kelahiran` (integer; pilihan dan label di `field_schema.<isian>.options`), serta `berat_bayi` (kg) dan `panjang_bayi` (cm) berupa teks desimal seperti `"3,2"` / `"49,5"` (`field_schema.<isian>.unit`).
+    - Validasinya memakai `siprima_f201_validate_fields`: berat 0,5–9,99 kg dan panjang 20–99,9 cm. Disimpan sebagai `berat_bayi_gram`/`panjang_bayi_mm`. Detail dan perbaikan mengembalikannya sebagai kg/cm dengan koma (`"3,20"`, `"49,5"`).
+    - Blanko `formulir` (masyarakat) atau `formulir_kelahiran` (ADD) tidak diminta maupun diterima.
+  - `kematian`: `digital_form` di tingkat layanan. Blanko `formulir_f201` (masyarakat) atau `formulir_kematian` (ADD) tidak diminta maupun diterima. Tidak ada isian tambahan.
+  - Halaman disimpan sebagai dokumen `generated` dengan `doc_type` dari `digital_form.doc_type`, sama dengan tipe dokumen website pintu itu. Perbaikan mengganti formulir lama, termasuk blanko yang dulu diunggah manual.
+  - Pratinjau: `POST /forms/f201_kelahiran/preview` (kirim `jenis_permohonan` kategori di `fields`) dan `POST /forms/f201_kematian/preview`. Responsnya 404 bila varian yang dipilih tidak membawa formulir dengan kode itu.
+  - Prasyarat: migrasi website `20260919_formulir_f201_akta_kelahiran.sql` dan `20260920_formulir_f201_akta_kematian.sql`. `mobile_api_migrate.php --check` memeriksa kolom `berat_bayi_gram`, `panjang_bayi_mm`, dan `formulir_dibuat_at`.
 - `anggotaKeluarga` pada `pindah`/`pindah_online` tidak berubah (tiga isian teks bebas).
 - Prasyarat: migrasi website `20260921_kategori_permohonan_akta_kelahiran.sql` dan `20260927_kategori_layanan_kartu_keluarga.sql` harus sudah terpasang; `mobile_api_migrate.php --check` memeriksanya.
 
@@ -202,7 +213,7 @@ Nilai contoh bukan data untuk dikirim ke produksi. Ganti ID wilayah dan semua re
 | Kematian | formulir_f201, surat_kematian, identitas_meninggal, foto_selfie | formulir_kematian, surat_keterangan_kematian, kk_ktp_meninggal |
 | Pindah | formulir_f103, kk_ktp_hilang, foto_pemohon | formulir_pindah, foto_pemohon, kk_ktp |
 | Pindah masuk | formulir_pindah, kk_ktp, foto_pemohon | formulir_pindah, kk_ktp, foto_pemohon |
-| Peristiwa | foto_selfie | Tidak membuat laporan baru |
+| Peristiwa | foto_selfie (untuk perbaikan laporan lama) | Tidak membuat laporan baru (semua persona mobile) |
 
 Kelahiran juga mewajibkan salah satu `kk` atau `suket_kehilangan_kk`; hal ini tersedia sebagai `required_document_groups`. Berkas persyaratan hanya JPG/PNG valid maksimal 5 MB per berkas, dengan pemeriksaan MIME aktual, isi gambar, ukuran, dan ekstensi. Surat tugas pendaftaran ADD memakai PDF valid maksimal 1 MB melalui endpoint pendaftaran, bukan `/uploads`.
 

@@ -391,471 +391,253 @@ if (isset($koneksi)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#114F57">
     <title>Daftar Sebagai Petugas Register Adminduk - ST PRIMA</title>
-    <link rel="stylesheet" href="assets/css/register.css">
-    <style>
-        .register-container {
-            max-width: 900px;
-            margin: 30px auto;
-            padding: 20px;
-        }
-        
-        .register-box {
-            background: white;
-            border-radius: 12px;
-            padding: 40px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        }
-        
-        .form-header {
-            text-align: center;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 2px solid #eaeaea;
-        }
-        
-        .form-header h2 {
-            color: #2c3e50;
-            margin-bottom: 10px;
-        }
-        
-        .form-header .subtitle {
-            color: #7f8c8d;
-            font-size: 16px;
-        }
-        
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        
-        @media (max-width: 768px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        
-        .form-group {
-            margin-bottom: 15px;
-        }
-        
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: #34495e;
-        }
-        
-        .form-group.required label::after {
-            content: " *";
-            color: #e74c3c;
-        }
-        
-        .form-group input,
-        .form-group select,
-        .form-group textarea {
-            width: 100%;
-            padding: 12px 15px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            font-size: 15px;
-            transition: all 0.3s;
-        }
-        
-        .form-group input:focus,
-        .form-group select:focus,
-        .form-group textarea:focus {
-            border-color: #3498db;
-            outline: none;
-            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
-        }
-        
-        .form-group.full-width {
-            grid-column: 1 / -1;
-        }
-        
-        .error-message {
-            background: #fee;
-            border: 1px solid #f99;
-            padding: 12px 15px;
-            margin-bottom: 20px;
-            border-radius: 5px;
-            color: #c0392b;
-        }
-        
-        .error-message ul {
-            margin: 5px 0;
-            padding-left: 20px;
-        }
-        
-        .success-message {
-            background: #d4edda;
-            border: 1px solid #c3e6cb;
-            padding: 20px;
-            margin-bottom: 20px;
-            border-radius: 8px;
-            color: #155724;
-            text-align: center;
-        }
-        
-        .success-message h3 {
-            margin-top: 0;
-            color: #0c5460;
-        }
-        
-        .btn-submit {
-            background: #2ecc71;
-            color: white;
-            border: none;
-            padding: 15px 30px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 16px;
-            transition: background 0.3s;
-            display: block;
-            width: 100%;
-            margin-top: 20px;
-        }
-        
-        .btn-submit:hover {
-            background: #27ae60;
-        }
-        
-        .btn-back {
-            display: inline-block;
-            background: #7f8c8d;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 5px;
-            text-decoration: none;
-            margin-bottom: 20px;
-            font-size: 14px;
-        }
-        
-        .btn-back:hover {
-            background: #6c757d;
-        }
-        
-        .file-upload {
-            position: relative;
-            overflow: hidden;
-            display: inline-block;
-        }
-        
-        .file-upload input[type="file"] {
-            position: absolute;
-            left: 0;
-            top: 0;
-            opacity: 0;
-            width: 100%;
-            height: 100%;
-            cursor: pointer;
-        }
-        
-        .file-label {
-            display: block;
-            padding: 12px 20px;
-            background: #3498db;
-            color: white;
-            border-radius: 6px;
-            text-align: center;
-            cursor: pointer;
-            transition: background 0.3s;
-        }
-        
-        .file-label:hover {
-            background: #2980b9;
-        }
-        
-        .file-name {
-            margin-top: 10px;
-            font-size: 14px;
-            color: #7f8c8d;
-        }
-        
-        .input-hint {
-            font-size: 12px;
-            margin-top: 5px;
-            color: #6c757d;
-        }
-        
-        .counter {
-            font-size: 12px;
-            margin-top: 5px;
-            color: #6c757d;
-        }
-        
-        .counter.valid {
-            color: #198754;
-        }
-        
-        .counter.invalid {
-            color: #dc3545;
-        }
-        
-        .select-loading {
-            color: #6c757d;
-            font-style: italic;
-        }
-        
-        .contact-info {
-            background: #f8f9fa;
-            border: 1px solid #dee2e6;
-            border-radius: 6px;
-            padding: 15px;
-            margin-top: 20px;
-            text-align: center;
-            font-size: 14px;
-        }
-        
-        .contact-info h4 {
-            margin-top: 0;
-            color: #0c4a6e;
-            margin-bottom: 10px;
-        }
-        
-        .contact-info p {
-            margin: 5px 0;
-        }
-        
-        .contact-info strong {
-            color: #2c3e50;
-        }
-        
-        .terms-box {
-            background: #f8f9fa;
-            border: 1px solid #dee2e6;
-            border-radius: 6px;
-            padding: 15px;
-            margin: 20px 0;
-        }
-        
-        .terms-box label {
-            display: flex;
-            align-items: flex-start;
-            cursor: pointer;
-        }
-        
-        .terms-box input[type="checkbox"] {
-            margin-right: 10px;
-            margin-top: 3px;
-        }
-        
-        .terms-text {
-            font-size: 14px;
-            color: #495057;
-        }
-    </style>
+    <link rel="icon" type="image/png" href="assets/prima1.png">
+    <link rel="stylesheet" href="assets/css/daftar_akun.css?v=20261203-3">
 </head>
-<body>
+<body class="daftar">
 
-<nav class="top-nav">
-    <div class="nav-brand">
-        <span class="brand-icon">ST PRIMA</span>
-        <span class="brand-subtitle">Sistem Terpadu Pelayanan Terintegrasi Identitas Masyarakat</span>
-    </div>
-    <a href="index.php" class="btn-home">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-        Halaman Utama
+<div class="latar-blob" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+</div>
+
+<header class="daftar-kepala">
+    <a href="index.php" class="pil-beranda" aria-label="Kembali ke halaman utama ST PRIMA">
+        <span class="ikon ikon-home" aria-hidden="true"></span>
+        <span>Beranda</span>
     </a>
-</nav>
+</header>
 
-<div class="register-container">
-    <div class="register-box">
-        
+<main class="daftar-utama">
+    <div class="daftar-merek">
+        <div class="logo-melayang">
+            <img src="assets/prima1.png" alt="Logo ST PRIMA" width="96" height="96">
+            <span class="logo-titik" aria-hidden="true"></span>
+        </div>
+        <h1>ST PRIMA</h1>
+        <p>Disdukcapil Kabupaten Gorontalo</p>
+    </div>
+
+    <section class="kartu-kaca kartu-kaca--lebar" aria-labelledby="judulDaftar">
         <?php if ($success): ?>
             <!-- Halaman Sukses -->
-            <div class="success-message">
-                <h3>🎉 Pendaftaran Berhasil!</h3>
+            <div class="sukses">
+                <span class="sukses-ikon"><span class="ikon ikon-cek" aria-hidden="true"></span></span>
+                <h2 id="judulDaftar">Pendaftaran Berhasil!</h2>
                 <p>Terima kasih telah mendaftar sebagai Petugas Register Adminduk.</p>
-                <p><strong>Kode Pendaftaran Anda:</strong> <span style="font-size: 24px; color: #2c3e50;"><?= $pendaftaran_id ?? '' ?></span></p>
-                
+                <p><strong>Kode Pendaftaran Anda:</strong></p>
+                <span class="kode-daftar"><?= htmlspecialchars((string) ($pendaftaran_id ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+
                 <p>Data Anda akan diverifikasi oleh admin dalam waktu 1-3 hari kerja.</p>
-                <p>Anda akan menerima notifikasi via email ke: <strong><?= htmlspecialchars($formData['email']) ?></strong></p>
+                <p>Anda akan menerima notifikasi via email ke: <strong><?= htmlspecialchars($formData['email'], ENT_QUOTES, 'UTF-8') ?></strong></p>
                 <p>Silakan simpan kode pendaftaran untuk pengecekan status.</p>
-                
-                <div class="contact-info">
-                    <h4>Jika ada kendala, hubungi:</h4>
-                    <p><strong>📞 WA:</strong> 0812-4342-5557</p>
-                    <p><strong>✉️ Email:</strong> dkpskabgor@gmail.com</p>
+
+                <div class="kotak-info">
+                    <h3>Jika ada kendala, hubungi:</h3>
+                    <p><strong>WhatsApp:</strong> 0812-4342-5557</p>
+                    <p><strong>Email:</strong> dkpskabgor@gmail.com</p>
                 </div>
-                
-                <div style="margin-top: 20px;">
-                    <a href="login_add.php" class="btn-back">Kembali ke Halaman Login</a>
-                </div>
+
+                <a href="login_add.php" class="tombol-kedua">
+                    <span class="ikon ikon-masuk" aria-hidden="true"></span>
+                    <span>Kembali ke Halaman Login</span>
+                </a>
             </div>
-            
+
         <?php else: ?>
             <!-- Form Pendaftaran -->
-            <div class="form-header">
-                <h2>Pendaftaran Petugas Register Adminduk</h2>
-                <p class="subtitle">Daftar sebagai Petugas Register Adminduk untuk mengelola data kependudukan</p>
+            <div class="kartu-kepala">
+                <h2 id="judulDaftar"><span aria-hidden="true">📝</span> Pendaftaran Petugas Register Adminduk</h2>
+                <p>Daftar sebagai Petugas Register Adminduk untuk mengelola data kependudukan.</p>
             </div>
-            
+
             <?php if (!empty($errors)): ?>
-                <div class="error-message">
+                <div class="kotak-error" role="alert">
                     <strong>Perhatian:</strong>
                     <ul>
                         <?php foreach ($errors as $error): ?>
-                            <li><?= htmlspecialchars($error) ?></li>
+                            <li><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
             <?php endif; ?>
-            
-            <form method="POST" enctype="multipart/form-data" id="petugasForm" onsubmit="return validateForm()">
-<?php echo csrf_input(); ?>
-                <h3 style="color: #2c3e50; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #eee;">Data Pribadi</h3>
-                
-                <div class="form-grid">
-                    <div class="form-group required">
-                        <label>Nama Lengkap</label>
-                        <input type="text" name="nama" id="nama" 
-                               value="<?= htmlspecialchars($formData['nama']) ?>" 
-                               required placeholder="Nama lengkap sesuai KTP">
+
+            <form method="POST" enctype="multipart/form-data" id="petugasForm" class="form-daftar" onsubmit="return validateForm()">
+                <?php echo csrf_input(); ?>
+                <h3 class="judul-seksi"><span class="ikon ikon-user" aria-hidden="true"></span>Data Pribadi</h3>
+
+                <div class="grid-2">
+                    <div class="grup">
+                        <label for="nama">Nama Lengkap</label>
+                        <div class="kolom">
+                            <span class="ikon ikon-user" aria-hidden="true"></span>
+                            <input type="text" name="nama" id="nama"
+                                   value="<?= htmlspecialchars($formData['nama'], ENT_QUOTES, 'UTF-8') ?>"
+                                   required placeholder="Nama lengkap sesuai KTP" autocomplete="name">
+                        </div>
                     </div>
-                    
-                    <div class="form-group required">
-                        <label>NIK (Nomor Induk Kependudukan)</label>
-                        <input type="text" name="nik" id="nik" 
-                               value="<?= htmlspecialchars($formData['nik']) ?>" 
-                               required placeholder="Masukkan 16 digit angka" 
-                               maxlength="16" oninput="validateNikInput()">
-                        <div class="counter" id="nikCounter">0/16 digit</div>
-                        <div class="input-hint" id="nikHint"></div>
+
+                    <div class="grup">
+                        <label for="nik">NIK (Nomor Induk Kependudukan)</label>
+                        <div class="kolom kolom--lencana kolom--lencana-lebar">
+                            <span class="ikon ikon-kartu" aria-hidden="true"></span>
+                            <input type="text" name="nik" id="nik"
+                                   value="<?= htmlspecialchars($formData['nik'], ENT_QUOTES, 'UTF-8') ?>"
+                                   required placeholder="16 digit NIK" inputmode="numeric" autocomplete="off"
+                                   maxlength="16" aria-describedby="nikHint" oninput="validateNikInput()">
+                            <div class="counter" id="nikCounter" aria-hidden="true">0/16 digit</div>
+                        </div>
+                        <div class="input-hint" id="nikHint" aria-live="polite"></div>
                     </div>
-                    
-                    <div class="form-group required">
-                        <label>Email</label>
-                        <input type="email" name="email" id="email" 
-                               value="<?= htmlspecialchars($formData['email']) ?>" 
-                               required placeholder="email@contoh.com" oninput="validateEmail(this)">
-                        <div class="input-hint" id="emailHint"></div>
+
+                    <div class="grup">
+                        <label for="email">Email</label>
+                        <div class="kolom">
+                            <span class="ikon ikon-mail" aria-hidden="true"></span>
+                            <input type="email" name="email" id="email"
+                                   value="<?= htmlspecialchars($formData['email'], ENT_QUOTES, 'UTF-8') ?>"
+                                   required placeholder="email@contoh.com" autocomplete="email"
+                                   aria-describedby="emailHint" oninput="validateEmail(this)">
+                        </div>
+                        <div class="input-hint" id="emailHint" aria-live="polite"></div>
                     </div>
-                    
-                    <div class="form-group required">
-                        <label>Nomor HP/WhatsApp</label>
-                        <input type="text" name="no_hp" id="no_hp" 
-                               value="<?= htmlspecialchars($formData['no_hp']) ?>" 
-                               required placeholder="081234567890" 
-                               maxlength="13" oninput="validateNoHPInput()">
-                        <div class="counter" id="noHPCounter">0/13 digit</div>
-                        <div class="input-hint" id="noHPHint"></div>
+
+                    <div class="grup">
+                        <label for="no_hp">Nomor HP/WhatsApp</label>
+                        <div class="kolom kolom--lencana kolom--lencana-lebar">
+                            <span class="ikon ikon-telepon" aria-hidden="true"></span>
+                            <input type="tel" name="no_hp" id="no_hp"
+                                   value="<?= htmlspecialchars($formData['no_hp'], ENT_QUOTES, 'UTF-8') ?>"
+                                   required placeholder="081234567890" inputmode="numeric" autocomplete="tel"
+                                   maxlength="13" aria-describedby="noHPHint" oninput="validateNoHPInput()">
+                            <div class="counter" id="noHPCounter" aria-hidden="true">0/13 digit</div>
+                        </div>
+                        <div class="input-hint" id="noHPHint" aria-live="polite"></div>
                     </div>
-                </div>
-                
-                <div class="form-group required full-width">
-                    <label>Alamat Lengkap</label>
-                    <textarea name="alamat" rows="3" required placeholder="Alamat tempat tinggal saat ini"><?= htmlspecialchars($formData['alamat']) ?></textarea>
-                </div>
-                
-                <h3 style="color: #2c3e50; margin: 30px 0 20px 0; padding-bottom: 10px; border-bottom: 1px solid #eee;">Data Lokasi & Jabatan</h3>
-                
-                <div class="form-grid">
-                    <div class="form-group required">
-                        <label>Kecamatan</label>
-                        <select name="id_kecamatan" id="kecamatan" required onchange="loadDesa()">
-                            <option value="">-- Pilih Kecamatan --</option>
-                            <?php 
-                            if (isset($kecamatan_result) && $kecamatan_result->num_rows > 0):
-                                $kecamatan_result->data_seek(0);
-                                while ($kecamatan = $kecamatan_result->fetch_assoc()): 
-                            ?>
-                                <option value="<?= $kecamatan['id'] ?>" 
-                                    <?= $formData['id_kecamatan'] == $kecamatan['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($kecamatan['nama_kecamatan']) ?>
-                                </option>
-                            <?php endwhile; ?>
-                            <?php else: ?>
-                                <option value="">Data kecamatan tidak tersedia</option>
-                            <?php endif; ?>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group required">
-                        <label>Desa</label>
-                        <select name="id_desa" id="desa" required disabled>
-                            <option value="">-- Pilih Desa --</option>
-                            <?php if (!empty($formData['id_desa']) && !empty($formData['id_kecamatan'])): ?>
-                                <option value="<?= $formData['id_desa'] ?>" selected>Loading...</option>
-                            <?php endif; ?>
-                        </select>
-                        <div class="input-hint" id="desaHint">Pilih kecamatan terlebih dahulu</div>
-                    </div>
-                    
-                    <div class="form-group required">
-                        <label>Jabatan di Desa</label>
-                        <select name="jabatan" id="jabatanSelect" required onchange="toggleJabatanLainnya()">
-                            <option value="">-- Pilih Jabatan --</option>
-                            <option value="kepala_desa" <?= $formData['jabatan'] == 'kepala_desa' ? 'selected' : '' ?>>Kepala Desa</option>
-                            <option value="sekretaris_desa" <?= $formData['jabatan'] == 'sekretaris_desa' ? 'selected' : '' ?>>Sekretaris Desa</option>
-                            <option value="kasi_pemerintahan" <?= $formData['jabatan'] == 'kasi_pemerintahan' ? 'selected' : '' ?>>Kasi Pemerintahan</option>
-                            <option value="petugas_adminduk" <?= $formData['jabatan'] == 'petugas_adminduk' ? 'selected' : '' ?>>Petugas Admin Kependudukan</option>
-                            <option value="ketua_rt" <?= $formData['jabatan'] == 'ketua_rt' ? 'selected' : '' ?>>Ketua RT</option>
-                            <option value="sekretaris_rt" <?= $formData['jabatan'] == 'sekretaris_rt' ? 'selected' : '' ?>>Sekretaris RT</option>
-                            <option value="lainnya" <?= $formData['jabatan'] == 'lainnya' ? 'selected' : '' ?>>Lainnya</option>
-                        </select>
+
+                    <div class="grup grup--penuh">
+                        <label for="alamat">Alamat Lengkap</label>
+                        <div class="kolom">
+                            <span class="ikon ikon-pin" aria-hidden="true"></span>
+                            <textarea name="alamat" id="alamat" rows="3" required placeholder="Alamat tempat tinggal saat ini" autocomplete="street-address"><?= htmlspecialchars($formData['alamat'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
                     </div>
                 </div>
-                
-                <div class="form-group full-width" id="keteranganJabatanGroup" style="display: <?= $formData['jabatan'] == 'lainnya' ? 'block' : 'none' ?>; grid-column: 1 / -1;">
-                    <label>Jabatan Lainnya</label>
-                    <input type="text" name="keterangan_jabatan" id="keterangan_jabatan" 
-                           value="<?= htmlspecialchars($formData['keterangan_jabatan']) ?>" 
-                           placeholder="Tuliskan jabatan Anda di desa">
-                </div>
-                
-                <h3 style="color: #2c3e50; margin: 30px 0 20px 0; padding-bottom: 10px; border-bottom: 1px solid #eee;">Dokumen Pendukung</h3>
-                
-                <div class="form-group required full-width">
-                    <label>Surat Tugas / Surat Pengangkatan</label>
-                    <div class="file-upload">
-                        <label class="file-label">
-                            📄 Pilih File Surat Tugas
-                            <input type="file" name="surat_tugas" id="surat_tugas" accept=".pdf" required onchange="displayFileName(this)">
-                        </label>
+
+                <h3 class="judul-seksi"><span class="ikon ikon-peta" aria-hidden="true"></span>Data Lokasi &amp; Jabatan</h3>
+
+                <div class="grid-2">
+                    <div class="grup">
+                        <label for="kecamatan">Kecamatan</label>
+                        <div class="kolom kolom--pilih">
+                            <span class="ikon ikon-peta" aria-hidden="true"></span>
+                            <select name="id_kecamatan" id="kecamatan" required onchange="loadDesa()">
+                                <option value="">-- Pilih Kecamatan --</option>
+                                <?php
+                                if (isset($kecamatan_result) && $kecamatan_result && $kecamatan_result->num_rows > 0):
+                                    $kecamatan_result->data_seek(0);
+                                    while ($kecamatan = $kecamatan_result->fetch_assoc()):
+                                ?>
+                                    <option value="<?= (int) $kecamatan['id'] ?>"
+                                        <?= $formData['id_kecamatan'] == $kecamatan['id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($kecamatan['nama_kecamatan'], ENT_QUOTES, 'UTF-8') ?>
+                                    </option>
+                                <?php endwhile; ?>
+                                <?php else: ?>
+                                    <option value="">Data kecamatan tidak tersedia</option>
+                                <?php endif; ?>
+                            </select>
+                        </div>
                     </div>
-                    <div class="file-name" id="fileName">Belum ada file dipilih</div>
-                    <div class="input-hint">Format: PDF (maks. 1MB)</div>
+
+                    <div class="grup">
+                        <label for="desa">Desa</label>
+                        <div class="kolom kolom--pilih">
+                            <span class="ikon ikon-home" aria-hidden="true"></span>
+                            <select name="id_desa" id="desa" required disabled aria-describedby="desaHint">
+                                <option value="">-- Pilih Desa --</option>
+                                <?php if (!empty($formData['id_desa']) && !empty($formData['id_kecamatan'])): ?>
+                                    <option value="<?= htmlspecialchars($formData['id_desa'], ENT_QUOTES, 'UTF-8') ?>" selected>Loading...</option>
+                                <?php endif; ?>
+                            </select>
+                        </div>
+                        <div class="input-hint" id="desaHint" aria-live="polite">Pilih kecamatan terlebih dahulu</div>
+                    </div>
+
+                    <div class="grup">
+                        <label for="jabatanSelect">Jabatan di Desa</label>
+                        <div class="kolom kolom--pilih">
+                            <span class="ikon ikon-tas" aria-hidden="true"></span>
+                            <select name="jabatan" id="jabatanSelect" required onchange="toggleJabatanLainnya()">
+                                <option value="">-- Pilih Jabatan --</option>
+                                <option value="kepala_desa" <?= $formData['jabatan'] == 'kepala_desa' ? 'selected' : '' ?>>Kepala Desa</option>
+                                <option value="sekretaris_desa" <?= $formData['jabatan'] == 'sekretaris_desa' ? 'selected' : '' ?>>Sekretaris Desa</option>
+                                <option value="kasi_pemerintahan" <?= $formData['jabatan'] == 'kasi_pemerintahan' ? 'selected' : '' ?>>Kasi Pemerintahan</option>
+                                <option value="petugas_adminduk" <?= $formData['jabatan'] == 'petugas_adminduk' ? 'selected' : '' ?>>Petugas Admin Kependudukan</option>
+                                <option value="ketua_rt" <?= $formData['jabatan'] == 'ketua_rt' ? 'selected' : '' ?>>Ketua RT</option>
+                                <option value="sekretaris_rt" <?= $formData['jabatan'] == 'sekretaris_rt' ? 'selected' : '' ?>>Sekretaris RT</option>
+                                <option value="lainnya" <?= $formData['jabatan'] == 'lainnya' ? 'selected' : '' ?>>Lainnya</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grup" id="keteranganJabatanGroup" style="display: <?= $formData['jabatan'] == 'lainnya' ? 'grid' : 'none' ?>;">
+                        <label for="keterangan_jabatan">Jabatan Lainnya</label>
+                        <div class="kolom">
+                            <span class="ikon ikon-tas" aria-hidden="true"></span>
+                            <input type="text" name="keterangan_jabatan" id="keterangan_jabatan"
+                                   value="<?= htmlspecialchars($formData['keterangan_jabatan'], ENT_QUOTES, 'UTF-8') ?>"
+                                   placeholder="Tuliskan jabatan Anda di desa">
+                        </div>
+                    </div>
                 </div>
-                
-                <div class="terms-box">
-                    <label>
+
+                <h3 class="judul-seksi"><span class="ikon ikon-berkas" aria-hidden="true"></span>Dokumen Pendukung</h3>
+
+                <div class="grup">
+                    <span class="label" id="labelSuratTugas">Surat Tugas / Surat Pengangkatan</span>
+                    <label class="unggah">
+                        <span class="ikon ikon-berkas" aria-hidden="true"></span>
+                        <span class="unggah-teks">
+                            <strong>Pilih File Surat Tugas</strong>
+                            <small>Format: PDF (maks. 1MB)</small>
+                        </span>
+                        <input type="file" name="surat_tugas" id="surat_tugas" accept=".pdf" required aria-labelledby="labelSuratTugas" onchange="displayFileName(this)">
+                    </label>
+                    <div class="file-name" id="fileName" aria-live="polite">Belum ada file dipilih</div>
+                </div>
+
+                <div class="kotak-setuju">
+                    <label class="persetujuan">
                         <input type="checkbox" name="agree_terms" id="agree_terms" required>
-                        <span class="terms-text">
-                            Saya menyetujui bahwa data yang saya berikan adalah benar dan siap menerima konsekuensi hukum jika data yang diberikan ternyata tidak benar.
-                        </span>
+                        <span>Saya menyetujui bahwa data yang saya berikan adalah benar dan siap menerima konsekuensi hukum jika data yang diberikan ternyata tidak benar.</span>
                     </label>
-                    <label style="margin-top: 10px;">
+                    <label class="persetujuan">
                         <input type="checkbox" name="agree_privacy" id="agree_privacy" required>
-                        <span class="terms-text">
-                            Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.
-                        </span>
+                        <span>Saya telah membaca dan menyetujui <a href="syarat_ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan_privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> ST PRIMA.</span>
                     </label>
                 </div>
-                
-                <div class="contact-info">
+
+                <div class="kotak-info">
                     <h4>Informasi Admin</h4>
                     <p>Jika ada kendala dalam pendaftaran, silakan hubungi:</p>
-                    <p><strong>📞 Telepon:</strong> 0812-4342-5557</p>
-                    <p><strong>✉️ Email:</strong> dkpskabgor@gmail.com</p>
+                    <p><strong>Telepon/WhatsApp:</strong> 0812-4342-5557</p>
+                    <p><strong>Email:</strong> dkpskabgor@gmail.com</p>
                 </div>
-                
-                <div style="display: flex; gap: 10px; margin-top: 30px;">
-                    <a href="login_add.php" class="btn-back">Batal</a>
-                    <button type="submit" class="btn-submit">📨 Kirim Pendaftaran</button>
+
+                <div class="aksi aksi--dua">
+                    <a href="login_add.php" class="tombol-kedua">
+                        <span class="ikon ikon-kembali" aria-hidden="true"></span>
+                        <span>Batal</span>
+                    </a>
+                    <button type="submit" class="tombol-utama btn-submit ikon-kirim">Kirim Pendaftaran</button>
                 </div>
             </form>
         <?php endif; ?>
-        
-    </div>
-</div>
+    </section>
+</main>
 
 <?php if (!empty($duplicateAlertMessage)): ?>
 <script>
@@ -1012,7 +794,7 @@ function toggleJabatanLainnya() {
     const keteranganInput = document.getElementById('keterangan_jabatan');
     
     if (jabatanSelect.value === 'lainnya') {
-        keteranganGroup.style.display = 'block';
+        keteranganGroup.style.display = 'grid';
         keteranganInput.required = true;
     } else {
         keteranganGroup.style.display = 'none';
@@ -1150,7 +932,7 @@ function validateForm() {
     // Tampilkan loading
     const submitBtn = document.querySelector('.btn-submit');
     const originalText = submitBtn.innerHTML;
-    submitBtn.innerHTML = '⏳ Mengirim...';
+    submitBtn.textContent = 'Mengirim...';
     submitBtn.disabled = true;
     
     return true;

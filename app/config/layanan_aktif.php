@@ -24,6 +24,7 @@ function layanan_aktif_catalog(): array
             'lapor_peristiwa' => ['label' => 'Laporkan Peristiwa (Petugas Dasawisma)'],
             'kk' => $kk,
             'cetak_ktp' => ['label' => 'Cetak KTP-el', 'sub' => ['milik_sendiri' => 'KTP-el Milik Sendiri', 'milik_orang_lain' => 'KTP-el Milik Orang Lain']],
+            'kia' => ['label' => 'Kartu Identitas Anak (KIA)'],
             'pindah_alamat' => $pindah,
             'pindah_online' => $pindahMasuk,
             'akta_kelahiran' => $akta,
@@ -36,6 +37,7 @@ function layanan_aktif_catalog(): array
         'add' => ['label' => 'Petugas Desa (ADD)', 'ajukan' => 'petugas_desa_ajukan_permohonan.php', 'layanan' => [
             'kk' => $kk,
             'cetak_ktp' => ['label' => 'Cetak KTP-el (Milik Orang Lain)'],
+            'kia' => ['label' => 'Kartu Identitas Anak (KIA)'],
             'pindah_alamat' => $pindah,
             'pindah_online' => $pindahMasuk,
             'akta_kelahiran' => $akta,

@@ -297,6 +297,7 @@
 
         .stat-card-report.total { border-color: #3498db; }
         .stat-card-report.ktp { border-color: #9b59b6; }
+        .stat-card-report.kia { border-color: #0a7885; }
         .stat-card-report.konsultasi { border-color: #16a085; }
         .stat-card-report.sippkk { border-color: #e67e22; }
 
@@ -351,6 +352,8 @@
         .stat-breakdown .proses_cek strong { color: #f39c12; }
         .stat-breakdown .selesai strong { color: #2ecc71; }
         .stat-breakdown .ditolak strong { color: #e74c3c; }
+        .stat-breakdown .ambil_kantor strong { color: #8e44ad; }
+        .stat-breakdown .cod strong { color: #e67e22; }
 
         /* PER JENIS STATS - GRID BARU */
         .jenis-stats-grid {
@@ -427,6 +430,13 @@
         .jenis-stat-item.diproses .value { color: #f39c12; }
         .jenis-stat-item.diajukan .value { color: #3498db; }
         .jenis-stat-item.total .value { color: #2c3e50; }
+        /* Tabel kecil rincian cara pengambilan di kartu Cetak KTP-el */
+        .pengambilan-ktp { margin-top: 15px; overflow-x: auto; }
+        .pengambilan-ktp table { min-width: 0; }
+        .pengambilan-ktp caption { text-align: left; font-size: 12px; font-weight: 600; color: #7f8c8d; margin-bottom: 6px; }
+        .pengambilan-ktp th, .pengambilan-ktp td { padding: 6px 8px; font-size: 12px; text-align: center; }
+        .pengambilan-ktp th { text-transform: none; letter-spacing: 0; }
+        .pengambilan-ktp td:first-child, .pengambilan-ktp th:first-child { text-align: left; white-space: nowrap; }
 
         /* Chart Container */
         .chart-container {
@@ -905,6 +915,7 @@
             transition: background-color 0.2s ease, color 0.2s ease;
         }
         .lokasi-tab.kat-cetak_ktp { --tab-warna: #9b59b6; }
+        .lokasi-tab.kat-kia { --tab-warna: #0a7885; }
         .lokasi-tab.kat-konsultasi { --tab-warna: #16a085; }
         .lokasi-tab.kat-sip_pkk { --tab-warna: #e67e22; }
         .lokasi-tab i { color: var(--tab-warna); }

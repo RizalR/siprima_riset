@@ -5,9 +5,9 @@ error_log('Request: ' . siprima_request_id());
 
 include '../../app/middleware/operator_only.php';
 include '../../app/config/koneksi.php';
-// Cetak KTP-el diproses di menu operator tersendiri; tautan lama diarahkan ke sana.
-if (($_GET['table'] ?? '') === 'tb_cetak_ktp') {
-    header('Location: proses_cetak_ktp.php' . (isset($_GET['detail_id']) ? '?detail_id=' . (int)$_GET['detail_id'] : ''));
+// Cetak KTP-el dan KIA diproses di menu operator tersendiri; tautan lama diarahkan ke sana.
+if (in_array($_GET['table'] ?? '', ['tb_cetak_ktp', 'tb_kia'], true)) {
+    header('Location: ' . ($_GET['table'] === 'tb_kia' ? 'proses_kia.php' : 'proses_cetak_ktp.php') . (isset($_GET['detail_id']) ? '?detail_id=' . (int)$_GET['detail_id'] : ''));
     exit;
 }
 require_once __DIR__ . '/status_history_helper.php';
@@ -814,29 +814,16 @@ if (empty($allowed_kecamatan_names)) {
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261108-1">
+    <link rel="stylesheet" href="css/proses_pengajuan.css?v=20261204-1">
     <link rel="stylesheet" href="../assets/css/operator_document_preview.css?v=20260824-1">
     <script src="../assets/js/service-tracking.js?v=20261027-1"></script>
     <link rel="stylesheet" href="../assets/css/service-timeline.css?v=20260908-2">
+    <link rel="stylesheet" href="css/operator_bersama.css?v=20261203-2">
 </head>
 <body>
 
 <div class="layout">
-    <aside class="sidebar">
-        <div class="logo">Operator Dukcapil</div>
-        <nav>
-            <ul>
-                <li><a href="dashboard_operator.php">Dashboard</a></li>
-                <li class="active">Proses Pengajuan</li>
-                <li><a href="proses_cetak_ktp.php">Cetak KTP-el</a></li>
-                <?php if (($_SESSION['operator_type'] ?? '') === 'kecamatan'): ?><li><a href="proses_konsultasi_data.php">Konsultasi Data</a></li><?php endif; ?>
-                <li><a href="riwayat_operator.php">Riwayat</a></li>  
-                <li><a href="dokumen_email_belum_masuk.php">Dokumen Belum Diterima</a></li>
-                <li><a href="formulir_operator.php">Formulir Kependudukan</a></li>
-                <li id="logoutBtn">Logout</li>
-            </ul>
-        </nav>
-    </aside>
+    <?php $operatorHalamanAktif = 'proses'; include __DIR__ . '/operator_sidebar.php'; ?>
 
     <div class="menu-toggle">☰</div>
 
@@ -900,7 +887,7 @@ if (empty($allowed_kecamatan_names)) {
                     <div class="detail-grid">
                         <!-- Informasi Pemohon -->
                         <div class="detail-card">
-                            <h3>Informasi Pemohon</h3>
+                            <h3><i class="fa-solid fa-user" aria-hidden="true"></i> Informasi Pemohon</h3>
                             <div class="detail-row">
                                 <div class="detail-label">Nama Pemohon</div>
                                 <div class="detail-value"><?= esc($detail_data['nama_pemohon'] ?? ($detail_data['user_info']['nama'] ?? '-')) ?></div>
@@ -931,7 +918,7 @@ if (empty($allowed_kecamatan_names)) {
                         
                         <!-- Informasi Lokasi -->
                         <div class="detail-card">
-                            <h3>Informasi Lokasi</h3>
+                            <h3><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Informasi Lokasi</h3>
                             <div class="detail-row">
                                 <div class="detail-label">Kecamatan</div>
                                 <div class="detail-value"><?= esc($detail_data['nama_kecamatan'] ?? '-') ?></div>
@@ -944,7 +931,7 @@ if (empty($allowed_kecamatan_names)) {
                         
                         <!-- Informasi Layanan Spesifik -->
                         <div class="detail-card">
-                            <h3>Informasi <?= getJenisLayanan($_GET['table']) ?></h3>
+                            <h3><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Informasi <?= getJenisLayanan($_GET['table']) ?></h3>
                             <?php if ($_GET['table'] === 'tb_kartukeluarga'): ?>
                                 <?php
                                 // Kategori layanan KK menentukan data mana yang perlu diverifikasi operator.
@@ -1236,7 +1223,7 @@ if (empty($allowed_kecamatan_names)) {
                         <!-- Keterangan -->
                         <?php if (!empty($detail_data['keterangan'])): ?>
                         <div class="detail-card">
-                            <h3>Keterangan/Pesan dari Pemohon</h3>
+                            <h3><i class="fa-regular fa-message" aria-hidden="true"></i> Keterangan/Pesan dari Pemohon</h3>
                             <div class="detail-row">
                                 <div class="detail-value"><?= nl2br(esc($detail_data['keterangan'])) ?></div>
                             </div>
@@ -1245,7 +1232,7 @@ if (empty($allowed_kecamatan_names)) {
                         
                         <!-- Alasan Penolakan -->
                         <div class="detail-card" data-service-current-note style="display:<?= empty($detail_data['alasan']) ? 'none' : 'block' ?>">
-                            <h3>Catatan Status</h3>
+                            <h3><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> Catatan Status</h3>
                             <div class="detail-row">
                                 <div class="detail-value" data-service-note-value style="white-space:pre-wrap"><?= esc($detail_data['alasan'] ?? '') ?></div>
                             </div>
@@ -1253,7 +1240,7 @@ if (empty($allowed_kecamatan_names)) {
 
                         <?php if (!empty($detail_alasan_history)): ?>
                         <div class="detail-card">
-                            <h3>Riwayat Alasan Penolakan</h3>
+                            <h3><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Riwayat Alasan Penolakan</h3>
                             <?php foreach ($detail_alasan_history as $history_item): ?>
                             <div class="detail-row">
                                 <div class="detail-value">
@@ -1271,7 +1258,7 @@ if (empty($allowed_kecamatan_names)) {
                     <!-- Dokumen yang Diupload -->
                     <?php if (!empty($detail_files)): ?>
                     <div class="dokumen-section">
-                        <h3>Dokumen yang Diupload</h3>
+                        <h3><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Dokumen yang Diupload</h3>
                         <div class="dokumen-grid">
                             <?php 
                             $file_counter = 1;
@@ -1321,7 +1308,11 @@ if (empty($allowed_kecamatan_names)) {
                                 }
                             ?>
                             <div class="dokumen-card" onclick="previewDokumen('<?= esc($file['path']) ?>', '<?= $ext ?>')">
+                                <?php if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif'], true) && !empty($file['path'])): ?>
+                                <div class="dokumen-icon dokumen-icon--gambar"><img class="dokumen-thumbnail" src="<?= esc($file['path']) ?>" alt="Pratinjau <?= esc($type_label) ?>" loading="lazy" decoding="async"></div>
+                                <?php else: ?>
                                 <div class="dokumen-icon"><?= $icon ?></div>
+                                <?php endif; ?>
                                 <div class="dokumen-name" title="<?= esc($file['original_name'] ?? $display_name) ?>">
                                     <?= esc($display_name) ?>
                                 </div>
@@ -1357,14 +1348,14 @@ if (empty($allowed_kecamatan_names)) {
                     </div>
                     <?php else: ?>
                     <div class="dokumen-section">
-                        <h3>Dokumen yang Diupload</h3>
+                        <h3><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Dokumen yang Diupload</h3>
                         <p style="color: #666; font-style: italic;">Tidak ada dokumen yang ditemukan atau data dokumen kosong.</p>
                     </div>
                     <?php endif; ?>
 
                     <div class="dokumen-section">
                         <?php if (dokumen_hasil_is_enabled()): ?>
-                        <h3>Dokumen Hasil Proses</h3>
+                        <h3><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i> Dokumen Hasil Proses</h3>
                         <?php if (!empty($detail_dokumen_hasil)): ?>
                         <div class="dokumen-grid">
                             <?php foreach ($detail_dokumen_hasil as $hasil_index => $hasil): ?>
@@ -1421,7 +1412,7 @@ if (empty($allowed_kecamatan_names)) {
                         include __DIR__ . '/service_tracking_form.php';
                         $tracking_panel_html = ob_get_clean();
                         ?>
-                        <h3>Ubah Status Pengajuan</h3>
+                        <h3><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Ubah Status Pengajuan</h3>
                         <?php if ($antrian_penghalang !== ''): ?>
                         <p class="status-ktp-info"><?= esc($antrian_penghalang) ?></p>
                         <?php endif; ?>
@@ -1432,13 +1423,14 @@ if (empty($allowed_kecamatan_names)) {
                             <input type="hidden" name="history_version" value="<?= (int)$trackingVersion ?>">
                             <input type="hidden" name="table" value="<?= esc($_GET['table']) ?>">
                             <input type="hidden" name="id" value="<?= $detail_data['id'] ?>">
-                            <select name="status" class="status-select" onchange="toggleAlasan(this)">
+                            <label for="status_pengajuan">Status</label>
+                            <select name="status" id="status_pengajuan" class="status-select" data-status="<?= esc($detail_data['status'] ?? '') ?>" onchange="toggleAlasan(this)">
                                 <option value="diajukan" <?= ($detail_data['status'] ?? '') === 'diajukan' ? 'selected' : '' ?>>Diajukan</option>
                                 <option value="diproses" <?= ($detail_data['status'] ?? '') === 'diproses' ? 'selected' : '' ?>>Diproses</option>
                                 <option value="selesai" <?= ($detail_data['status'] ?? '') === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                                <option value="ditolak" <?= ($detail_data['status'] ?? '') === 'ditolak' ? 'selected' : '' ?>>Ditolak (wajib isi alasan)</option>
                             </select>
-                            <textarea name="alasan" rows="3"></textarea>
+                            <textarea name="alasan" rows="3" placeholder="Tulis alasan penolakan (wajib bila Ditolak) atau catatan untuk pemohon" aria-label="Alasan atau catatan untuk pemohon"></textarea>
                             <?php if (dokumen_hasil_is_enabled()): ?>
                             <div class="dokumen-hasil-upload" data-dokumen-hasil-upload style="display:none; margin-top: 12px;">
                                 <label for="dokumen_hasil" style="display:block; font-weight:600; margin-bottom:6px;">Upload Dokumen Hasil (PDF)</label>
@@ -1455,7 +1447,7 @@ if (empty($allowed_kecamatan_names)) {
                         <?= $tracking_panel_html ?>
                     </div>
                     <div class="dokumen-section operator-service-comments">
-                        <h3>Komentar / Klarifikasi Pemohon</h3>
+                        <h3><i class="fa-regular fa-comments" aria-hidden="true"></i> Komentar / Klarifikasi Pemohon</h3>
                         <div id="operatorKomentarList" style="display:flex; flex-direction:column; gap:10px;">
                             <?php if (!empty($detail_komentar_permohonan)): ?>
                                 <?php foreach ($detail_komentar_permohonan as $komentar): ?>
@@ -2081,6 +2073,7 @@ function previewDokumen(url, ext) {
 
 // Toggle Alasan Function
 function toggleAlasan(select) {
+    select.dataset.status = select.value; // warna dropdown mengikuti status terpilih
     const form = select.closest('form');
     const textarea = form ? form.querySelector('textarea[name="alasan"]') : select.parentElement.querySelector('textarea[name="alasan"]');
     if (textarea) {
