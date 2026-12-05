@@ -306,9 +306,9 @@ unset($_SESSION['success_message'], $_SESSION['error_message']);
     <link rel="icon" type="image/png" href="../assets/prima1.png">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="dashboard_admin.css">
-    <link rel="stylesheet" href="common.css">
-    <link rel="stylesheet" href="css/dashboard_spasial.css">
+    <link rel="stylesheet" href="dashboard_admin.css?v=<?= filemtime(__DIR__ . '/dashboard_admin.css') ?>">
+    <link rel="stylesheet" href="common.css?v=<?= filemtime(__DIR__ . '/common.css') ?>">
+    <link rel="stylesheet" href="css/dashboard_spasial.css?v=<?= filemtime(__DIR__ . '/css/dashboard_spasial.css') ?>">
 </head>
 <body class="dash-spasial">
 

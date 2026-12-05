@@ -24,16 +24,7 @@ $pemohon = ($_SESSION['role'] ?? '') === 'user' ? wa_status_pemohon($koneksi, $u
 if ($pemohon === null) wa_jawab(403, ['success' => false, 'message' => 'Notifikasi WhatsApp hanya untuk pemohon umum.']);
 
 $aksi = (string)($_POST['aksi'] ?? '');
-if ($aksi === 'aktifkan') {
-    if ($pemohon['nomor'] === null) wa_jawab(422, ['success' => false, 'message' => 'Nomor HP di profil tidak valid. Perbarui nomor HP terlebih dahulu.']);
-    $stmt = $koneksi->prepare('UPDATE tb_users SET wa_notif_at = NOW() WHERE id = ? AND wa_notif_at IS NULL');
-} elseif ($aksi === 'matikan') {
-    $stmt = $koneksi->prepare('UPDATE tb_users SET wa_notif_at = NULL WHERE id = ?');
-} else {
-    wa_jawab(422, ['success' => false, 'message' => 'Aksi tidak valid.']);
-}
-if (!$stmt) wa_jawab(500, ['success' => false, 'message' => 'Gagal menyimpan pengaturan.']);
-$stmt->bind_param('i', $user_id);
-$ok = $stmt->execute();
-$stmt->close();
+if (!in_array($aksi, ['aktifkan', 'matikan'], true)) wa_jawab(422, ['success' => false, 'message' => 'Aksi tidak valid.']);
+if ($aksi === 'aktifkan' && $pemohon['nomor'] === null) wa_jawab(422, ['success' => false, 'message' => 'Nomor HP di profil tidak valid. Perbarui nomor HP terlebih dahulu.']);
+$ok = wa_atur_pemohon($koneksi, $user_id, $aksi === 'aktifkan');
 wa_jawab($ok ? 200 : 500, ['success' => $ok, 'aktif' => $ok ? $aksi === 'aktifkan' : $pemohon['aktif']]);

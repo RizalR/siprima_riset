@@ -251,10 +251,10 @@ function buatNotifikasiStatusPermohonan($koneksi, int $userId, string $sourceTab
         } catch (Throwable $e) {
             error_log('WEBPUSH status permohonan: ' . $e->getMessage());
         }
-        // WhatsApp (Cloud API resmi) hanya bila pemohon umum menyalakannya sendiri; isi tanpa nama/NIK. Gagal kirim tidak memengaruhi status.
+        // WhatsApp (Meta/Fonnte sesuai WA_PROVIDER) hanya bila notifikasi WA pemohon umum aktif (wa_notif_at); tanpa nama pemohon, NIK/KK/HP di alasan disamarkan. Gagal kirim tidak memengaruhi status.
         try {
             require_once __DIR__ . '/whatsapp.php';
-            if (wa_aktif()) wa_kirim_status($koneksi, $userId, $status, $context['layanan']);
+            if (wa_aktif()) wa_kirim_status($koneksi, $userId, $status, $context['layanan'], $alasan);
         } catch (Throwable $e) {
             error_log('WA status permohonan: ' . $e->getMessage());
         }

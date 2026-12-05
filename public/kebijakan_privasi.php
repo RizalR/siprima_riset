@@ -32,6 +32,7 @@ $versi = htmlspecialchars(SIPRIMA_TERMS_VERSION, ENT_QUOTES, 'UTF-8');
         <ul>
             <li>Memverifikasi identitas dan memproses permohonan administrasi kependudukan.</li>
             <li>Mengirim notifikasi status permohonan dan dokumen hasil.</li>
+            <li>Mengirim notifikasi WhatsApp ke nomor HP Anda saat permohonan Selesai atau Ditolak (beserta alasan penolakan). Notifikasi ini aktif otomatis untuk akun yang mendaftar sendiri dan dapat dimatikan kapan saja di menu Profil atau ikon lonceng notifikasi. Pesan tidak memuat nama atau NIK Anda; NIK, nomor KK, dan nomor HP di dalam alasan penolakan disamarkan.</li>
             <li>Menjaga keamanan sistem dan mencegah penipuan.</li>
             <li>Menyusun statistik layanan tanpa menampilkan identitas perorangan.</li>
         </ul>
@@ -41,6 +42,7 @@ $versi = htmlspecialchars(SIPRIMA_TERMS_VERSION, ENT_QUOTES, 'UTF-8');
         <ul>
             <li>Petugas Disdukcapil, petugas desa, rumah sakit, KUA, dan puskesmas yang berwenang, sebatas yang diperlukan untuk memproses permohonan.</li>
             <li>Penyedia layanan teknis (hosting, email, dan pustaka tampilan dari CDN).</li>
+            <li>Penyedia layanan pengiriman WhatsApp, yang menerima nomor HP tujuan dan isi pesan notifikasi semata-mata untuk mengirimkannya kepada Anda.</li>
             <li>Penyedia layanan asisten AI, hanya untuk teks pertanyaan yang Anda ketik di fitur chat. Jangan menulis NIK, nomor KK, kata sandi, atau data pribadi lain di fitur tersebut.</li>
         </ul>
 
@@ -56,6 +58,7 @@ $versi = htmlspecialchars(SIPRIMA_TERMS_VERSION, ENT_QUOTES, 'UTF-8');
         <ul>
             <li>Mengakses dan memperbarui data akun melalui menu Profil.</li>
             <li>Menarik persetujuan cookie analitik kapan saja.</li>
+            <li>Mematikan notifikasi WhatsApp kapan saja melalui menu Profil.</li>
             <li>Menghapus akun (lihat bagian 8).</li>
             <li>Mengajukan pertanyaan atau keberatan atas pemrosesan data pribadi melalui kontak di bawah.</li>
         </ul>

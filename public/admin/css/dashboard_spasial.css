@@ -106,7 +106,9 @@
 .dash-spasial .sv-dash-info { color: var(--teks-2); }
 .dash-spasial .sv-dash-meter { display: block; height: 6px; margin-top: 12px; border-radius: 999px; background: rgba(148, 163, 184, 0.25); overflow: hidden; }
 .dash-spasial .sv-dash-meter span { display: block; height: 100%; width: var(--p); border-radius: 999px; background: var(--aksen, var(--teal-700)); }
-.dash-spasial .sv-dash-daftar ul { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+/* 5 tanggapan sejajar dengan 5 kartu di atasnya; tanggal selalu di baris sendiri agar posisinya sama di setiap kartu. */
+.dash-spasial .sv-dash-daftar ul { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.dash-spasial .sv-dash-meta time { margin-left: 0; width: 100%; }
 .dash-spasial .sv-dash-daftar li { background: rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.85); border-radius: 16px; }
 .dash-spasial .sv-dash-tautan a { border-radius: 12px; background: var(--teal-700); }
 .dash-spasial .sv-dash-tautan a + a { background: rgba(255, 255, 255, 0.7); color: var(--teal-900); border-color: var(--teal-700); }
@@ -141,6 +143,7 @@
 @media (max-width: 1200px) {
     .dash-spasial .sv-dash .sv-dash-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .dash-spasial .dash-legenda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-spasial .sv-dash-daftar ul { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 }
 @media (max-width: 1024px) {
     .dash-spasial .dash-baris { grid-template-columns: 1fr; }
@@ -152,6 +155,7 @@
     .dash-spasial .dash-kaca, .dash-spasial .sv-dash { padding: 18px 16px; border-radius: 20px; }
     .dash-spasial .sv-dash .sv-dash-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .dash-spasial .sv-dash .sv-dash-ikm { grid-column: 1 / -1; }
+    .dash-spasial .sv-dash-daftar ul { grid-template-columns: 1fr; }
     .dash-spasial .sv-dash .card { padding: 14px; }
     .dash-spasial .sv-dash .card p { font-size: 1.35rem; }
     .dash-spasial .sv-dash .sv-dash-ikm p { font-size: 1.9rem; }

@@ -17,6 +17,13 @@ $canDeleteAccount = $user
     && ($user['role'] ?? '') === 'user'
     && empty($user['id_kua']) && empty($user['id_rs']) && empty($user['id_puskes']);
 
+// Notifikasi WhatsApp: hanya pemohon umum (syarat sama dengan hapus akun) dan bila fitur aktif di .env.
+$waProfil = null;
+if ($canDeleteAccount) {
+    require_once __DIR__ . '/../functions/whatsapp.php';
+    if (wa_aktif()) $waProfil = wa_status_pemohon($koneksi, (int)$user_id);
+}
+
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -85,6 +92,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 error_log('Gagal mengubah password pengguna ID ' . $user_id . ': ' . $u->error);
                 $errors[] = 'Password gagal diubah. Silakan coba lagi.';
             }
+        }
+
+    } elseif ($action === 'wa_notifikasi') {
+        $aksiWa = (string)($_POST['aksi'] ?? '');
+        if ($waProfil === null) {
+            $errors[] = 'Notifikasi WhatsApp belum tersedia untuk akun ini.';
+        } elseif (!in_array($aksiWa, ['aktifkan', 'matikan'], true)) {
+            $errors[] = 'Aksi tidak valid.';
+        } elseif ($aksiWa === 'aktifkan' && $waProfil['nomor'] === null) {
+            $errors[] = 'No HP tidak valid untuk WhatsApp. Perbarui No HP terlebih dahulu.';
+        } elseif (wa_atur_pemohon($koneksi, (int)$user_id, $aksiWa === 'aktifkan')) {
+            $_SESSION['success_message'] = $aksiWa === 'aktifkan' ? 'Notifikasi WhatsApp diaktifkan.' : 'Notifikasi WhatsApp dimatikan.';
+            header('Location: profil.php');
+            exit;
+        } else {
+            $errors[] = 'Pengaturan WhatsApp gagal disimpan. Silakan coba lagi.';
         }
 
     } elseif ($action === 'delete_account') {
@@ -253,6 +276,28 @@ if (isset($_SESSION['success_message'])) {
 
             <button type="submit" class="btn-primary">Simpan Perubahan</button>
           </form>
+
+          <?php if ($waProfil !== null): ?>
+          <hr class="my-6">
+
+          <div class="space-y-6">
+            <div class="password-section-header">
+              <h3 class="password-section-title">Notifikasi WhatsApp</h3>
+              <p class="helper">Pesan WhatsApp dikirim saat permohonan Anda Selesai atau Ditolak (beserta alasannya), ke No HP di atas.</p>
+            </div>
+            <?php if ($waProfil['nomor'] === null): ?>
+              <p class="helper">No HP di atas tidak valid untuk WhatsApp. Perbarui No HP lalu klik Simpan Perubahan, kemudian aktifkan di sini.</p>
+            <?php else: ?>
+              <p style="margin:0 0 12px">Status: <strong><?= $waProfil['aktif'] ? 'Aktif' : 'Nonaktif' ?></strong> · <?= htmlspecialchars(wa_samarkan_nomor($waProfil['nomor']), ENT_QUOTES, 'UTF-8') ?></p>
+              <form method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token_value, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action" value="wa_notifikasi">
+                <input type="hidden" name="aksi" value="<?= $waProfil['aktif'] ? 'matikan' : 'aktifkan' ?>">
+                <button type="submit" class="<?= $waProfil['aktif'] ? 'btn-secondary' : 'btn-primary' ?>"><?= $waProfil['aktif'] ? 'Matikan Notifikasi WhatsApp' : 'Aktifkan Notifikasi WhatsApp' ?></button>
+              </form>
+            <?php endif; ?>
+          </div>
+          <?php endif; ?>
 
           <hr class="my-6">
 

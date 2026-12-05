@@ -140,6 +140,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             
             if ($insert_stmt->execute()) {
+                // Notifikasi WhatsApp aktif otomatis untuk pemohon baru (keterangan di form; bisa dimatikan di Profil).
+                // Gagal (mis. kolom wa_notif_at belum dimigrasi) tidak membatalkan pendaftaran.
+                try {
+                    require_once __DIR__ . '/functions/whatsapp.php';
+                    if (wa_normalisasi_nomor($formData['no_hp']) !== null) wa_atur_pemohon($koneksi, (int)$insert_stmt->insert_id, true);
+                } catch (Throwable $e) {
+                    error_log('WA default pendaftaran: ' . $e->getMessage());
+                }
                 echo "<script>
                         alert('Registrasi berhasil! Silakan login.');
                         window.location.href = 'login.php';
@@ -277,8 +285,9 @@ if (isset($koneksi)) {
                 <label for="no_hp">No. Handphone / WhatsApp</label>
                 <div class="kolom">
                     <span class="ikon ikon-telepon" aria-hidden="true"></span>
-                    <input type="tel" id="no_hp" name="no_hp" value="<?= htmlspecialchars($formData['no_hp'], ENT_QUOTES, 'UTF-8') ?>" inputmode="numeric" autocomplete="tel" placeholder="Contoh: 08123456789" required>
+                    <input type="tel" id="no_hp" name="no_hp" value="<?= htmlspecialchars($formData['no_hp'], ENT_QUOTES, 'UTF-8') ?>" inputmode="numeric" autocomplete="tel" placeholder="Contoh: 08123456789" aria-describedby="noHpWaInfo" required>
                 </div>
+                <small id="noHpWaInfo" style="display:block;margin-top:6px;font-size:12px;line-height:1.4;color:#64748b">Notifikasi WhatsApp saat permohonan Selesai atau Ditolak aktif otomatis ke nomor ini. Dapat dimatikan kapan saja di menu Profil.</small>
             </div>
 
             <div class="grup">
