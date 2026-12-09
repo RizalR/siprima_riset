@@ -106,6 +106,10 @@ $f = null;
 cek('isian non-angka ditolak, bukan dijadikan 0',
     siprima_f201_validate_fields(['berat_bayi' => "3' OR 1=1--"] + $sah, $f) !== [] && ($f['berat_bayi_gram'] ?? null) === null);
 $f = null;
+cek('spasi tak terlihat (NBSP/zero-width) diabaikan',
+    siprima_f201_validate_fields(['berat_bayi' => "2.7\u{00A0}"] + $sah, $f) === [] && ($f['berat_bayi_gram'] ?? 0) === 2700
+    && siprima_f201_validate_fields(['berat_bayi' => "\u{200B}2,7"] + $sah, $f) === [] && ($f['berat_bayi_gram'] ?? 0) === 2700);
+$f = null;
 cek('isian kosong ditolak', count(siprima_f201_validate_fields([], $f)) === 4);
 
 echo "\n== Render dokumen ==\n";

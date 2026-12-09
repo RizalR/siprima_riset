@@ -81,6 +81,14 @@ $during=service_hours_notice_for($e,service_hours_datetime('2026-09-07T13:30'),$
 check($before['version']===$during['version'],'Popup version stable across upcoming/active transition');
 $edited=$e; $edited['message']='Updated announcement';
 check(service_hours_notice_for($edited,service_hours_datetime('2026-09-07T12:57'),$s)['version']!==$before['version'],'Changed announcement has new popup version');
+$s=service_hours_defaults(); $s['enabled']=true;
+check(strpos(service_hours_closed_message(service_hours_status(service_hours_datetime('2026-09-07T20:00'),$s)),'KIA dan Cetak KTP-el tetap dapat diajukan 24 jam')!==false,'Outside-hours message names 24-hour services');
+check(strpos(service_hours_closed_message(service_hours_status(service_hours_datetime('2026-09-06T10:00'),$s)),'KIA dan Cetak KTP-el tetap dapat diajukan 24 jam')!==false,'Non-service-day message names 24-hour services');
+$s['events']=[$event];
+check(strpos(service_hours_closed_message(service_hours_status(service_hours_datetime('2026-09-07T14:00'),$s)),'24 jam')===false,'Closure event message does not promise 24-hour services');
+check(service_hours_client_state(service_hours_datetime('2026-09-07T20:00'),service_hours_defaults())['closed_reason']===null,'Client state exposes closed_reason');
+$s['events']=[];
+check(service_hours_client_state(service_hours_datetime('2026-09-07T20:00'),$s)['closed_reason']==='outside_hours','Client state reports outside_hours');
 $k=service_hours_defaults(); service_hours_validate($k); check(true,'Payload without cetak_kia stays valid');
 $k['cetak_kia']=['blangko'=>false,'tinta'=>true,'catatan'=>'Blangko tiba minggu depan']; service_hours_validate($k); check(true,'cetak_kia valid');
 $b=$k; $b['cetak_kia']['blangko']='habis'; invalid($b,'cetak_kia non-boolean rejected');
@@ -148,10 +156,12 @@ try {
         check(strpos($r['body'],'SUBMISSION_ALLOWED')!==false,'Always-open submission guard: '.$key);
     }
     $files=glob(__DIR__.'/../public/user/*.php');
-    $guardCount=0;
+    $guardCount=0; $allDayCount=0;
     foreach ($files as $file) {
-        if (basename($file)==='petugas_desa_lapor_peristiwa.php' || strpos(file_get_contents($file),'service_hours_guard_submission();')===false) continue;
-        $guardCount++;
+        $source=file_get_contents($file);
+        $allDay=strpos($source,'service_hours_guard_submission(false);')!==false;
+        if (basename($file)==='petugas_desa_lapor_peristiwa.php' || (!$allDay && strpos($source,'service_hours_guard_submission();')===false)) continue;
+        $allDay ? $allDayCount++ : $guardCount++;
         $name=basename($file);
         foreach (['GET','POST'] as $method) {
             $r=requestTest(['target'=>'form','file'=>$name,'method'=>$method,'post'=>['csrf_token'=>'fixture-csrf'],
@@ -161,7 +171,9 @@ try {
     }
     // 33 form/edit lama + 4 halaman Cetak KTP-el + 1 Konsultasi Data (pemohon umum & petugas desa = 38 halaman sebelumnya)
     // + 4 halaman KIA (kia, edit_kia, petugas_desa_kia, petugas_desa_edit_kia).
-    check($guardCount===42,'All 42 form guards exercised');
+    // KIA, Cetak KTP-el (8 halaman) dan form SIP MANTAP (2 halaman) buka 24 jam, tetapi tetap ditutup oleh event penutupan di atas.
+    check($guardCount===34,'All 34 routine-hour form guards exercised');
+    check($allDayCount===10,'All 10 KIA/Cetak KTP-el/SIP MANTAP 24-hour guards blocked by closure event');
     $r=requestTest(['target'=>'home']);
     check(strpos($r['body'],'<dialog id="service-announcement-dialog"')!==false,'Homepage closure renders dialog');
     check(strpos($r['body'],'id="service-home-notice"')!==false,'Homepage retains banner');
@@ -219,6 +231,17 @@ try {
     $last=$db->query('SELECT action FROM tb_service_settings_audit ORDER BY id DESC LIMIT 1')->fetch_assoc();
     check($last['action']==='cetak_kia','cetak_kia audited');
     $r=requestTest([]); check(strpos($r['body'],'Bahan cetak kartu fisik KIA')!==false && strpos($r['body'],'Ditahan')!==false,'cetak_kia shown on admin page');
+    // Jam rutin aktif tetapi hari ini bukan hari layanan: KIA/Cetak KTP-el (all_day) tetap boleh, layanan lain ditolak.
+    $today=(int)(new DateTimeImmutable('now',new DateTimeZone(SERVICE_HOURS_TIMEZONE)))->format('N');
+    $post=['action'=>'schedule','revision'=>revision(),'enabled'=>'on','days'=>array_values(array_diff([1,2,3,4,5,6,7],[$today])),
+        'open'=>'08:00','close'=>'15:30','csrf_token'=>'fixture-csrf'];
+    $r=requestTest(['method'=>'POST','post'=>$post]); check($r['saved'],'Routine excluding today saved');
+    foreach (['user','petugas_desa'] as $role) {
+        $r=requestTest(['target'=>'guard','role'=>$role,'accept'=>'application/json']);
+        check($r['code']===403 && strpos($r['body'],'SUBMISSION_ALLOWED')===false,'Routine guard blocks outside schedule: '.$role);
+        $r=requestTest(['target'=>'guard','role'=>$role,'all_day'=>true]);
+        check(strpos($r['body'],'SUBMISSION_ALLOWED')!==false,'24-hour guard allows outside schedule: '.$role);
+    }
     echo "All rule and integration checks passed: $count\n";
 } finally {
     // Only the random database created by this test may be removed.

@@ -170,7 +170,8 @@ function service_hours_closed_message(?array $status = null): string
         ? 'Pengaturan layanan belum dapat dimuat. Silakan coba lagi atau hubungi admin.'
         : ($status['event'] ? $status['event']['title'] . '. ' . $status['event']['message'] . ' Sampai ' . service_hours_datetime($status['event']['end'])->format('d/m/Y H:i') . ' WITA.'
             : 'Di luar jadwal pengajuan: ' . $status['label'] . '.');
-    return $reason . ' Pengajuan baru, edit, dan ajukan kembali LINE/Umum dan ADD sementara tidak tersedia. Anda tetap dapat login, melihat status, dan mengunduh dokumen.';
+    $allDay = in_array($status['closed_reason'], ['outside_hours', 'holiday'], true) ? ' KIA dan Cetak KTP-el tetap dapat diajukan 24 jam.' : '';
+    return $reason . ' Pengajuan baru, edit, dan ajukan kembali LINE/Umum dan ADD sementara tidak tersedia.' . $allDay . ' Anda tetap dapat login, melihat status, dan mengunduh dokumen.';
 }
 
 function service_hours_session_restricted(array $session): bool

@@ -139,9 +139,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         UNION ALL SELECT status FROM tb_cetak_ktp WHERE id_user = ?
                         UNION ALL SELECT status FROM tb_kia WHERE id_user = ?
                         UNION ALL SELECT status FROM tb_konsultasi_data WHERE id_user = ?
+                        UNION ALL SELECT status FROM tb_sip_mantap WHERE id_user = ?
                     ) AS semua WHERE status NOT IN ('selesai', 'ditolak')
                 ");
-                $q->bind_param('iiiiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
+                $q->bind_param('iiiiiiiiii', $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id, $user_id);
                 $q->execute();
                 $activeCount = (int)($q->get_result()->fetch_assoc()['total'] ?? 0);
                 $q->close();

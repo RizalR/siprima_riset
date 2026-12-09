@@ -106,6 +106,8 @@ $guard = [
     'public/user/akta_kematian.php' => "'umum', 'akta_kematian'",
     'public/user/konsultasi_data_ajukan.php' => "'umum', 'konsultasi_data'",
     'public/user/konsultasi_data_action.php' => "'umum', 'konsultasi_data'",
+    'public/user/sip_mantap_ajukan.php' => "'umum', 'sip_mantap'",
+    'public/user/sip_mantap_action.php' => "'umum', 'sip_mantap'",
     'public/user/whistleblowing_action.php' => "'umum', 'whistleblowing'",
     'public/user/petugas_desa_kk.php' => "'add', 'kk', 'kk_baru'",
     'public/user/petugas_desa_kk_layanan.php' => "'add', 'kk', \$kategori",
@@ -118,6 +120,8 @@ $guard = [
     'public/user/petugas_desa_akta_kematian.php' => "'add', 'akta_kematian'",
     'public/user/petugas_desa_konsultasi_data_ajukan.php' => "'add', 'konsultasi_data'",
     'public/user/petugas_desa_konsultasi_data_action.php' => "'add', 'konsultasi_data'",
+    'public/user/petugas_desa_sip_mantap_ajukan.php' => "'add', 'sip_mantap'",
+    'public/user/petugas_desa_sip_mantap_action.php' => "'add', 'sip_mantap'",
     'public/user_kua/kua_kartukeluarga.php' => "'kua', 'kk'",
     'public/user_ahlak/ahlak_akta_kelahiran.php' => "'ahlak', 'akta_kelahiran'",
     'public/user_rs/rs_akta_kelahiran.php' => "'rs', 'akta_kelahiran'",
@@ -144,7 +148,7 @@ cek('Whistleblowing: form aduan baru disembunyikan bila nonaktif', strpos(sumber
 $edit = array_merge(glob(__DIR__ . '/../public/user/edit_*.php'), glob(__DIR__ . '/../public/user/petugas_desa_edit_*.php'),
     glob(__DIR__ . '/../public/user_kua/edit_kua_*.php'), glob(__DIR__ . '/../public/user_ahlak/ahlak_edit_*.php'), glob(__DIR__ . '/../public/user_rs/rs_edit_*.php'));
 cek('Halaman edit/ajukan ulang tidak diguard', count($edit) >= 20 && !array_filter($edit, static fn($f) => strpos((string)file_get_contents($f), 'layanan_aktif') !== false), count($edit) . ' halaman edit');
-foreach (['public/user/petugas_desa_lapor_peristiwa.php', 'public/user/status_permohonan.php', 'public/user/konsultasi_data.php', 'public/user/service_tracking.php'] as $file) {
+foreach (['public/user/petugas_desa_lapor_peristiwa.php', 'public/user/status_permohonan.php', 'public/user/konsultasi_data.php', 'public/user/sip_mantap.php', 'public/user/service_tracking.php'] as $file) {
     cek('Tanpa guard: ' . basename($file), strpos(sumber($file), 'layanan_aktif_guard') === false);
 }
 

@@ -6,20 +6,31 @@
   const noticeView = window.SiprimaServiceNotice.create(banner);
   const main = document.querySelector('main, .main, .main-content') || document.body;
   main.prepend(banner);
-  const formPage = /^(?:(?:petugas_desa_)?(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online|cetak_ktp|konsultasi_data_ajukan)|lapor_peristiwa|edit_(?:kk|lapor_peristiwa|permohonan_akta_kelahiran|permohonan_akta_kematian|pindah_alamat|pindah_online|cetak_ktp)|petugas_desa_edit_(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online|cetak_ktp))\.php$/;
+  const formPage = /^(?:(?:petugas_desa_)?(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online|konsultasi_data_ajukan)|lapor_peristiwa|edit_(?:kk|lapor_peristiwa|permohonan_akta_kelahiran|permohonan_akta_kematian|pindah_alamat|pindah_online)|petugas_desa_edit_(?:kk|akta_kelahiran|akta_kematian|pindah_alamat|pindah_online))\.php$/;
+  // KIA dan Cetak KTP-el buka 24 jam: hanya ditutup oleh event penutupan atau pengaturan gagal dimuat.
+  const allDayPage = /^(?:(?:petugas_desa_)?(?:edit_)?(?:kia|cetak_ktp)|(?:petugas_desa_)?sip_mantap_ajukan)\.php$/;
+  const pageName = path => path.split('/').pop();
+  function blocked(page, s) {
+    if (s.is_open) return false;
+    if (formPage.test(page)) return true;
+    return allDayPage.test(page) && s.closed_reason !== 'outside_hours' && s.closed_reason !== 'holiday';
+  }
   function apply(next) {
     state = next;
     noticeView.update(next);
-    if (formPage.test(location.pathname.split('/').pop())) {
+    const here = pageName(location.pathname);
+    if (formPage.test(here) || allDayPage.test(here)) {
+      const closed = blocked(here, next);
       document.querySelectorAll('form button[type="submit"], form input[type="submit"]').forEach(button => {
-        if (!next.is_open && !button.disabled) { button.dataset.serviceDisabled = '1'; button.disabled = true; }
-        else if (next.is_open && button.dataset.serviceDisabled) { button.disabled = false; delete button.dataset.serviceDisabled; }
+        if (closed && !button.disabled) { button.dataset.serviceDisabled = '1'; button.disabled = true; }
+        else if (!closed && button.dataset.serviceDisabled) { button.disabled = false; delete button.dataset.serviceDisabled; }
       });
     }
     document.querySelectorAll('a[href]').forEach(link => {
       const url = new URL(link.href, location.href);
-      if (url.origin !== location.origin || !formPage.test(url.pathname.split('/').pop())) return;
-      if (!next.is_open) { link.setAttribute('aria-disabled', 'true'); link.dataset.serviceBlocked = '1'; }
+      const page = pageName(url.pathname);
+      if (url.origin !== location.origin || !(formPage.test(page) || allDayPage.test(page))) return;
+      if (blocked(page, next)) { link.setAttribute('aria-disabled', 'true'); link.dataset.serviceBlocked = '1'; }
       else if (link.dataset.serviceBlocked) { link.removeAttribute('aria-disabled'); delete link.dataset.serviceBlocked; }
     });
   }
@@ -29,7 +40,7 @@
     }
   }, true);
   document.addEventListener('submit', event => {
-    if (!state.is_open && formPage.test(location.pathname.split('/').pop())) {
+    if (blocked(pageName(location.pathname), state)) {
       event.preventDefault(); event.stopImmediatePropagation(); banner.scrollIntoView({block:'center'});
     }
   }, true);

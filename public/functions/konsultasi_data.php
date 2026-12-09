@@ -537,12 +537,12 @@ function kd_render_files(array $files, string $fileUrl = '../konsultasi_file.php
 }
 
 // Kartu berkas operator (pola proses_cetak_ktp): Preview di modal #previewModal lewat ?inline=1, Download tanpa inline.
-// Hak akses tetap diperiksa per request oleh konsultasi_file.php.
-function kd_dokumen_kartu(array $file, string $fileUrl = '../konsultasi_file.php'): string
+// Hak akses tetap diperiksa per request oleh konsultasi_file.php. $jenisLabel dipakai SIP MANTAP (sip_mantap_file.php).
+function kd_dokumen_kartu(array $file, string $fileUrl = '../konsultasi_file.php', ?string $jenisLabel = null): string
 {
     $url = $fileUrl.'?id='.(int) $file['id'];
     $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'application/pdf' => 'pdf'][(string) $file['mime_type']] ?? '';
-    $jenis = ['foto_ktp' => 'Foto memegang KTP', 'dokumen' => 'Dokumen pendukung', 'bukti_operator' => 'Bukti operator'][(string) ($file['jenis'] ?? '')] ?? 'Berkas';
+    $jenis = $jenisLabel ?? ['foto_ktp' => 'Foto memegang KTP', 'dokumen' => 'Dokumen pendukung', 'bukti_operator' => 'Bukti operator'][(string) ($file['jenis'] ?? '')] ?? 'Berkas';
     $nama = (string) $file['original_name'];
     $tampil = mb_strlen($nama) > 25 ? mb_substr($nama, 0, 22).'...' : $nama;
     $preview = $ext !== '' ? 'previewDokumen('.kd_h(json_encode($url.'&inline=1')).', \''.$ext.'\')' : '';
@@ -650,15 +650,15 @@ function kd_operator_list(mysqli $db, array $kecIds, string $status, string $sea
 
 // Riwayat konsultasi masih kosong: catat dulu waktu pengajuan asli (created_at) agar tracking tetap dimulai
 // dari "Diajukan" walau event pertama adalah komentar/pembaruan (pola service_tracking.php serviceTrackingUpdate).
-// Dipanggil di dalam transaksi, setelah baris konsultasi dikunci.
-function kd_riwayat_awal(mysqli $db, array $row): void
+// Dipanggil di dalam transaksi, setelah baris konsultasi dikunci. $table juga dipakai SIP MANTAP ('tb_sip_mantap').
+function kd_riwayat_awal(mysqli $db, array $row, string $table = 'tb_konsultasi_data'): void
 {
     $id = (int) $row['id'];
-    $stmt = $db->prepare("SELECT 1 FROM tb_permohonan_status_history WHERE source_table='tb_konsultasi_data' AND permohonan_id=? LIMIT 1");
+    $stmt = $db->prepare("SELECT 1 FROM tb_permohonan_status_history WHERE source_table=? AND permohonan_id=? LIMIT 1");
     if (! $stmt) {
         throw new RuntimeException('Riwayat pelayanan gagal dibaca.');
     }
-    $stmt->bind_param('i', $id);
+    $stmt->bind_param('si', $table, $id);
     $stmt->execute();
     $ada = (bool) $stmt->get_result()->fetch_row();
     $stmt->close();
@@ -667,11 +667,11 @@ function kd_riwayat_awal(mysqli $db, array $row): void
     }
     $userId = (int) $row['id_user'];
     $createdAt = (string) $row['created_at'];
-    $stmt = $db->prepare("INSERT INTO tb_permohonan_status_history (source_table, permohonan_id, status, actor_id, actor_role, event_type, created_at) VALUES ('tb_konsultasi_data', ?, 'diajukan', ?, 'pemohon', 'submission', ?)");
+    $stmt = $db->prepare("INSERT INTO tb_permohonan_status_history (source_table, permohonan_id, status, actor_id, actor_role, event_type, created_at) VALUES (?, ?, 'diajukan', ?, 'pemohon', 'submission', ?)");
     if (! $stmt) {
         throw new RuntimeException('Riwayat pelayanan gagal dicatat.');
     }
-    $stmt->bind_param('iis', $id, $userId, $createdAt);
+    $stmt->bind_param('siis', $table, $id, $userId, $createdAt);
     $ok = $stmt->execute();
     $stmt->close();
     if (! $ok) {

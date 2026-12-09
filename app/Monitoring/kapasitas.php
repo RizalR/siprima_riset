@@ -30,6 +30,7 @@ function kapasitas_folders(): array
         ['SIP PKK', 'public/siprima/user/uploads', false],
         ['Dokumen hasil, email & formulir', 'public/uploads', true],
         ['Konsultasi Data', 'storage/konsultasi_data', false],
+        ['SIP MANTAP', 'storage/sip_mantap', false],
         ['Whistleblowing', 'storage/whistleblowing', false],
         ['Backup lokal', 'backup', false],
         ['Backup bulanan (di luar public_html)', '../backups/siprima', false],

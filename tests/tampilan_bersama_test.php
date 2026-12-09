@@ -129,7 +129,7 @@ function render_beranda(array $env): string
     proc_close($proses);
     return $html;
 }
-$kosong = render_beranda(['TAUTAN_VIDEO_TUTORIAL' => '', 'TAUTAN_INSTAGRAM' => '', 'TAUTAN_FACEBOOK' => '']);
+$kosong = render_beranda(['TAUTAN_VIDEO_TUTORIAL' => '', 'TAUTAN_INSTAGRAM' => '', 'TAUTAN_FACEBOOK' => '', 'TAUTAN_TIKTOK' => '']);
 cek('render halaman awal berhasil', str_contains($kosong, '</html>'), strlen($kosong) . ' byte');
 cek('env kosong: seksi Video Tutorial disembunyikan', !str_contains($kosong, 'id="video-tutorial"'));
 cek('env kosong: menu Informasi disembunyikan', !str_contains($kosong, '>Informasi</a>'));
@@ -138,13 +138,14 @@ cek('portal memuat 5 pintu petugas', substr_count($kosong, 'assets/petugas/') ==
 cek('kartu layanan dari katalog dengan badge', (bool)preg_match('#class="badge(?: is-off)?">(Aktif|Sementara ditutup)<#', $kosong));
 cek('tidak ada nama lama di hasil render', !preg_match('/SI ?PRIMA/', $kosong));
 $isi = render_beranda(['TAUTAN_VIDEO_TUTORIAL' => 'https://www.youtube.com/watch?v=contoh',
-    'TAUTAN_INSTAGRAM' => 'https://www.instagram.com/contoh', 'TAUTAN_FACEBOOK' => 'https://www.facebook.com/contoh']);
+    'TAUTAN_INSTAGRAM' => 'https://www.instagram.com/contoh', 'TAUTAN_FACEBOOK' => 'https://www.facebook.com/contoh', 'TAUTAN_TIKTOK' => 'https://www.tiktok.com/@contoh']);
 cek('env terisi: seksi Video Tutorial tampil', str_contains($isi, 'id="video-tutorial"') && str_contains($isi, 'href="https://www.youtube.com/watch?v=contoh" target="_blank" rel="noopener noreferrer"'));
 cek('env terisi: menu Informasi tampil', str_contains($isi, '>Informasi</a>'));
 cek('env terisi: Instagram & Facebook tampil', str_contains($isi, 'href="https://www.instagram.com/contoh" target="_blank" rel="noopener noreferrer"')
     && str_contains($isi, 'href="https://www.facebook.com/contoh" target="_blank" rel="noopener noreferrer"'));
+cek('env terisi: TikTok tampil', str_contains($isi, 'href="https://www.tiktok.com/@contoh" target="_blank" rel="noopener noreferrer"') && str_contains($isi, '<span>TikTok</span>'));
 $jahat = render_beranda(['TAUTAN_VIDEO_TUTORIAL' => 'javascript:alert(1)', 'TAUTAN_INSTAGRAM' => 'http://www.instagram.com/x',
-    'TAUTAN_FACEBOOK' => 'https://contoh-asing.example/x']);
+    'TAUTAN_FACEBOOK' => 'https://contoh-asing.example/x', 'TAUTAN_TIKTOK' => 'https://contoh-asing.example/@x']);
 cek('env tidak valid: tidak ada tautan yang tampil', !str_contains($jahat, 'id="video-tutorial"') && !str_contains($jahat, 'Media Sosial Resmi')
     && !str_contains($jahat, 'javascript:alert') && !str_contains($jahat, 'contoh-asing.example'));
 

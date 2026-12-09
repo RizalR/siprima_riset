@@ -51,6 +51,48 @@ async function run() {
   assert.equal(unrelatedDisabled.disabled,true);
   assert.equal(edit.attrs['aria-disabled'],undefined);
   assert.equal(banner.hidden,true);
+  // KIA/Cetak KTP-el buka 24 jam: tidak diblokir di luar jam rutin, tetap diblokir saat event penutupan.
+  const kia = element({href:'http://localhost/user/kia.php'});
+  const ktp = element({href:'http://localhost/user/petugas_desa_edit_cetak_ktp.php?id=1'});
+  const kiaButton = element();
+  let kiaInterval, kiaNext;
+  const kiaEvents = {};
+  const kiaContext = {
+    URL, JSON, location:{origin:'http://localhost',pathname:'/user/kia.php',href:'http://localhost/user/kia.php'},
+    document:{
+      hidden:false,
+      getElementById(id){return id === 'service-availability-state' ? {textContent:JSON.stringify({is_open:true,message:''})} : null;},
+      createElement(tag){return element();},
+      querySelector(){return {prepend(){}};},
+      querySelectorAll(selector){return selector==='a[href]' ? [kia,ktp,edit] : [kiaButton];},
+      addEventListener(type,handler){kiaEvents[type]=handler;}
+    },
+    setInterval(handler){kiaInterval=handler;},
+    fetch:async()=>({ok:true,json:async()=>kiaNext})
+  };
+  kiaContext.window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/assets/js/service-notice.js'),'utf8'),kiaContext);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/assets/js/service-availability.js'),'utf8'),kiaContext);
+  for (const reason of ['outside_hours','holiday']) {
+    kiaNext={is_open:false,closed_reason:reason,message:'Di luar jadwal'};
+    await kiaInterval();
+    assert.equal(kiaButton.disabled,false,reason);
+    assert.equal(kia.attrs['aria-disabled'],undefined,reason);
+    assert.equal(ktp.attrs['aria-disabled'],undefined,reason);
+    assert.equal(edit.attrs['aria-disabled'],'true',reason);
+    let kiaPrevented=0;
+    kiaEvents.submit({preventDefault(){kiaPrevented++;},stopImmediatePropagation(){}});
+    assert.equal(kiaPrevented,0,reason);
+  }
+  kiaNext={is_open:false,closed_reason:'event',message:'Maintenance'};
+  await kiaInterval();
+  assert.equal(kiaButton.disabled,true);
+  assert.equal(kia.attrs['aria-disabled'],'true');
+  assert.equal(ktp.attrs['aria-disabled'],'true');
+  kiaNext={is_open:true,closed_reason:null,message:''};
+  await kiaInterval();
+  assert.equal(kiaButton.disabled,false);
+  assert.equal(kia.attrs['aria-disabled'],undefined);
   const viewRoot = element();
   const view = context.window.SiprimaServiceNotice.create(viewRoot);
   const noticeState = {is_open:true,message:'Full text',title:'Announcement',summary:'13:00–14:00',resume:'Resume at 14:00',
@@ -95,6 +137,6 @@ async function run() {
   p=popup('v4','closure',true); assert.equal(p.opens(),1);
   p.closeButton.events.click(); assert.equal(p.dialog.open,false);
   console.log('Announcement checks passed: compact details, warning order, preserved expansion, popup dismissal/versioning/reopen, and unavailable storage.');
-  console.log('Client status checks passed: refresh, disable/re-enable, safe links, and submit interception.');
+  console.log('Client status checks passed: refresh, disable/re-enable, safe links, submit interception, and 24-hour KIA/Cetak KTP-el.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

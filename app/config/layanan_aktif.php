@@ -19,6 +19,7 @@ function layanan_aktif_catalog(): array
     $pindahMasuk = ['label' => 'Pindah Masuk (Asal Luar Kab. Gorontalo)'];
     $kematian = ['label' => 'Akta Kematian'];
     $konsultasi = ['label' => 'Konsultasi Data'];
+    $sipMantap = ['label' => 'SIP MANTAP (Masyarakat Rentan)'];
     return [
         'umum' => ['label' => 'Pemohon Umum (LINE)', 'ajukan' => 'ajukan_permohonan.php', 'layanan' => [
             'lapor_peristiwa' => ['label' => 'Laporkan Peristiwa (Petugas Dasawisma)'],
@@ -30,6 +31,7 @@ function layanan_aktif_catalog(): array
             'akta_kelahiran' => $akta,
             'akta_kematian' => $kematian,
             'konsultasi_data' => $konsultasi,
+            'sip_mantap' => $sipMantap,
             'whistleblowing' => ['label' => 'Whistleblowing (aduan baru)'],
         ]],
         // Petugas desa tidak membuat laporan peristiwa (halamannya memproses laporan warga) dan Cetak KTP-el
@@ -43,6 +45,7 @@ function layanan_aktif_catalog(): array
             'akta_kelahiran' => $akta,
             'akta_kematian' => $kematian,
             'konsultasi_data' => $konsultasi,
+            'sip_mantap' => $sipMantap,
         ]],
         'kua' => ['label' => 'KUA', 'ajukan' => 'kua_ajukan_permohonan.php', 'layanan' => [
             'kk' => ['label' => 'Kartu Keluarga Pasutri'],

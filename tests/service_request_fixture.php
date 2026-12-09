@@ -43,7 +43,7 @@ if ($target === 'admin') {
     echo 'READ_ACCESS_OK';
 } elseif ($target === 'guard') {
     require $root.'/app/middleware/service_submission.php';
-    service_hours_guard_submission();
+    service_hours_guard_submission(empty($input['all_day']));
     echo 'SUBMISSION_ALLOWED';
 } elseif ($target === 'form') {
     $file = $input['file'] ?? '';

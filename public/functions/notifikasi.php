@@ -61,7 +61,7 @@ function daftarNotifikasi($koneksi, int $userId, int $limit = 10, int $beforeId 
         $computed = notifikasiTautanPenerima($role, $row['source_table'] ?? null, (int)($row['permohonan_id'] ?? 0));
         if ($computed !== null) {
             $row['target_url'] = $computed;
-        } elseif ($targetUrl === '' || !preg_match('#^(?:\.\./user(?:_kua|_rs|_ahlak)?/)?(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk|whistleblowing|proses_konsultasi_data|(?:petugas_desa_)?konsultasi_data|(?:kua|rs|ahlak)_(?:status_permohonan|proses_pengajuan))\.php\?[a-z0-9_=&%.-]+$#i', $targetUrl)
+        } elseif ($targetUrl === '' || !preg_match('#^(?:\.\./user(?:_kua|_rs|_ahlak)?/)?(?:proses_pengajuan|status_permohonan|petugas_desa_status_permohonan|dokumen_email_belum_masuk|whistleblowing|proses_konsultasi_data|(?:petugas_desa_)?konsultasi_data|proses_sip_mantap|(?:petugas_desa_)?sip_mantap|(?:kua|rs|ahlak)_(?:status_permohonan|proses_pengajuan))\.php\?[a-z0-9_=&%.-]+$#i', $targetUrl)
             // Tautan relatif tanpa folder hanya benar dari folder user; `jenis` kosong tidak membuka detail.
             || ($scope !== '' && $scope !== 'user' && strncmp($targetUrl, '../', 3) !== 0)
             || preg_match('/[?&]jenis=(?:&|$)/', $targetUrl)) {

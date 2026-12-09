@@ -11,6 +11,7 @@ $petugasMobilePageMap = [
     'petugas_desa_cetak_ktp.php' => 'ajukan',
     'petugas_desa_kia.php' => 'ajukan',
     'petugas_desa_konsultasi_data_ajukan.php' => 'ajukan',
+    'petugas_desa_sip_mantap_ajukan.php' => 'ajukan',
     'generate_nama_bayi.php' => 'ajukan',
     'petugas_desa_status_permohonan.php' => 'status',
     'petugas_desa_edit_akta_kelahiran.php' => 'status',
@@ -26,6 +27,7 @@ $petugasMobilePageMap = [
     'petugas_desa_buku_pemakaman.php' => 'more',
     'petugas_desa_formulir.php' => 'more',
     'petugas_desa_konsultasi_data.php' => 'konsultasi',
+    'petugas_desa_sip_mantap.php' => 'more',
     'petugas_desa_profil.php' => 'more',
     'petugas_desa_faq.php' => 'more',
 ];
@@ -64,6 +66,7 @@ $petugasMobileCurrent = static fn(string $key): string => $petugasMobileActive =
         <button type="button" id="petugasMobileMoreClose" aria-label="Tutup menu">&times;</button>
     </div>
     <a href="petugas_desa_lapor_peristiwa.php">Laporan Peristiwa</a>
+    <a href="petugas_desa_sip_mantap.php">SIP MANTAP</a>
     <a href="petugas_desa_buku_pemakaman.php">Buku Pemakaman</a>
     <a href="petugas_desa_formulir.php">Formulir Kependudukan</a>
     <a href="petugas_desa_faq.php">FAQ &amp; Panduan</a>

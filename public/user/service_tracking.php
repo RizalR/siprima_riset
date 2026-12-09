@@ -9,11 +9,12 @@ function serviceTrackingTables(): array
         'tb_kartukeluarga_kua', 'tb_akta_kelahiran_ahlak', 'tb_cetak_ktp', 'tb_kia'];
 }
 
-// Tabel yang riwayatnya boleh DIBACA. Konsultasi Data mencatat riwayatnya sendiri (functions/konsultasi_data.php),
-// jadi tidak masuk serviceTrackingTables() yang menjadi whitelist serviceTrackingUpdate().
+// Tabel yang riwayatnya boleh DIBACA. Konsultasi Data dan SIP MANTAP mencatat riwayatnya sendiri
+// (functions/konsultasi_data.php, functions/sip_mantap.php), jadi tidak masuk serviceTrackingTables() yang menjadi
+// whitelist serviceTrackingUpdate().
 function serviceTrackingReadTables(): array
 {
-    return array_merge(serviceTrackingTables(), ['tb_konsultasi_data']);
+    return array_merge(serviceTrackingTables(), ['tb_konsultasi_data', 'tb_sip_mantap']);
 }
 
 function serviceTrackingHistory(mysqli $db, string $table, int $id, bool $staff = false): array
@@ -92,7 +93,8 @@ function serviceTrackingHtml(array $history, bool $visual = false, ?string $curr
 {
     $escape = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     // Konsultasi Data memakai tahap 'proses_cek': tampil sebagai "Proses Cek" dan diperlakukan setara 'diproses'.
-    $statusClassOf = static fn($s) => $s === 'proses_cek' ? 'diproses' : (in_array($s, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) ? $s : 'unknown');
+    // SIP MANTAP: 'diverifikasi' dan 'dijadwalkan' juga setara 'diproses' (label bawaan ucfirst).
+    $statusClassOf = static fn($s) => in_array($s, ['proses_cek', 'diverifikasi', 'dijadwalkan'], true) ? 'diproses' : (in_array($s, ['diajukan', 'diproses', 'selesai', 'ditolak'], true) ? $s : 'unknown');
     $statusLabel = static fn($s) => $s === 'proses_cek' ? 'Proses Cek' : ucfirst((string)$s);
     $html = $visual
         ? '<section class="service-timeline-visual" aria-label="Riwayat pelayanan"><h3>Riwayat Pelayanan</h3>'

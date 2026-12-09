@@ -255,7 +255,7 @@ cek('migrasi catatan/komentar menambah kolom yang benar', str_contains($sql3, 'A
 cek('migrasi catatan/komentar tidak menghapus apa pun', !preg_match('/\b(DROP|TRUNCATE|DELETE\s+FROM|UPDATE)\b/i', $sql3));
 $skema = sumber('sql/schema_siprima_lengkap.sql');
 cek('schema lengkap memuat kolom baru (CREATE + add_column)', substr_count($skema, "`catatan` text COLLATE utf8mb4_unicode_ci COMMENT 'Catatan") === 1 && substr_count($skema, "siprima_tmp_add_column('tb_konsultasi_data', 'catatan'") === 1
-    && substr_count($skema, "`penulis_role` enum('operator','user','petugas_desa')") === 1 && substr_count($skema, "siprima_tmp_add_column('tb_konsultasi_jawaban', 'penulis_role'") === 1);
+    && substr_count($skema, "`penulis_role` enum('operator','user','petugas_desa') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'operator'") === 1 && substr_count($skema, "siprima_tmp_add_column('tb_konsultasi_jawaban', 'penulis_role'") === 1);
 $dashboard = sumber('public/user/dashboard_operator.php');
 cek('dashboard: Cetak KTP-el dikeluarkan dari $stats utama', str_contains($dashboard, "if (\$tbl === 'tb_cetak_ktp') {\n                        \$stats_ktp = array_merge(\$stats_ktp, \$hitung);"));
 cek('dashboard: blok Konsultasi Data hanya operator kecamatan via kd_operator_list', str_contains($dashboard, "(\$_SESSION['operator_type'] ?? '') === 'kecamatan'") && str_contains($dashboard, 'kd_operator_list($koneksi, kd_operator_kecamatan_ids()'));

@@ -1,0 +1,61 @@
+/* SIP MANTAP: melengkapi konsultasi_data.css (kelas kd-*) untuk status dan blok khusus laporan warga rentan. */
+.sm-judul { display: flex; align-items: center; gap: 12px; }
+.sm-logo { width: 56px; height: 56px; flex-shrink: 0; }
+h2.sm-judul .sm-logo { width: 48px; height: 48px; }
+.sm-logo--kecil { width: 36px; height: 36px; }
+.kd-status.diverifikasi { background: #fef3c7; color: #92400e; }
+.kd-status.dijadwalkan { background: #e0e7ff; color: #3730a3; }
+.kd-status.ditolak { background: #fee2e2; color: #991b1b; }
+.sm-jadwal { border-left: 4px solid #4f46e5; }
+.sm-jadwal-waktu { font-size: 20px; font-weight: 700; color: #3730a3; margin: 0 0 8px; }
+.sm-ditolak { border-left: 4px solid #dc2626; }
+.sm-tel { color: #2563eb; font-weight: 600; text-decoration: underline; }
+.sm-status-form { display: grid; gap: 8px; max-width: 640px; }
+.sm-status-form label { font-weight: 600; color: #374151; font-size: 14px; margin-top: 6px; display: block; }
+.sm-status-form small { color: #6b7280; display: block; }
+.sm-status-form textarea { resize: vertical; }
+.sm-status-form .update-btn { justify-self: start; margin-top: 8px; }
+
+/* Halaman daftar/detail pelapor (sip_mantap_status_halaman.php) bergaya Status Permohonan. */
+.desktop-permohonan-card[data-permohonan-status="diverifikasi"],
+.petugas-permohonan-card[data-permohonan-status="diverifikasi"] { border-left-color: #2563eb; }
+.desktop-permohonan-card[data-permohonan-status="dijadwalkan"],
+.petugas-permohonan-card[data-permohonan-status="dijadwalkan"] { border-left-color: #4f46e5; }
+.sm-overview .mobile-status-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sm-overview .mobile-status-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-status-chip--diverifikasi strong { color: #1d4ed8; }
+.mobile-status-chip--dijadwalkan strong { color: #4338ca; }
+.sm-kode { font-size: 12px; font-weight: 600; color: #475569; overflow-wrap: anywhere; }
+.sm-detail-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; text-decoration: none; }
+.sm-detail-kepala { border-left: 4px solid #ca8a04; }
+.sm-detail-kepala[data-permohonan-status="diverifikasi"] { border-left-color: #2563eb; }
+.sm-detail-kepala[data-permohonan-status="dijadwalkan"] { border-left-color: #4f46e5; }
+.sm-detail-kepala[data-permohonan-status="selesai"] { border-left-color: #16a34a; }
+.sm-detail-kepala[data-permohonan-status="ditolak"] { border-left-color: #dc2626; }
+.sm-detail-kepala__baris { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.sm-detail-kepala__identitas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sm-detail-kepala h1 { margin: 12px 0; font-size: 20px; font-weight: 700; color: #1e293b; overflow-wrap: anywhere; }
+.sm-detail-kepala__meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.sm-detail-kepala__meta span { display: block; font-size: 12px; color: #64748b; }
+.sm-detail-kepala__meta strong { color: #1e293b; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Kartu berkas di detail pelapor: dokumen hasil operator (kartu Hasil Pelayanan) dan foto/dokumen laporan. */
+.sm-hasil-dokumen-judul { margin: 16px 0 10px; font-size: 14px; font-weight: 700; color: #166534; }
+.sm-berkas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.sm-berkas-item { display: flex; flex-direction: column; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; overflow: hidden; }
+.sm-berkas-item__pratinjau { display: flex; align-items: center; justify-content: center; height: 140px; background: #f1f5f9; font-size: 44px; text-decoration: none; }
+.sm-berkas-item__pratinjau img { width: 100%; height: 100%; object-fit: cover; }
+.sm-berkas-item__info { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px 6px; min-width: 0; }
+.sm-berkas-item__jenis { font-size: 12px; font-weight: 700; color: #475569; }
+.sm-berkas-item__nama { font-size: 13px; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-berkas-item__ukuran { font-size: 12px; color: #64748b; }
+.sm-berkas-item__aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 10px 10px; margin-top: auto; }
+.sm-berkas-item__aksi a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
+.sm-berkas-item__lihat { background: #2563eb; color: #fff; }
+.sm-berkas-item__lihat:hover { background: #1d4ed8; }
+.sm-berkas-item__unduh { border: 1px solid #93c5fd; color: #1d4ed8; background: #fff; }
+.sm-berkas-item__unduh:hover { background: #eff6ff; }
+@media (max-width: 480px) {
+  .sm-berkas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sm-berkas-item__pratinjau { height: 110px; }
+}

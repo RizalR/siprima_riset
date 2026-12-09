@@ -49,6 +49,7 @@ $home_layanan_desc = [
     'akta_kematian' => 'Pembuatan akta kematian untuk pelaporan penduduk yang telah meninggal.',
     'kia' => 'Kartu Identitas Anak untuk anak di bawah 17 tahun, beberapa anak dalam satu permohonan.',
     'konsultasi_data' => 'Minta operator kecamatan memeriksa data kependudukan atau pemutakhiran data seseorang.',
+    'sip_mantap' => 'Laporkan warga rentan (disabilitas, lansia, ODGJ, sakit keras) yang belum punya dokumen kependudukan agar dilayani jemput bola.',
 ];
 // Ikon garis (SVG statis, bukan input) per layanan.
 $home_layanan_icon = [
@@ -96,6 +97,7 @@ function ikon_home(string $nama, int $ukuran = 20): string
         'jam' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'instagram' => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
         'facebook' => '<path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H6v4h3v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1z"/>',
+        'tiktok' => '<path d="M13 3v13a4 4 0 1 1-4-4"/><path d="M13 3c.6 2.7 2.7 4.6 5.5 5"/>',
     ];
     return '<svg class="ikon" viewBox="0 0 24 24" width="' . $ukuran . '" height="' . $ukuran . '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($jalur[$nama] ?? '') . '</svg>';
 }
@@ -277,7 +279,7 @@ $home_nav[] = ['#kontak', 'Kontak'];
             <?php foreach ($home_layanan as $home_key => $home_item): $home_aktif = layanan_aktif_is('umum', $home_key); ?>
             <?= $home_aktif ? '<a class="kartu interaktif kartu-layanan" href="login.php">' : '<article class="kartu kartu-layanan is-off">' ?>
                 <div class="kartu-kepala">
-                    <span class="kartu-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?= $home_layanan_icon[$home_key] ?? $home_layanan_icon['akta_kematian'] ?></svg></span>
+                    <span class="kartu-ikon" aria-hidden="true"><?php if ($home_key === 'sip_mantap'): ?><img src="assets/sip-mantap-192.png" alt="" width="40" height="40"><?php else: ?><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?= $home_layanan_icon[$home_key] ?? $home_layanan_icon['akta_kematian'] ?></svg><?php endif; ?></span>
                     <span class="badge<?= $home_aktif ? '' : ' is-off' ?>"><?= $home_aktif ? 'Aktif' : 'Sementara ditutup' ?></span>
                 </div>
                 <h3><?= e_home($home_item['label']) ?></h3>
@@ -360,12 +362,13 @@ $home_nav[] = ['#kontak', 'Kontak'];
                     <?php if ($home_jam_label !== ''): ?><li><?= ikon_home('jam', 18) ?><span>Jam pengajuan online:<br><?= e_home($home_jam_label) ?></span></li><?php endif; ?>
                     <li><?= ikon_home('chat', 18) ?><a href="<?= e_home($home_wa_url) ?>" target="_blank" rel="noopener noreferrer">Bantuan Admin:<br>0812-4342-5557</a></li>
                 </ul>
-                <?php if (isset($home_tautan['instagram']) || isset($home_tautan['facebook'])): ?>
+                <?php if (isset($home_tautan['instagram']) || isset($home_tautan['facebook']) || isset($home_tautan['tiktok'])): ?>
                 <div class="kaki-sosial">
                     <h3>Media Sosial Resmi</h3>
                     <div class="sosial-tombol">
                         <?php if (isset($home_tautan['instagram'])): ?><a href="<?= e_home($home_tautan['instagram']) ?>" target="_blank" rel="noopener noreferrer"><?= ikon_home('instagram', 16) ?><span>Instagram</span></a><?php endif; ?>
                         <?php if (isset($home_tautan['facebook'])): ?><a href="<?= e_home($home_tautan['facebook']) ?>" target="_blank" rel="noopener noreferrer"><?= ikon_home('facebook', 16) ?><span>Facebook</span></a><?php endif; ?>
+                        <?php if (isset($home_tautan['tiktok'])): ?><a href="<?= e_home($home_tautan['tiktok']) ?>" target="_blank" rel="noopener noreferrer"><?= ikon_home('tiktok', 16) ?><span>TikTok</span></a><?php endif; ?>
                     </div>
                 </div>
                 <?php endif; ?>

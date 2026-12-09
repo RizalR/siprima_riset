@@ -15,6 +15,7 @@ $ikonOperator = static function (string $nama): string {
         'ktp' => '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h3"/>',
         'kia' => '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4"/>',
         'konsultasi' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        'sip_mantap' => '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
         'riwayat' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'dokumen' => '<path d="M4 4h16v16H4z"/><path d="m4 6 8 6 8-6"/>',
         'formulir' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
@@ -35,9 +36,12 @@ $menuOperator = [
         'formulir' => ['formulir_operator.php', 'Formulir Kependudukan', 'formulir'],
     ],
 ];
-// Konsultasi Data hanya untuk operator kecamatan (halamannya sendiri juga membatasi).
+// Konsultasi Data dan SIP MANTAP hanya untuk operator kecamatan (halamannya sendiri juga membatasi).
 if (($_SESSION['operator_type'] ?? '') === 'kecamatan' || $operatorHalamanAktif === 'konsultasi') {
     $menuOperator['Pelayanan']['konsultasi'] = ['proses_konsultasi_data.php', 'Konsultasi Data', 'konsultasi'];
+}
+if (($_SESSION['operator_type'] ?? '') === 'kecamatan' || $operatorHalamanAktif === 'sip_mantap') {
+    $menuOperator['Pelayanan']['sip_mantap'] = ['proses_sip_mantap.php', 'SIP MANTAP', 'sip_mantap'];
 }
 $escOperator = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
 ?>

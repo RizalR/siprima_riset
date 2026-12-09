@@ -195,6 +195,9 @@ $stats_konsultasi = null;
 if (($_SESSION['operator_type'] ?? '') === 'kecamatan') {
     require_once __DIR__ . '/../functions/konsultasi_data.php';
     $stats_konsultasi = kd_operator_list($koneksi, kd_operator_kecamatan_ids(), '', '', 1, 1)['stats'];
+    // SIP MANTAP (laporan warga rentan), juga khusus operator kecamatan.
+    require_once __DIR__ . '/../functions/sip_mantap.php';
+    $stats_sip_mantap = sm_operator_list($koneksi, kd_operator_kecamatan_ids(), '', '', '', 1, 1)['stats'];
 }
 
 // === Data grafik: tren pengajuan 6 bulan terakhir (query agregat kecil per tabel) ===
@@ -1196,6 +1199,21 @@ if (empty($allowed_kecamatan_names)) {
                         <div class="metric diajukan"><div class="metric-label">Diajukan</div><div class="metric-value"><?= (int)$stats_konsultasi['diajukan'] ?></div></div>
                         <div class="metric diproses"><div class="metric-label">Proses Cek</div><div class="metric-value"><?= (int)$stats_konsultasi['proses_cek'] ?></div></div>
                         <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_konsultasi['selesai'] ?></div></div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php if (isset($stats_sip_mantap)): ?>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2>SIP MANTAP</h2>
+                        <a href="proses_sip_mantap.php" class="link-buka">Buka &rarr;</a>
+                    </div>
+                    <div class="metrics" style="--kolom:4">
+                        <div class="metric total"><div class="metric-label">Total</div><div class="metric-value"><?= (int)$stats_sip_mantap['total'] ?></div></div>
+                        <div class="metric diajukan"><div class="metric-label">Diajukan</div><div class="metric-value"><?= (int)$stats_sip_mantap['diajukan'] ?></div></div>
+                        <div class="metric diproses"><div class="metric-label">Dijadwalkan</div><div class="metric-value"><?= (int)$stats_sip_mantap['dijadwalkan'] ?></div></div>
+                        <div class="metric selesai"><div class="metric-label">Selesai</div><div class="metric-value"><?= (int)$stats_sip_mantap['selesai'] ?></div></div>
                     </div>
                 </div>
                 <?php endif; ?>

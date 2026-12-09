@@ -128,6 +128,14 @@ if (isset($_SESSION['success_message'])) {
             <p>Minta operator kecamatan mengecek data kependudukan atau pemutakhiran data.</p>
             <button class="btn-select">Ajukan Sekarang</button>
           <?= layanan_aktif_kartu_tutup($aktif['konsultasi_data']) ?>
+
+          <!-- SIP MANTAP -->
+          <?= layanan_aktif_kartu_buka($aktif['sip_mantap'], 'sip_mantap_ajukan.php') ?>
+            <div class="icon"><img src="../assets/sip-mantap-192.png" alt="" width="56" height="56" style="display:block;width:1.25em;height:1.25em"></div>
+            <h3>SIP MANTAP</h3>
+            <p>Laporkan warga disabilitas, lansia, ODGJ, atau sakit keras yang belum punya dokumen kependudukan untuk pelayanan jemput bola.</p>
+            <button class="btn-select">Buat Laporan</button>
+          <?= layanan_aktif_kartu_tutup($aktif['sip_mantap']) ?>
         </div>
 
         <div class="cari-layanan__kosong" id="cariLayananKosong" role="status" hidden>

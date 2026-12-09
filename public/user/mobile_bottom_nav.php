@@ -11,6 +11,7 @@ $mobile_nav_ajukan_pages = [
     'cetak_ktp.php',
     'kia.php',
     'konsultasi_data_ajukan.php',
+    'sip_mantap_ajukan.php',
     'generate_nama_bayi.php',
     'edit_lapor_peristiwa.php',
     'edit_kk.php',
@@ -25,6 +26,7 @@ $mobile_nav_more_pages = [
     'profil.php',
     'formulir_user.php',
     'whistleblowing.php',
+    'sip_mantap.php',
     'faq.php',
 ];
 
@@ -98,6 +100,11 @@ $mobile_nav_current_attribute = static function (string $page) use ($mobile_nav_
         <button type="button" id="mobileBottomNavMoreClose" aria-label="Tutup menu">&times;</button>
     </div>
     <nav class="mobile-bottom-nav-more-sheet__menu" aria-label="Menu lainnya">
+        <a href="sip_mantap.php"<?= $mobile_nav_current_page === 'sip_mantap.php' ? ' aria-current="page"' : '' ?>>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+            <span><strong>SIP MANTAP</strong><small>Laporan warga rentan</small></span>
+            <span class="mobile-bottom-nav-more-sheet__chevron" aria-hidden="true">›</span>
+        </a>
         <a href="whistleblowing.php"<?= $mobile_nav_current_page === 'whistleblowing.php' ? ' aria-current="page"' : '' ?>>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8.1 7 10 4.2-1.9 7-5.4 7-10V6z"></path><path d="M12 8v5M12 16h.01"></path></svg>
             <span><strong>Whistleblowing</strong><small>Pengaduan rahasia</small></span>

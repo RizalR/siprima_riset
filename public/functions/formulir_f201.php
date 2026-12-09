@@ -21,6 +21,8 @@ function siprima_f201_penolong_options(): array
 function siprima_f201_decimal_to_int(string $raw, int $factor): ?int
 {
     $raw = trim(str_replace(',', '.', $raw));
+    // Spasi tak terlihat (NBSP, zero-width) dari salin-tempel WA/PDF tidak ikut dibuang trim().
+    $raw = (string)preg_replace('/[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $raw);
     if ($raw === '' || preg_match('/^\d{1,3}(?:\.\d{1,3})?$/D', $raw) !== 1) return null;
     return (int)round(((float)$raw) * $factor);
 }

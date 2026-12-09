@@ -854,12 +854,12 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
             <div class="form-grid-2">
               <div>
                 <label class="field-label">Berat Bayi (kg) <span style="color:red">*</span></label>
-                <input type="text" inputmode="decimal" name="berat_bayi" value="<?= esc($_POST['berat_bayi'] ?? '') ?>" required class="input" placeholder="Contoh: 3,2">
+                <input type="text" inputmode="decimal" data-angka-desimal name="berat_bayi" value="<?= esc($_POST['berat_bayi'] ?? '') ?>" required class="input" placeholder="Contoh: 3,2">
                 <p class="helper">Sesuai <?= esc($label_bukti_lahir) ?>. Gunakan koma atau titik.</p>
               </div>
               <div>
                 <label class="field-label">Panjang Bayi (cm) <span style="color:red">*</span></label>
-                <input type="text" inputmode="decimal" name="panjang_bayi" value="<?= esc($_POST['panjang_bayi'] ?? '') ?>" required class="input" placeholder="Contoh: 48,5">
+                <input type="text" inputmode="decimal" data-angka-desimal name="panjang_bayi" value="<?= esc($_POST['panjang_bayi'] ?? '') ?>" required class="input" placeholder="Contoh: 48,5">
                 <p class="helper">Sesuai <?= esc($label_bukti_lahir) ?>. Gunakan koma atau titik.</p>
               </div>
             </div>
@@ -1108,6 +1108,16 @@ $serverUploadMaxBytes = iniSizeToBytes((string)ini_get('upload_max_filesize'));
 
   <script>
   document.addEventListener('DOMContentLoaded', function() {
+    // Berat/panjang bayi: hanya angka, titik, dan koma (buang huruf & spasi tak terlihat).
+    document.querySelectorAll('input[data-angka-desimal]').forEach(function (el) {
+      function bersihkan() {
+        var v = el.value.replace(/[^0-9.,]/g, '');
+        if (v !== el.value) el.value = v;
+      }
+      el.addEventListener('input', bersihkan);
+      bersihkan();
+    });
+
     // Toggle Sidebar Menu on Mobile
     const menuToggle = document.querySelector('.menu-toggle');
     const sidebar = document.querySelector('.sidebar');

@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/../config/service_hours.php';
 
-function service_hours_guard_submission(): void
+// $jamRutin=false (KIA, Cetak KTP-el): buka 24 jam; event penutupan dan pengaturan gagal dimuat tetap berlaku.
+function service_hours_guard_submission(bool $jamRutin = true): void
 {
     if (!service_hours_session_restricted($_SESSION)) return;
-    $status = service_hours_status();
+    $settings = service_hours_settings();
+    if (!$jamRutin) $settings['enabled'] = false;
+    $status = service_hours_status(null, $settings);
     if ($status['is_open']) return;
     http_response_code(403);
     $message = service_hours_closed_message($status);
@@ -54,7 +57,7 @@ function service_hours_client_state(?DateTimeImmutable $now = null, ?array $sett
     if ($currentClosure && $notice) $summary .= ' Saat ini pengajuan baru, edit, dan ajukan kembali sementara tidak tersedia.';
     $resume = $notice['resume'] ?? '';
     if ($currentClosure && $nextOpening) $resume = 'Pengajuan dapat dilanjutkan kembali pada ' . $nextOpening['at'] . '.';
-    return ['is_open'=>$status['is_open'], 'message'=>$message, 'notice'=>$notice,
+    return ['is_open'=>$status['is_open'], 'closed_reason'=>$status['closed_reason'], 'message'=>$message, 'notice'=>$notice,
         'title'=>$notice['title'] ?? ($status['is_open'] ? 'Jam pengajuan segera berakhir' : 'Pengajuan sementara ditutup'),
         'summary'=>$summary,
         'resume'=>$resume,
@@ -75,7 +78,7 @@ function service_hours_register_notice(): void
         $script = '<script type="application/json" id="service-availability-state">' . $state . '</script>'
             . '<link rel="stylesheet" href="../assets/css/service-notice.css?v=20260906-2">'
             . '<script src="../assets/js/service-notice.js?v=20260906-1"></script>'
-            . '<script src="../assets/js/service-availability.js?v=20261024-1"></script>';
+            . '<script src="../assets/js/service-availability.js?v=20261209-1"></script>';
         return str_ireplace('</body>', $script . '</body>', $html);
     });
 }
