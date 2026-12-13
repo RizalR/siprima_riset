@@ -80,25 +80,27 @@ $stats = $selected ?? ($data['total'] ?? kinerjaEmpty());
     <article class="stat"><span>Selesai</span><strong><?=$stats['selesai']?></strong><small>Siklus dengan keputusan selesai</small></article>
     <article class="stat"><span>Ditolak</span><strong><?=$stats['ditolak']?></strong><small>Alasan tetap perlu ditinjau</small></article>
     <article class="stat"><span>Masih diproses</span><strong><?=$stats['diproses']?></strong><small>Posisi pada akhir periode yang dipilih</small></article>
+    <article class="stat"><span>Rata-rata waktu total</span><strong class="duration"><?=ke(kinerjaDuration(kinerjaMean($stats['totals'])))?></strong><small>Diajukan → selesai/ditolak · median <?=ke(kinerjaDuration(kinerjaMedian($stats['totals'])))?> · <?=count($stats['totals'])?> sampel</small></article>
     <article class="stat"><span>Rata-rata waktu tunggu</span><strong class="duration"><?=ke(kinerjaDuration(kinerjaMean($stats['waits'])))?></strong><small>Diajukan → diproses · median <?=ke(kinerjaDuration(kinerjaMedian($stats['waits'])))?> · <?=count($stats['waits'])?> sampel</small></article>
     <article class="stat"><span>Rata-rata waktu pelayanan</span><strong class="duration"><?=ke(kinerjaDuration(kinerjaMean($stats['durations'])))?></strong><small>Diproses → selesai/ditolak · median <?=ke(kinerjaDuration(kinerjaMedian($stats['durations'])))?> · <?=count($stats['durations'])?> sampel</small></article>
 </div>
-<p class="notice">Selesai dan ditolak dihitung berdasarkan tanggal keputusan dalam periode. Masih diproses mencakup antrean lama sampai akhir periode. Waktu tunggu = sejak diajukan sampai mulai diproses. Waktu pelayanan = sejak mulai diproses sampai selesai atau ditolak. Keduanya memakai waktu kalender, termasuk malam dan hari libur. Unit mengikuti sumber layanan.</p>
+<p class="notice">Selesai dan ditolak dihitung berdasarkan tanggal keputusan dalam periode. Masih diproses mencakup antrean lama sampai akhir periode. Waktu tunggu = sejak diajukan sampai mulai diproses. Waktu pelayanan = sejak mulai diproses sampai selesai atau ditolak. Waktu total = waktu tunggu + waktu pelayanan. Semuanya memakai waktu kalender, termasuk malam dan hari libur. Unit mengikuti sumber layanan.</p>
 <?php if(!$selected): ?>
-<section class="panel"><div class="panel-heading"><h2>Daftar operator</h2><span>Urut rata-rata waktu tunggu tercepat · tanpa data di bawah</span></div>
-<div class="table-wrap"><table class="operator-table"><thead><tr><th>Operator</th><th>Selesai</th><th>Ditolak</th><th>Masih diproses</th><th>Rasio selesai</th><th>Waktu tunggu</th><th>Waktu pelayanan</th><th>Kepuasan pemohon</th></tr></thead><tbody>
+<section class="panel"><div class="panel-heading"><h2>Daftar operator</h2><span>Urut rata-rata waktu total tercepat, lalu kepuasan tertinggi · tanpa data di bawah</span></div>
+<div class="table-wrap"><table class="operator-table"><thead><tr><th>Operator</th><th>Selesai</th><th>Ditolak</th><th>Masih diproses</th><th>Rasio selesai</th><th>Waktu total</th><th>Waktu tunggu</th><th>Waktu pelayanan</th><th>Kepuasan pemohon</th></tr></thead><tbody>
 <?php foreach($data['operators'] as $id=>$s): ?>
 <tr><td data-label="Operator"><a class="operator-link" href="<?=ke(klink(['operator'=>$id,'page'=>1]))?>"><?=ke($s['name'])?></a><small><?=count($s['rows'])?> siklus teratribusi</small></td>
 <td data-label="Selesai"><?=$s['selesai']?></td><td data-label="Ditolak"><?=$s['ditolak']?></td><td data-label="Masih diproses"><?=$s['diproses']?></td><td data-label="Rasio selesai"><?=ke(kratio($s))?></td>
+<td data-label="Waktu total"><?=ke(kinerjaDuration(kinerjaMean($s['totals'])))?><small>Median: <?=ke(kinerjaDuration(kinerjaMedian($s['totals'])))?> · <?=count($s['totals'])?> sampel</small></td>
 <td data-label="Waktu tunggu"><?=ke(kinerjaDuration(kinerjaMean($s['waits'])))?><small>Median: <?=ke(kinerjaDuration(kinerjaMedian($s['waits'])))?> · <?=count($s['waits'])?> sampel</small></td>
-<td data-label="Waktu pelayanan"><?=ke(kinerjaDuration(kinerjaMean($s['durations'])))?><small>Median: <?=ke(kinerjaDuration(kinerjaMedian($s['durations'])))?> · <?=count($s['durations'])?> sampel</small></td><td data-label="Kepuasan pemohon"><?=!empty($s['service_ratings']) ? ke(number_format(kinerjaMean($s['service_ratings']),1,',','.')).' / 5' : 'Belum dinilai'?><small><?=count($s['service_ratings']??[])?> tanggapan</small></td></tr>
+<td data-label="Waktu pelayanan"><?=ke(kinerjaDuration(kinerjaMean($s['durations'])))?><small>Median: <?=ke(kinerjaDuration(kinerjaMedian($s['durations'])))?> · <?=count($s['durations'])?> sampel</small></td><td data-label="Kepuasan pemohon"><?=ke(kinerjaStars($s['service_ratings']??[]))?><small><?=count($s['service_ratings']??[])?> tanggapan</small></td></tr>
 <?php endforeach; ?>
-<?php if(!$data['operators']): ?><tr><td colspan="8">Belum ada operator yang dapat ditampilkan.</td></tr><?php endif; ?>
+<?php if(!$data['operators']): ?><tr><td colspan="9">Belum ada operator yang dapat ditampilkan.</td></tr><?php endif; ?>
 </tbody></table></div></section>
 <?php else: ?>
 <section class="panel"><div class="panel-heading"><h2>Hasil dan kelengkapan data</h2></div><div class="panel-body">
-<p>Rasio selesai: <strong><?=ke(kratio($selected))?></strong> · Median waktu tunggu: <strong><?=ke(kinerjaDuration(kinerjaMedian($selected['waits'])))?></strong> · Median waktu pelayanan: <strong><?=ke(kinerjaDuration(kinerjaMedian($selected['durations'])))?></strong>.</p>
-<p>Kepuasan pelayanan: <strong><?=!empty($selected['service_ratings']) ? ke(number_format(kinerjaMean($selected['service_ratings']),1,',','.')).' / 5' : 'Belum dinilai'?></strong> dari <?=count($selected['service_ratings']??[])?> tanggapan pemohon untuk <?=$selected['selesai']?> siklus selesai.</p>
+<p>Rasio selesai: <strong><?=ke(kratio($selected))?></strong> · Median waktu total: <strong><?=ke(kinerjaDuration(kinerjaMedian($selected['totals'])))?></strong> · Median waktu tunggu: <strong><?=ke(kinerjaDuration(kinerjaMedian($selected['waits'])))?></strong> · Median waktu pelayanan: <strong><?=ke(kinerjaDuration(kinerjaMedian($selected['durations'])))?></strong>.</p>
+<p>Kepuasan pelayanan: <strong><?=ke(kinerjaStars($selected['service_ratings']??[]))?></strong> dari <?=count($selected['service_ratings']??[])?> tanggapan pemohon untuk <?=$selected['selesai']?> siklus selesai.</p>
 <p>Waktu tunggu lengkap untuk <strong><?=count($selected['waits'])?> dari <?=count($selected['rows'])?> siklus</strong>; waktu pelayanan lengkap untuk <strong><?=count($selected['durations'])?> dari <?=$selected['selesai'] + $selected['ditolak']?> siklus selesai/ditolak</strong>. Data tanpa waktu diajukan atau waktu mulai diproses tidak masuk rata-rata. Penolakan yang sah tidak otomatis berarti kinerja buruk.</p>
 </div></section>
 <section class="panel"><div class="panel-heading"><h2>Perkembangan 6 bulan</h2></div><div class="panel-body">
@@ -129,7 +131,7 @@ foreach(array_slice($rows,($page-1)*20,20) as $row): ?>
 <span class="badge <?=ke($row['status'])?>"><?=ucfirst($row['status'])?></span>
 <p>Nama pemohon: <strong><?=ke(trim((string)($row['applicant_name'] ?? '')) ?: 'Belum tercatat')?></strong><br>
 Subjek: <strong><?=ke(trim((string)($row['subject_name'] ?? '')) ?: 'Belum tercatat')?></strong></p>
-<p>Waktu tunggu: <strong><?=ke(kinerjaDuration($row['wait']??null))?></strong> · <?=$row['status']==='diproses'?'Umur proses':'Waktu pelayanan'?>: <strong><?=ke(kinerjaDuration($row['status']==='diproses'?($row['age']??null):$row['duration']))?></strong></p>
+<p>Waktu tunggu: <strong><?=ke(kinerjaDuration($row['wait']??null))?></strong> · <?=$row['status']==='diproses'?'Umur proses':'Waktu pelayanan'?>: <strong><?=ke(kinerjaDuration($row['status']==='diproses'?($row['age']??null):$row['duration']))?></strong><?php if($row['status']!=='diproses'): ?> · Waktu total: <strong><?=ke(kinerjaDuration($row['total']??null))?></strong><?php endif; ?></p>
 <?php if($row['status']==='ditolak'): ?><p>Alasan penolakan: <?=ke($row['reason']?:'Belum tercatat')?></p><?php endif; ?>
 </article>
 <?php endforeach; ?>
@@ -147,7 +149,8 @@ Subjek: <strong><?=ke(trim((string)($row['subject_name'] ?? '')) ?: 'Belum terca
 <?php foreach(array_slice($data['excluded'],0,50) as $row): ?><p><?=ke($row['service'])?> #<?=$row['id']?> · Siklus <?=$row['cycle']?> · <?=ke($row['status'])?> · <?=!empty($row['conflict'])?'Status tidak cocok dengan riwayat':($row['shared']?'Pekerjaan bersama':'Identitas pelaku belum lengkap')?></p><?php endforeach; ?>
 <?php if(count($data['excluded'])>50): ?><p>Menampilkan 50 siklus pertama. Persempit periode atau jenis layanan untuk meninjau data lainnya.</p><?php endif; ?>
 </details><?php endif; ?>
-<p>Kepuasan hanya memakai rating pelayanan pemohon pada siklus selesai dalam periode ini, yang sudah dikirim sampai akhir periode. Rating aplikasi dan tanggapan petugas registrasi tersedia terpisah di <a href="tanggapan_pemohon.php">Tanggapan Pemohon</a>. Rating lama tidak dianggap sebagai rating pelayanan.</p><ul><li>Rasio selesai = selesai ÷ (selesai + ditolak). Pekerjaan diproses ditampilkan terpisah.</li>
+<p>Kepuasan hanya memakai rating pelayanan pemohon pada siklus selesai dalam periode ini, yang sudah dikirim sampai akhir periode. Rating aplikasi dan tanggapan petugas registrasi tersedia terpisah di <a href="tanggapan_pemohon.php">Tanggapan Pemohon</a>. Rating lama tidak dianggap sebagai rating pelayanan.</p><ul><li>Urutan operator memakai rata-rata waktu total dalam detik (tercepat di atas); jika sama, kepuasan pemohon lebih tinggi didahulukan.</li>
+<li>Rasio selesai = selesai ÷ (selesai + ditolak). Pekerjaan diproses ditampilkan terpisah.</li>
 <li>Pengajuan ulang dihitung sebagai siklus baru. Satu permohonan bisa memiliki beberapa siklus.</li>
 <li>Bandingkan jenis layanan yang sama dan perhatikan jumlah sampel. Tidak ada nilai nol untuk durasi yang belum tercatat.</li>
 <li>Identitas operator berasal dari riwayat tindakan, bukan wilayah tugas atau identitas pemohon.</li>

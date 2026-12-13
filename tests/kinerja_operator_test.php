@@ -45,21 +45,30 @@ checkK($r[0]['wait']===400,'Wait starts at first submission of the cycle');
 $b = $a; array_splice($b,2,0,[eventK('diproses',300,7,'progress_update')]);
 checkK(kinerjaCycles($b)[0]['wait']===100,'Progress does not move wait end');
 checkK(kinerjaCycles([eventK('diajukan',100,1,'submission','user'),eventK('selesai',500)])[0]['wait']===null,'No processing start, no wait');
+// Total service time = wait + service time (diajukan -> selesai/ditolak).
+checkK(kinerjaCycles($a)[0]['total']===3700,'Total = wait + service on completed cycle');
+checkK(kinerjaCycles([eventK('diajukan',100,1,'submission','user'),eventK('diproses',400),eventK('ditolak',1000)])[0]['total']===900,'Rejection has total time');
+checkK(kinerjaCycles([eventK('diproses',200),eventK('selesai',800)])[0]['total']===null,'No submission event, no fabricated total');
+checkK(kinerjaCycles([eventK('diajukan',100,1,'submission','user'),eventK('diproses',400)])[0]['total']===null,'Still processing has no total');
+checkK(kinerjaStars([])==='Belum dinilai' && kinerjaStars([4,5])==='★★★★★ 4,5 / 5' && kinerjaStars([4,4,5])==='★★★★☆ 4,3 / 5','Star rating text');
 $s = kinerjaEmpty();
-kinerjaAdd($s,['status'=>'selesai','duration'=>3600,'wait'=>600,'service_rating'=>4]); kinerjaAdd($s,['status'=>'selesai','duration'=>null,'service_rating'=>5]);
-kinerjaAdd($s,['status'=>'ditolak','duration'=>1800,'wait'=>1200]);
-kinerjaAdd($s,['status'=>'diproses','duration'=>null,'wait'=>300]); kinerjaAdd($s,['status'=>'diproses','duration'=>null]);
+kinerjaAdd($s,['status'=>'selesai','duration'=>3600,'wait'=>600,'total'=>4200,'service_rating'=>4]); kinerjaAdd($s,['status'=>'selesai','duration'=>null,'service_rating'=>5]);
+kinerjaAdd($s,['status'=>'ditolak','duration'=>1800,'wait'=>1200,'total'=>3000]);
+kinerjaAdd($s,['status'=>'diproses','duration'=>null,'wait'=>300,'total'=>999]); kinerjaAdd($s,['status'=>'diproses','duration'=>null]);
 checkK($s['durations']===[3600,1800] && $s['waits']===[600,1200,300],'Service time includes rejections; wait from all cycles');
+checkK($s['totals']===[4200,3000],'Total time only from selesai/ditolak');
 $x = kinerjaExcel(['operators'=>[7=>['name'=>'Op <b>x</b>']+$s],'total'=>$s,'excluded'=>[]],'01/10/2026 s.d. 30/10/2026','Unit: Semua unit');
 checkK(str_contains($x,'<td>40,00%</td>') && str_contains($x,'<td>20,00%</td>') && str_contains($x,'<td>45 menit</td>'),'Excel percentages and service time');
 checkK(str_contains($x,'<td>12 menit</td><td>10 menit</td><td>3 / 5</td>') && str_contains($x,'<td>2 / 3</td>') && str_contains($x,'Median Tunggu'),'Excel waiting time columns');
-checkK(str_contains($x,'<td>4,5 / 5</td><td>2</td>'),'Excel applicant service rating');
+checkK(str_contains($x,'<td>★★★★★ 4,5 / 5</td><td>2</td>'),'Excel applicant service rating');
+checkK(str_contains($x,'Rata-rata Total (detik)') && str_contains($x,'<td>3600</td><td>1 jam 0 menit</td><td>1 jam 0 menit</td><td>2 / 3</td>'),'Excel total time in seconds');
 checkK(str_contains($x,'Op &lt;b&gt;x') && !str_contains($x,'<b>x'),'Excel escapes operator name');
 checkK(str_contains(kinerjaExcel(['operators'=>[],'total'=>kinerjaEmpty(),'excluded'=>[]],'-','-'),'0,00%'),'Excel empty data');
-$ops = [3=>['name'=>'Citra','waits'=>[]]+kinerjaEmpty(), 5=>['name'=>'Budi','waits'=>[600]]+kinerjaEmpty(),
-    9=>['name'=>'Ani','waits'=>[100,140]]+kinerjaEmpty(), 4=>['name'=>'Dedi','waits'=>[600]]+kinerjaEmpty(), 2=>['name'=>'Andi','waits'=>[]]+kinerjaEmpty()];
-kinerjaSortByWait($ops);
-checkK(array_keys($ops)===[9,5,4,2,3],'Operators sorted by fastest average wait, ties by name, no data last, IDs kept');
+$ops = [3=>['name'=>'Citra','totals'=>[]]+kinerjaEmpty(), 5=>['name'=>'Budi','totals'=>[600]]+kinerjaEmpty(),
+    9=>['name'=>'Ani','totals'=>[100,140]]+kinerjaEmpty(), 4=>['name'=>'Dedi','totals'=>[600]]+kinerjaEmpty(), 2=>['name'=>'Andi','totals'=>[]]+kinerjaEmpty(),
+    6=>['name'=>'Eka','totals'=>[600],'service_ratings'=>[3]]+kinerjaEmpty(), 8=>['name'=>'Fani','totals'=>[600],'service_ratings'=>[5]]+kinerjaEmpty()];
+kinerjaSortByTotal($ops);
+checkK(array_keys($ops)===[9,8,6,5,4,2,3],'Operators sorted by fastest average total, then higher rating, then name, no data last, IDs kept');
 echo "$count calculation checks passed\n";
 if (!in_array('--read-only-integration',$argv,true)) exit;
 require_once __DIR__.'/../app/config/env_loader.php';
